@@ -1,0 +1,196 @@
+import * as THREE from 'three';
+
+/** Repeatable random numbers, so the street looks the same on every visit. */
+export function seededRandom(seed) {
+  let value = seed;
+  return () => {
+    value = (value * 16807) % 2147483647;
+    return (value - 1) / 2147483646;
+  };
+}
+
+function canvasTexture(width, height, draw, { repeat = null } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext('2d'), width, height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  if (repeat) {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(...repeat);
+  }
+  return texture;
+}
+
+const shade = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
+
+export function brickTexture(repeat, hue = 13) {
+  const random = seededRandom(7);
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = shade(24, 28, 34);
+    ctx.fillRect(0, 0, w, h);
+    const rows = 12, columns = 6, bw = w / columns, bh = h / rows;
+    for (let row = 0; row < rows; row++) {
+      // Brick colours repeat at the edges, so the texture tiles without a visible seam.
+      const tones = Array.from({ length: columns }, () => random());
+      for (let col = -1; col <= columns; col++) {
+        const tone = tones[(col + columns) % columns];
+        ctx.fillStyle = shade(hue + tone * 6, 32 + tone * 9, 33 + tone * 9);
+        ctx.beginPath();
+        ctx.roundRect((col + (row % 2) / 2) * bw + 3, row * bh + 3, bw - 6, bh - 6, 5);
+        ctx.fill();
+      }
+    }
+  }, { repeat });
+}
+
+export function woodTexture(repeat, planks = 1, lightness = 34) {
+  const random = seededRandom(31);
+  return canvasTexture(256, 256, (ctx, w, h) => {
+    const plankHeight = h / planks;
+    for (let p = 0; p < planks; p++) {
+      ctx.fillStyle = shade(22, 47, lightness + random() * 6);
+      ctx.fillRect(0, p * plankHeight, w, plankHeight);
+      for (let i = 0; i < 26 / planks; i++) {
+        const y = (p + random()) * plankHeight;
+        ctx.strokeStyle = `rgba(50, 24, 10, ${0.08 + random() * 0.16})`;
+        ctx.lineWidth = 1 + random() * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(w / 3, y + random() * 8 - 4, (w * 2) / 3, y + random() * 8 - 4, w, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(35, 15, 5, 0.65)';
+      if (planks > 1) ctx.fillRect(0, p * plankHeight, w, 3);
+    }
+  }, { repeat });
+}
+
+export function pavingTexture(repeat) {
+  const random = seededRandom(99);
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = shade(25, 14, 27);
+    ctx.fillRect(0, 0, w, h);
+    const size = w / 5;
+    for (let y = 0; y < 5; y++) {
+      for (let x = 0; x < 5; x++) {
+        ctx.fillStyle = shade(22 + random() * 12, 15, 41 + random() * 9);
+        ctx.beginPath();
+        ctx.roundRect(x * size + 3, y * size + 3, size - 6, size - 6, 9);
+        ctx.fill();
+      }
+    }
+  }, { repeat });
+}
+
+export function stripeTexture(colorA, colorB, stripes) {
+  return canvasTexture(1024, 64, (ctx, w, h) => {
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 ? colorB : colorA;
+      ctx.fillRect((i * w) / stripes, 0, w / stripes + 1, h);
+    }
+  });
+}
+
+/** Carved wooden lattice. With `glow`, returns only the light coming through the gaps. */
+export function latticeTexture(glow = false) {
+  return canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = glow ? '#ffb347' : '#2a130a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = glow ? '#000' : '#6d3d22';
+    ctx.lineWidth = 13;
+    const step = w / 6;
+    for (let i = -6; i <= 12; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * step, 0);
+      ctx.lineTo(i * step + h, h);
+      ctx.moveTo(i * step, h);
+      ctx.lineTo(i * step + h, 0);
+      ctx.stroke();
+    }
+    if (glow) return;
+    ctx.fillStyle = '#9a6035';
+    for (let y = 0; y <= 12; y++) {
+      for (let x = y % 2; x <= 12; x += 2) {
+        ctx.beginPath();
+        ctx.arc((x * step) / 2, (y * step) / 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  });
+}
+
+export function skyTexture() {
+  return canvasTexture(16, 512, (ctx, w, h) => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, h);
+    gradient.addColorStop(0, '#3d3a68');
+    gradient.addColorStop(0.35, '#a5617a');
+    gradient.addColorStop(0.6, '#f0a068');
+    gradient.addColorStop(1, '#ffd9a0');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+const SIGN_FONT = '"Trebuchet MS", "Nirmala UI", "Noto Sans Devanagari", sans-serif';
+
+export function signTexture() {
+  return canvasTexture(1024, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#8f2417';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#f4b73c';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(32, 32, w - 64, h - 64);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff1d8';
+    ctx.font = `bold 92px ${SIGN_FONT}`;
+    ctx.fillText('MOMO MASTER', w / 2 + 125, h / 2 + 6);
+    ctx.fillStyle = '#f4b73c';
+    ctx.font = `bold 108px ${SIGN_FONT}`;
+    ctx.fillText('मःम', 168, h / 2 + 8);
+  });
+}
+
+export function menuBoardTexture() {
+  return canvasTexture(384, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#26352c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f4b73c';
+    ctx.font = `bold 62px ${SIGN_FONT}`;
+    ctx.fillText('मेनु', w / 2, 88);
+    ctx.fillRect(70, 118, w - 140, 4);
+    ctx.fillStyle = '#fff1d8';
+    ctx.font = `bold 40px ${SIGN_FONT}`;
+    ctx.fillText('Veg momo', w / 2, 195);
+    ctx.fillStyle = '#f7c873';
+    ctx.fillText('Rs. 120', w / 2, 245);
+    ctx.fillStyle = 'rgba(255, 241, 216, 0.6)';
+    ctx.font = `32px ${SIGN_FONT}`;
+    ctx.fillText('More soon...', w / 2, 350);
+    ctx.strokeStyle = 'rgba(255, 241, 216, 0.7)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(132, 450);
+    ctx.quadraticCurveTo(142, 396, 192, 382);
+    ctx.quadraticCurveTo(242, 396, 252, 450);
+    ctx.closePath();
+    ctx.stroke();
+  });
+}
+
+export function puffTexture() {
+  return canvasTexture(64, 64, (ctx) => {
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.5, 'rgba(255,255,255,0.4)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  });
+}

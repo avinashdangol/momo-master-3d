@@ -1,0 +1,177 @@
+import * as THREE from 'three';
+import { mergeStatic } from './mergeStatic.js';
+import { COLOR } from './palette.js';
+import { brickTexture, latticeTexture, pavingTexture, seededRandom, woodTexture } from './textures.js';
+
+// Lambert is much cheaper than Standard, and nobody inspects the street up close.
+const lit = (options) => new THREE.MeshLambertMaterial(options);
+
+function box(width, height, depth, material, x, y, z) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** The street behind the stall. Nothing here is interactive. */
+export function createStreet() {
+  const street = new THREE.Group();
+  const wood = lit({ map: woodTexture([1, 1], 1, 24) });
+  const woodLight = lit({ map: woodTexture([1, 1], 1, 33) });
+  const lattice = lit({
+    map: latticeTexture(), emissiveMap: latticeTexture(true), emissive: 0xffffff, emissiveIntensity: 0.75,
+  });
+  const tile = lit({ color: COLOR.terracotta });
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 30), lit({ map: pavingTexture([14, 8.4]) }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  street.add(ground);
+
+  /** Window inspired by carved Newah woodwork: stepped frame, wide lintel and sill. */
+  function carvedWindow(x, y, z, width = 1.15, height = 1.25) {
+    const group = new THREE.Group();
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(width, height), lattice);
+    screen.position.z = 0.09;
+    group.add(
+      screen,
+      box(width + 0.36, height + 0.3, 0.12, wood, 0, 0, 0),
+      box(0.13, height + 0.1, 0.24, woodLight, -width / 2 - 0.03, 0, 0.08),
+      box(0.13, height + 0.1, 0.24, woodLight, width / 2 + 0.03, 0, 0.08),
+      box(0.08, height, 0.2, woodLight, 0, 0, 0.08),
+      box(width + 0.75, 0.13, 0.32, woodLight, 0, height / 2 + 0.1, 0.1),
+      box(width + 0.5, 0.1, 0.26, wood, 0, height / 2 + 0.21, 0.08),
+      box(width + 0.75, 0.13, 0.36, woodLight, 0, -height / 2 - 0.1, 0.12),
+      box(width + 0.4, 0.1, 0.26, wood, 0, -height / 2 - 0.21, 0.08),
+    );
+    group.position.set(x, y, z);
+    street.add(group);
+  }
+
+  /** Sloping tiled eave held up by slanted wooden struts. */
+  function tiledEave(x, y, z, width) {
+    const slope = new THREE.Group();
+    slope.add(box(width, 0.1, 1.3, wood, 0, 0, 0));
+    const count = Math.floor(width / 0.24);
+    const tiles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.11, 1.34, 8), tile, count);
+    const matrix = new THREE.Matrix4();
+    const turn = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+    for (let i = 0; i < count; i++) {
+      tiles.setMatrixAt(i, matrix.makeTranslation(-width / 2 + 0.12 + i * (width / count), 0.08, 0).multiply(turn));
+    }
+    tiles.castShadow = true;
+    slope.add(tiles);
+    slope.rotation.x = 0.42;
+    slope.position.set(x, y, z + 0.5);
+    street.add(slope);
+    for (let sx = -width / 2 + 0.5; sx < width / 2; sx += 1.6) {
+      const strut = box(0.1, 1, 0.1, woodLight, x + sx, y - 0.45, z + 0.32);
+      strut.rotation.x = 0.7;
+      street.add(strut);
+    }
+  }
+
+  // Three houses of different heights and brick tones.
+  const houses = [
+    { x: -6.6, width: 5.4, height: 5.4, z: -3.6, hue: 17, windows: [[-7.6, 3.2], [-5.2, 3.2]] },
+    { x: -0.4, width: 6.8, height: 6.8, z: -3.9, hue: 11, windows: [[-2.7, 3.3], [-0.4, 3.3], [1.9, 3.3]] },
+    { x: 6.2, width: 6.2, height: 5.9, z: -3.5, hue: 20, windows: [[4.4, 3.2], [6.8, 3.2]] },
+  ];
+  for (const { x, width, height, z, hue, windows } of houses) {
+    const brick = lit({ map: brickTexture([width / 2.1, height / 2.1], hue) });
+    street.add(box(width, height, 2, brick, x, height / 2, z - 1));
+    street.add(box(width + 0.06, 0.16, 0.2, woodLight, x, 2.3, z + 0.06));
+    windows.forEach(([wx, wy]) => carvedWindow(wx, wy, z + 0.06));
+    tiledEave(x, height - 0.45, z, width + 0.3);
+  }
+
+  // Doors and a rolled-down shop shutter at street level.
+  for (const [x, z] of [[-4.9, -3.6], [4.3, -3.5]]) {
+    street.add(box(1.5, 2.2, 0.16, wood, x, 1.1, z + 0.06));
+    street.add(box(0.58, 1.9, 0.1, woodLight, x - 0.32, 0.98, z + 0.14));
+    street.add(box(0.58, 1.9, 0.1, woodLight, x + 0.32, 0.98, z + 0.14));
+  }
+  const shutter = lit({ color: 0x4d7f80 });
+  for (let i = 0; i < 12; i++) street.add(box(2.1, 0.15, 0.1, shutter, 7.2, 0.18 + i * 0.17, -3.44));
+
+  // Distant hills.
+  const hillMaterial = new THREE.MeshBasicMaterial({ color: 0x8c5f77, fog: false });
+  for (const [x, radius, scaleY] of [[-11, 9, 0.75], [3, 12, 0.72], [14, 10, 0.8]]) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 12), hillMaterial);
+    hill.scale.set(1, scaleY, 0.3);
+    hill.position.set(x, -1, -26);
+    street.add(hill);
+  }
+
+  street.add(createStringLights([[-7.5, 4.3, -2.2], [-2.6, 3.95, -1.6], [2.8, 4, -1.6], [8, 4.4, -2.2]]));
+  street.add(createSeating());
+  street.add(createPlant(-3.55, -1.7, 5), createPlant(3.75, -2.2, 8));
+  return mergeStatic(street);
+}
+
+function createStringLights(anchors) {
+  const group = new THREE.Group();
+  const bulbs = [];
+  const cable = new THREE.MeshBasicMaterial({ color: 0x2b1711 });
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const from = new THREE.Vector3(...anchors[i]);
+    const to = new THREE.Vector3(...anchors[i + 1]);
+    const middle = from.clone().lerp(to, 0.5);
+    middle.y -= 0.7;
+    const curve = new THREE.QuadraticBezierCurve3(from, middle, to);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.012, 5), cable));
+    for (let j = 0; j < 9; j++) bulbs.push(curve.getPoint(j / 9));
+  }
+  const mesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd98a }), bulbs.length);
+  const matrix = new THREE.Matrix4();
+  bulbs.forEach((point, i) => mesh.setMatrixAt(i, matrix.makeTranslation(point.x, point.y - 0.06, point.z)));
+  group.add(mesh);
+  return group;
+}
+
+/** Wooden table with three stools, to the left of the stall. */
+function createSeating() {
+  const group = new THREE.Group();
+  const wood = lit({ map: woodTexture([1, 1], 3, 36) });
+  const legWood = lit({ color: COLOR.woodDark });
+  group.add(box(1.25, 0.08, 0.9, wood, 0, 0.78, 0));
+  for (const x of [-0.5, 0.5]) for (const z of [-0.33, 0.33]) group.add(box(0.08, 0.76, 0.08, legWood, x, 0.38, z));
+  for (const [x, z] of [[-0.95, 0.1], [0.15, 0.9], [0.95, 0.25]]) {
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.09, 20), wood);
+    seat.position.set(x, 0.47, z);
+    seat.castShadow = seat.receiveShadow = true;
+    group.add(seat);
+    for (let i = 0; i < 3; i++) {
+      const angle = (i / 3) * Math.PI * 2;
+      const leg = box(0.055, 0.45, 0.055, legWood, x + Math.cos(angle) * 0.15, 0.22, z + Math.sin(angle) * 0.15);
+      group.add(leg);
+    }
+  }
+  group.position.set(-4.7, 0, -0.9);
+  group.rotation.y = 0.25;
+  return group;
+}
+
+function createPlant(x, z, seed) {
+  const random = seededRandom(seed);
+  const group = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.18, 0.42, 18), lit({ color: COLOR.terracotta }));
+  pot.position.y = 0.21;
+  pot.castShadow = true;
+  group.add(pot);
+  const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), lit({ color: COLOR.green }), 30);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 30; i++) {
+    const angle = random() * Math.PI * 2, radius = random() * 0.3;
+    dummy.position.set(Math.cos(angle) * radius, 0.48 + random() * 0.55, Math.sin(angle) * radius);
+    dummy.rotation.set(random() * 2, random() * 6, random() * 2);
+    dummy.scale.set(1, 0.35, 1.5);
+    dummy.updateMatrix();
+    leaves.setMatrixAt(i, dummy.matrix);
+  }
+  leaves.castShadow = true;
+  group.add(leaves);
+  group.position.set(x, 0, z);
+  return group;
+}

@@ -1,0 +1,70 @@
+# Development log
+
+## Current state
+
+- **Phase:** 0 to 2 complete. Phase 3 is next.
+- **Playable:** one full vegetable momo cycle, from choosing ingredients to payment, repeatable.
+- **Next milestone:** the first customer, who walks up, orders, waits with visible patience, reacts, pays and leaves.
+
+## 2026-12-31: Setup, first scene and first cooking cycle
+
+### Environment
+
+| Item | Found |
+|---|---|
+| Windows 11, Node.js 24.14.0, npm 11.9.0, Git 2.55.0 | Ready |
+| VS Code | Installed |
+| pnpm, Yarn, Bun | Not installed, not needed. This project uses npm |
+| Blender | Not found on the command line. Needed from Phase 8 |
+| Memory | 7.7 GB, which limits browser tests to one page at a time |
+
+The parent folder had no Git repository. Its other folder, `smart-nepal`, was not touched.
+
+### Added
+
+- Vite project with Three.js as the only package shipped to players
+- Kathmandu-inspired street and momo stall, made entirely by code
+- Cooking rules, scoring, money, menu, HUD, pause, result screen and restart
+- Mouse, touch and keyboard input
+- Rule tests, browser tests and a frame-rate script
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Browser tests could not reach the game | Another program on this PC uses port 4173 | The preview has its own port, 4318 |
+| 402 draw calls per frame | Every small part was drawn separately, and shadows were redrawn every frame | Fixed parts are merged by material, and shadows are redrawn only while something moves. Now 79 when idle |
+| Steel looked beige, sign cut off, windows hidden | No reflections, camera too high | Added soft reflections, moved the camera, lowered the windows |
+| Reflections would be lost after a graphics driver reset | They exist only on the graphics card | They are created again on recovery, covered by a test |
+| Vegetables appeared in the bowl when only flour was added | All pieces shared one switch | Each piece appears with its own ingredient |
+| Browser tests stalled | Three browsers at once used up the memory | One browser at a time |
+
+### Decisions
+
+- JavaScript instead of TypeScript, and no React yet. Reasons are in `GAME_DESIGN.md`.
+- If the frame rate stays below 42 fps for about four seconds, the picture is drawn at a slightly lower resolution.
+- Commits use the GitHub no-reply address, set for this project only.
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 31 of 31 passed |
+| `npm run test:e2e` | 11 of 11 passed in 3.5 minutes on the production build, in Edge |
+| `npm run dev` | Started. Opened in a browser, no console messages |
+| `npm run build` | Succeeded, about 630 kB of JavaScript before compression |
+| `npm audit` | 0 vulnerabilities |
+
+Frame rate on this PC (Intel UHD graphics, headless Edge). The second run shared the PC with another project's browser and dev server, with under 1 GB of memory free. The first run came before the final lighting changes and did not measure mixing.
+
+| Size | First run, idle | Second run, idle | Second run, mixing |
+|---|---|---|---|
+| 1280x720 | 60 | 56 to 61 | 41 |
+| 1920x1080 | 59 to 60 | 26 to 40 | 23 |
+| Phone-sized window (not a real phone) | 60 | 34 to 60 | 33 |
+
+Measure 1920x1080 again on a quiet PC before relying on these numbers.
+
+### Known problems
+
+See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
