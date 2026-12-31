@@ -7,6 +7,7 @@ import { INGREDIENTS, RECIPES } from '../data/recipes.js';
 import { EconomyManager } from '../economy/EconomyManager.js';
 import { browserStorage, SaveManager } from '../save/SaveManager.js';
 import { CustomerView } from '../scenes/CustomerView.js';
+import { prepareBodyShapes } from '../scenes/people/bodyShapes.js';
 import { HANDOVER } from '../scenes/places.js';
 import { SceneManager } from '../scenes/SceneManager.js';
 import { StallScene } from '../scenes/StallScene.js';
@@ -113,6 +114,7 @@ export class Game {
       this.loop.start();
     });
     this.loop.start();
+    prepareBodyShapes();
   }
 
   #connectEvents() {
@@ -224,7 +226,7 @@ export class Game {
       this.ui.setWaitingText('prompt.customer_served', this.cooking);
     } else if (state === CustomerState.SEATING) {
       this.#clearCounter('prompt.customer_served');
-    } else if (state === CustomerState.GONE && this.speaker === visit) {
+    } else if (this.speaker === visit && (state === CustomerState.GONE || (state === CustomerState.LEAVING && visit.result))) {
       this.#say(null);
     }
   }

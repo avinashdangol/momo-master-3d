@@ -126,7 +126,9 @@ export class CookingSystem {
     }
   }
 
+  /** Null while there is no order. */
   get currentQuality() {
+    if (!this.recipe) return null;
     return steamQuality(this.steamSeconds, this.recipe.cookTimeSeconds, this.config.zones);
   }
 

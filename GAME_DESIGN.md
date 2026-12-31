@@ -52,22 +52,39 @@ Fried, kothey, chilli, jhol, cheese, paneer, mushroom and special momo unlock la
 
 Zones are multiples of the recipe's cook time, so new recipes get sensible zones automatically.
 
-| Result | Zone | At 12 s | Payment |
-|---|---|---|---|
-| Undercooked | below 0.75x | 0 to 9 s | 50% |
-| Good | 0.75x to 1x | 9 to 12 s | 100%, tip Rs. 10 |
-| Perfect | 1x to 1.3x | 12 to 15.6 s | 100%, tip Rs. 30 |
-| Good | 1.3x to 1.55x | 15.6 to 18.6 s | 100%, tip Rs. 10 |
-| Overcooked | 1.55x to 2x | 18.6 to 24 s | 60% |
-| Burnt | 2x and above | 24 s and later | Nothing |
+| Result | Temperature | Zone | At 12 s | Payment |
+|---|---|---|---|---|
+| Undercooked | 0 to 65 °C | below 0.75x | 0 to 9 s | 50% |
+| Good | 65 to 75 °C | 0.75x to 1x | 9 to 12 s | 100%, tip Rs. 10 |
+| **Perfect** | **75 to 85 °C** | 1x to 1.3x | 12 to 15.6 s | 100%, tip Rs. 30 |
+| Good | 85 to 92 °C | 1.3x to 1.55x | 15.6 to 18.6 s | 100%, tip Rs. 10 |
+| Overcooked | 92 to 100 °C | 1.55x to 2x | 18.6 to 24 s | 60% |
+| Burnt | 100 °C | 2x and above | 24 s and later | Nothing |
+
+The temperature is a game display for the inside of the momo, starting at 0 °C. It is not food-safety advice.
 
 Missing achar costs Rs. 30. Each wrong ingredient takes Rs. 10 off the tip, and the tip never goes below zero.
 
 ## 5. Customers
 
-Planned types: student, office worker, tourist, family, food blogger, food critic, VIP, regular, hungry customer, vegetarian, late-night customer, large group. Each is a data entry with budget, patience, favourite food, spice tolerance, tip multiplier and reputation effect.
+### Built
 
-Behaviour is a simple state machine: spawning, walking to counter, waiting to order, ordering, waiting for food, eating, paying, leaving. Humour comes from situations and personality, never from who somebody is.
+| Type | Patience | Tip |
+|---|---|---|
+| Student | 60 s | 0.8x |
+| Office worker | 48 s | 1.3x |
+| Tourist | 70 s | 1.5x |
+| Regular | 65 s | 1x |
+| Hungry customer | 42 s | 1.2x |
+
+- **A visit:** arriving, ordering, waiting, receiving the plate, walking to the table, eating, paying, leaving. The customer stands on the far side of the counter, facing the player.
+- **Two seats.** The next customer comes to the counter while earlier ones eat. If both seats are taken, a served customer waits with the plate.
+- **Patience** gives 60% extra time for the first two plates. Serving with more than 45% patience left adds Rs. 10 to the tip of a good or perfect plate. Below 15% the tip is lost. At zero the customer leaves without paying.
+- **Looks** are chosen separately from the type, so no type is tied to one appearance.
+
+### Planned
+
+Family, food blogger, food critic, VIP, vegetarian, late-night customer and large group, plus budget, favourite food, spice tolerance and reputation. Humour comes from situations and personality, never from who somebody is.
 
 ## 6. Events
 
@@ -91,7 +108,7 @@ Progression: street stall, popular corner, small restaurant, Kathmandu Momo Hous
 
 "Kathmandu Street Stall Demo": one stall, three recipes, customers, a five-minute shift, one achar event, one gas event, two upgrades, and menu, pause and results screens. It must be playable from start to finish.
 
-The current build is the first slice of it: the stall and one complete vegetable momo cycle, without customers.
+The current build has the stall, one recipe, customers, a table, sound and saved progress. Still missing: the other two recipes, the timed shift, the events and the upgrades.
 
 ## 10. Technical architecture
 
@@ -114,10 +131,10 @@ Rules that keep it maintainable:
 | Phase | Result |
 |---|---|
 | 0 to 2 | Setup, stall scene, one cooking cycle (built) |
-| 3 | First customer with an order, patience and payment |
+| 3 | Customers with orders, patience, a table and payment. Sound and saving were added early (built) |
 | 4 | Five-minute shift with three recipes and results |
 | 5 to 7 | Inventory, upgrades, random events. The demo is complete here |
-| 8 | Blender models, characters, audio |
+| 8 | Blender models, more detailed characters, more audio |
 | 9 to 11 | Staff, restaurant expansion, Pokhara |
 | 12 to 13 | Mobile release, then international |
 

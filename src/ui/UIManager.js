@@ -253,7 +253,7 @@ export class UIManager {
     this.ingredientRow.hidden = stage !== Stage.INGREDIENTS;
     this.mixBar.hidden = stage !== Stage.MIXING;
     this.steamBar.hidden = stage !== Stage.STEAMING;
-    this.primary.hidden = stage === Stage.INGREDIENTS || stage === Stage.SERVED;
+    this.primary.hidden = [Stage.IDLE, Stage.INGREDIENTS, Stage.SERVED].includes(stage);
     this.refreshPrompt(cooking);
   }
 

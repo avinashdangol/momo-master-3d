@@ -12,7 +12,9 @@ for (const [name, viewport, deviceScaleFactor] of [
   const page = await browser.newPage({ viewport, deviceScaleFactor });
   await page.goto(`${address}/?debug`);
   await page.getByRole('button', { name: 'Start game' }).click();
-  await page.waitForTimeout(6000);
+  // Wait for the first customer's order, then a little longer for a steady reading.
+  await page.waitForFunction(() => document.querySelector('.prompt').textContent.includes('Pick'), null, { timeout: 60_000 });
+  await page.waitForTimeout(2500);
   const samples = [];
   for (let i = 0; i < 4; i++) {
     samples.push(await page.locator('.debug').textContent());

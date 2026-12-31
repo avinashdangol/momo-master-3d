@@ -159,3 +159,12 @@ it('removes event listeners', () => {
   bus.emit(GameEvent.ACHAR_ADDED);
   expect(calls).toBe(1);
 });
+
+it('has nothing to judge between orders', () => {
+  const idle = new CookingSystem(new EventBus());
+  expect(idle.currentQuality).toBeNull();
+  idle.start(RECIPES.veg_momo);
+  expect(idle.currentQuality).toBe('undercooked');
+  idle.stop();
+  expect(idle.currentQuality).toBeNull();
+});
