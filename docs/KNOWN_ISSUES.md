@@ -9,5 +9,5 @@
 | Orders cannot overlap: steaming has 9 seconds of waiting with nothing else to do | Overlapping orders in Phase 4 |
 | मेनु on the menu board needs a native-speaker review (मःमः was corrected by the project owner) | Before release |
 | On a phone held upright the stall looks small | Closer camera in the mobile phase |
-| Frame rate at 1920x1080 fell to 23 to 40 fps while another project was using the PC | Measure again on a quiet PC. Graphics presets come later |
+| Frame rate at 1920x1080 is 33 to 58 fps on Intel UHD graphics | Graphics presets come later |
 | Not tested on a real phone, or in Firefox or Safari | Before the mobile phase |

@@ -2,7 +2,7 @@
 
 > Steam. Serve. Earn. Build Your Empire.
 
-![The momo stall with a finished plate](docs/screenshot.png)
+![One customer eats while the next one orders](docs/customers.png)
 
 A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. The current version has one recipe, vegetable momo. See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
@@ -29,6 +29,7 @@ Open the address it prints, normally http://localhost:5173. The page updates by 
 |---|---|
 | `npm test` | Tests the game rules. Takes about a second |
 | `npm run test:e2e` | Builds the game and plays it in Microsoft Edge. Takes two to four minutes |
+| `npm run sculpt` | Makes the customers again after a change in `tools/people/` |
 | `npm run build` | Creates the finished game in `dist/` |
 | `npm run preview` | Serves `dist/` at http://127.0.0.1:4318 |
 
@@ -66,6 +67,7 @@ src/
 tests/
   unit/      Rule tests (Vitest)
   e2e/       Browser tests (Playwright)
+tools/people/  Sculpts the customers' bodies
 docs/        Testing notes and known issues
 ```
 

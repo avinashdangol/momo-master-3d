@@ -45,6 +45,7 @@ test('a customer orders, eats and pays, and progress is saved', async ({ page })
 test('keyboard only, with a mistake and no achar', async ({ page }) => {
   const problems = watchConsole(page);
   await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeFocused({ timeout: 30_000 });
   await page.keyboard.press('Enter');
   await waitForOrder(page);
   for (const key of ['4', '1', '2', '3']) await page.keyboard.press(key);

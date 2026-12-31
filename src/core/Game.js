@@ -72,6 +72,7 @@ export class Game {
     this.ui.setMoney(this.economy.money);
     this.ui.showSettings(this.audio.settings);
     this.ui.showSave(this.save.loadProgress());
+    this.ui.showScreen('menu'); // After showSave, so the keyboard focus lands on a visible button.
     // Browsers allow sound only after the player does something.
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.audio.unlock(), true);
     uiRoot.addEventListener('click', (event) => { if (event.target.closest('button')) this.audio.play('click'); });

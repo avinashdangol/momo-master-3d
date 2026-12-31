@@ -336,8 +336,11 @@ export class UIManager {
   }
 
   moveSpeech(x, y, toTheLeft) {
-    // Keep the bubble on narrow screens.
-    const left = Math.max(8, Math.min(toTheLeft ? x - this.speech.offsetWidth : x, window.innerWidth - this.speech.offsetWidth - 8));
+    const { offsetWidth, offsetHeight } = this.speech;
+    const wanted = toTheLeft ? x - offsetWidth : x;
+    const left = Math.max(8, Math.min(wanted, window.innerWidth - offsetWidth - 8));
+    // On narrow screens it moves inwards, and above the head so it does not cover the customer.
+    if (left !== wanted) y -= offsetHeight + 16;
     this.speech.classList.toggle('to-left', toTheLeft);
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }

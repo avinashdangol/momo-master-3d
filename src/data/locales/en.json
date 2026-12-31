@@ -63,6 +63,7 @@
   "pause.title": "Paused",
   "pause.resume": "Resume",
   "pause.restart": "New game",
+  "loading": "Warming up the steamer...",
   "error.load": "The game could not be loaded completely. Check your connection and reload the page.",
   "error.webgl": "This browser could not start 3D graphics. Try updating the browser or turning on hardware acceleration, then reload the page.",
   "error.context": "The graphics were interrupted. Trying to restore them.",

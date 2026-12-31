@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Phase:** 0 to 2 complete. Phase 3 is next.
-- **Playable:** one full vegetable momo cycle, from choosing ingredients to payment, repeatable.
-- **Next milestone:** the first customer, who walks up, orders, waits with visible patience, reacts, pays and leaves.
+- **Phase:** 0 to 3 complete. Phase 4 is next.
+- **Playable:** customers order, wait, take their plate to the table, eat and pay. Money and settings are saved.
+- **Next milestone:** chicken and buffalo momo, and a five-minute shift with a results screen.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -72,3 +72,38 @@ See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 ## 2026-12-31: Sign spelling
 
 Changed the momo sign to मःमः, as corrected by the project owner. Checked in a screenshot. Re-ran the browser tests for a full plate, the phone layout and graphics recovery: all passed.
+
+## 2026-12-31: Customers, temperature, sound and saving
+
+### Added
+
+- Customers who face the player across the counter, carry the plate to a table with two seats, sit, eat, pay and leave
+- Five customer types with their own patience, tips and lines
+- Temperature from 0 to 100 °C as a number, a scale and a dial on the steamer. Perfect is 75 to 85 °C
+- Sound effects and music made by code, with volume and mute
+- Saved progress, with Continue and New game
+- `npm run sculpt`, which makes the customers' bodies
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The game stopped with an error before the first order | It asked how well the momos were cooked while there was no recipe | No order now means no result. Covered by a unit test |
+| The first customers looked like wooden puppets | Separate body parts with visible gaps | One smooth body that bends at the joints |
+| Making the bodies took 5 to 23 seconds | Sculpting is heavy work for a browser | It is done once, by `npm run sculpt`, and stored in `src/assets/people.bin` |
+| About 400 draw calls with two customers | Every finger and button was drawn separately | Parts are joined. About 110 with one customer waiting |
+| Serve button stayed after serving | Only the text was refreshed | Hidden between orders |
+| Enter did nothing in the first menu | A hidden button had the keyboard focus | Focus is set after the menu is ready |
+| Speech bubble covered people | Fixed position beside the head | Seated people speak to the left, and on narrow screens the bubble sits above the head |
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 63 of 63 passed |
+| Browser tests | All 15 passed, run in small groups. After the last fixes (keyboard focus, phone bubble, loading message), only the keyboard, phone and loading tests were run again |
+| Frame rate at 1280x720 | 53 to 60 idle, 57 mixing |
+| Frame rate at 1920x1080 | 41 to 58 idle, 33 mixing, at reduced resolution |
+| Frame rate, phone-sized window | 60 idle, 57 mixing |
+
+The frame rates were measured with one customer waiting. Two moving customers are heavier and were not measured separately.
