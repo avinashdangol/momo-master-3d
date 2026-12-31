@@ -3,7 +3,7 @@
 ## Current state
 
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
-- **Playable:** full days with eight momo, four sauces, six drinks and sides, conversations with customers, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
+- **Playable:** full days with ten momo, four sauces, six drinks and sides, conversations with customers, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
 - **Next milestone:** the graphics features the project owner asked for, then balancing after real play.
 
@@ -180,6 +180,7 @@ Old and new build in turns, five times each, on a busy PC, 1280x720, median: men
 
 - Customers speak when they order and when they get restless, and the player can answer in three ways
 - Mixed, kothey and chilli momo
+- Veg, chicken and buff each come steamed and in jhol, as the project owner asked. Jhol momo from earlier saved games is now chicken jhol, without vegetables
 - Three drinks and three sides, prepared while the momos cook. They stand next to the plate and go to the table with the customer
 - The menu board fits more lines
 - The code is on GitHub and the game can be played online
@@ -201,5 +202,5 @@ Old and new build in turns, five times each, on a busy PC, 1280x720, median: men
 
 | Check | Result |
 |---|---|
-| `npm test` | 109 of 109 passed |
-| Browser tests | 18 of 19 passed in the full run, 7.4 minutes. The first full order ran out of its 90 seconds during a screenshot on a busy PC, then passed 4 of 4 times in 41 to 59 seconds |
+| `npm test` | 110 of 110 passed |
+| Browser tests | 19 of 19 passed in one run on the final version, 5.7 minutes. In an earlier run the first full order ran out of its 90 seconds during a screenshot on a busy PC |

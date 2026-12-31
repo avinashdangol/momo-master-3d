@@ -66,7 +66,7 @@ export class Business {
 
   /** What a customer asks for. In the rain, people like hot soup momo and hot tea. */
   chooseOrder(random, raining = false) {
-    const list = this.recipes.flatMap((recipe) => (raining && recipe.id === 'jhol_momo' ? [recipe, recipe, recipe] : [recipe]));
+    const list = this.recipes.flatMap((recipe) => (raining && recipe.sauces.includes('jhol') ? [recipe, recipe, recipe] : [recipe]));
     const recipe = list[Math.floor(random() * list.length)];
     const sauces = recipe.sauces.filter((id) => this.sauces.includes(id));
     const order = { recipeId: recipe.id, sauce: sauces[Math.floor(random() * sauces.length)] };

@@ -42,16 +42,18 @@ Short-term goal: get this plate perfect. Medium: afford the next upgrade. Long-t
 
 | Recipe | Price | Ingredients | Cook time | Status |
 |---|---|---|---|---|
-| Vegetable | Rs. 120 | Flour, vegetables, spices | 12 s | Built |
-| Chicken | Rs. 180 | Flour, chicken, spices | 13 s | Built, Rs. 300 in the shop |
-| Buff | Rs. 200 | Flour, buffalo, spices | 14 s | Built, Rs. 600 |
-| Jhol | Rs. 240 | Flour, chicken, vegetables, spices | 13 s | Built, Rs. 900 |
+| Veg, steamed | Rs. 120 | Flour, vegetables, spices | 12 s | Built |
+| Chicken, steamed | Rs. 180 | Flour, chicken, spices | 13 s | Built, Rs. 300 in the shop |
+| Buff, steamed | Rs. 200 | Flour, buffalo, spices | 14 s | Built, Rs. 600 |
+| Veg jhol | Rs. 190 | Flour, vegetables, spices | 12 s | Built, Rs. 500 |
+| Chicken jhol | Rs. 240 | Flour, chicken, spices | 13 s | Built, Rs. 900 |
+| Buff jhol | Rs. 260 | Flour, buffalo, spices | 14 s | Built, Rs. 1,100 |
 | Fried | Rs. 260 | Flour, buffalo, vegetables, spices | 10 s in a pan | Built, Rs. 1,300 |
 | Mixed | Rs. 280 | Flour, chicken, buffalo, spices | 14 s | Built, Rs. 1,600 |
 | Kothey | Rs. 300 | Flour, chicken, vegetables, spices | 11 s in a pan | Built, Rs. 2,000 |
 | Chilli | Rs. 330 | Flour, buffalo, spices | 10 s in a pan, covered in chilli sauce | Built, Rs. 2,500 |
 
-**Sauces (built):** tomato from the start, sesame with chicken, chilli with buff or chilli momo, and jhol soup only for jhol momo. The other dishes can be ordered with any of the three dips the stall has. Jhol is ordered more often in the rain.
+**Sauces (built):** tomato from the start, sesame with chicken, chilli with buff or chilli momo, and jhol soup only for jhol momo. The other dishes can be ordered with any of the three dips the stall has. Every jhol momo is ordered more often in the rain.
 
 **Drinks and sides (built):** about 6 in 10 customers also want one, once the stall sells any. The player adds it while the momos cook, which fills the waiting time. Tea is ordered more often in the rain.
 

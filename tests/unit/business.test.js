@@ -68,6 +68,16 @@ describe('menu', () => {
     SAUCES.forEach(({ id }) => expect(en[`sauce.${id}`]).toBeTruthy());
   });
 
+  it('veg, chicken and buff all come both steamed and in jhol', () => {
+    for (const [filling, ids] of [['vegetables', ['veg_momo', 'veg_jhol_momo']], ['chicken', ['chicken_momo', 'jhol_momo']], ['buffalo', ['buff_momo', 'buff_jhol_momo']]]) {
+      for (const id of ids) expect(Object.keys(RECIPES[id].ingredients), id).toEqual(['flour', filling, 'spices']);
+      expect(RECIPES[ids[0]].coated).toBeFalsy();
+      expect(RECIPES[ids[1]].sauces).toEqual(['jhol']);
+      business.load({ levels: { [ids[1]]: 1 } });
+      expect(business.sauces).toContain('jhol');
+    }
+  });
+
   it('jhol momo always comes in its soup, and is asked for more in the rain', () => {
     business.load({ levels: { jhol_momo: 1 } });
     const share = (raining) => {

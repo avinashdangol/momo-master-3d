@@ -19,9 +19,9 @@ test('buying in the shop costs money, changes the stall and is saved', async ({ 
   await continueWith(page, '/', { money: 1000 });
   await page.getByRole('button', { name: 'Shop' }).click();
   await page.getByRole('button', { name: 'Buy Better steamer' }).click();
-  await page.getByRole('button', { name: 'Buy Chicken momo' }).click();
+  await page.getByRole('button', { name: 'Buy Chicken steam momo' }).click();
   await expect(page.locator('.shop-money')).toHaveText('You have Rs. 300');
-  await expect(page.getByRole('button', { name: 'Buy Buff momo' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Buy Buff steam momo' })).toBeDisabled();
   await shot(page, 'shop');
   await page.keyboard.press('Escape');
   await expect(page.locator('.money')).toHaveText('Rs. 300');
@@ -29,14 +29,14 @@ test('buying in the shop costs money, changes the stall and is saved', async ({ 
   await expect(page.locator('.saved-note')).toContainText('Day 2, Rs. 300');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Shop' }).click();
-  await expect(page.locator('.shop-row', { hasText: 'Chicken momo' }).getByRole('button')).toHaveText('Bought');
+  await expect(page.locator('.shop-row', { hasText: 'Chicken steam momo' }).getByRole('button')).toHaveText('Bought');
   expect(problems).toEqual([]);
 });
 
 test('new dishes can be cooked, with the sauce from the ticket', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = watchConsole(page);
-  await continueWith(page, '/?debug&speed=2', { levels: { chicken_momo: 1, buff_momo: 1, jhol_momo: 1, fried_momo: 1, steamer: 1, tea: 2 } });
+  await continueWith(page, '/?debug&speed=2', { levels: { chicken_momo: 1, buff_momo: 1, jhol_momo: 1, veg_jhol_momo: 1, buff_jhol_momo: 1, fried_momo: 1, steamer: 1, tea: 2 } });
   for (let plate = 0; plate < 3; plate++) {
     await pickFromTicket(page);
     const dish = await page.locator('.ticket-name').textContent();

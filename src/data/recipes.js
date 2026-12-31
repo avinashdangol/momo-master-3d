@@ -15,7 +15,7 @@ export const SAUCES = [
   { id: 'tomato', needs: [] },
   { id: 'sesame', needs: ['chicken_momo'] },
   { id: 'chilli', needs: ['buff_momo', 'chilli_momo'] },
-  { id: 'jhol', needs: ['jhol_momo'] },
+  { id: 'jhol', needs: ['veg_jhol_momo', 'jhol_momo', 'buff_jhol_momo'] },
 ];
 const DIPS = ['tomato', 'sesame', 'chilli'];
 
@@ -36,7 +36,10 @@ export const RECIPES = Object.fromEntries([
   { id: 'veg_momo', price: 120, ingredients: { flour: 1, vegetables: 1, spices: 1 }, cookTimeSeconds: 12 },
   { id: 'chicken_momo', price: 180, ingredients: { flour: 1, chicken: 1, spices: 1 }, cookTimeSeconds: 13 },
   { id: 'buff_momo', price: 200, ingredients: { flour: 1, buffalo: 1, spices: 1 }, cookTimeSeconds: 14 },
-  { id: 'jhol_momo', price: 240, ingredients: { flour: 1, chicken: 1, vegetables: 1, spices: 1 }, cookTimeSeconds: 13, sauces: ['jhol'], coated: true },
+  { id: 'veg_jhol_momo', price: 190, ingredients: { flour: 1, vegetables: 1, spices: 1 }, cookTimeSeconds: 12, sauces: ['jhol'], coated: true },
+  // The chicken one. It came first, and its id is in saved games.
+  { id: 'jhol_momo', price: 240, ingredients: { flour: 1, chicken: 1, spices: 1 }, cookTimeSeconds: 13, sauces: ['jhol'], coated: true },
+  { id: 'buff_jhol_momo', price: 260, ingredients: { flour: 1, buffalo: 1, spices: 1 }, cookTimeSeconds: 14, sauces: ['jhol'], coated: true },
   { id: 'fried_momo', price: 260, ingredients: { flour: 1, buffalo: 1, vegetables: 1, spices: 1 }, cookTimeSeconds: 10, method: 'fry' },
   { id: 'mixed_momo', price: 280, ingredients: { flour: 1, chicken: 1, buffalo: 1, spices: 1 }, cookTimeSeconds: 14 },
   { id: 'kothey_momo', price: 300, ingredients: { flour: 1, chicken: 1, vegetables: 1, spices: 1 }, cookTimeSeconds: 11, method: 'fry' },
