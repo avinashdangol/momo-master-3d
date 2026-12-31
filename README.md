@@ -2,7 +2,7 @@
 
 > Steam. Serve. Earn. Build Your Empire.
 
-![One customer eats while the next one orders](docs/customers.png)
+![A customer orders while traffic passes behind the stall](docs/street.png)
 
 A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. The current version has one recipe, vegetable momo. See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
@@ -44,7 +44,7 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Add achar | Click the achar bowl or button | `A` |
 | Pause and resume | Pause button | `Esc` |
 
-Sound and music volume are under **Sound** in the main menu and the pause menu.
+The volume of effects and street sounds is under **Sound** in the main menu and the pause menu.
 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
@@ -59,7 +59,8 @@ src/
   customers/ Who comes, what they order, patience and seats (no 3D code)
   economy/   Money
   save/      Saved progress and settings
-  audio/     Sound effects and music, made by code
+  audio/     Sound effects and street sounds, made by code
+  street/    How traffic and passers-by move (no 3D code)
   scenes/    Street, stall, customers, camera, lights and animations
   ui/        Menus, HUD and translation lookup
   data/      Recipes, balancing numbers and texts
@@ -71,7 +72,7 @@ tools/people/  Sculpts the customers' bodies
 docs/        Testing notes and known issues
 ```
 
-**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, and texts in `src/data/locales/en.json`.
+**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
 
 ## Troubleshooting
 

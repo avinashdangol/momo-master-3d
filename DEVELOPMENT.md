@@ -107,3 +107,23 @@ Changed the momo sign to मःमः, as corrected by the project owner. Checke
 | Frame rate, phone-sized window | 60 idle, 57 mixing |
 
 The frame rates were measured with one customer waiting. Two moving customers are heavier and were not measured separately.
+
+## 2026-12-31: Street life instead of music
+
+### Changed
+
+- Removed the background music. The Music slider is now Street sounds
+- New street sounds: distant city, talking, birds, horns, a bicycle bell and an engine for every vehicle on screen, louder and panned as it passes
+- A road with traffic in two lanes, passers-by on both pavements, and small lit shops. The houses moved back to make room, and the camera is slightly lower
+- Passers-by are customers simplified into one mesh each
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 76 of 76 passed |
+| Browser tests | 15 of 15 passed |
+| Street sound level | About -28 dB average, peak 0.24, so it never distorts |
+| Frame rate, old and new version in turns on a busy PC, 1280x720 | Old 32 and 34, new 31 and 33 |
+
+The PC was at about 64% load from other programs, so only the difference between the two versions means something, not the numbers themselves.

@@ -100,6 +100,8 @@ Progression: street stall, popular corner, small restaurant, Kathmandu Momo Hous
 
 - Stylized semi-cartoon 3D with rounded shapes, warm evening light and soft shadows.
 - Palette: momo cream, golden brown, brick red, terracotta, coriander green, tomato red, wood brown, steel grey.
+- The street is alive: people walk past, and scooters, cars, a tempo, a microbus and a bicycle drive on the left. **(built)**
+- There is no background music. The player hears the street: talking, engines, horns and birds, each engine from where it is on screen. **(built, wish of the project owner)**
 - Setting: a brick street with carved lattice windows inspired by Newah woodwork, tiled eaves and string lights.
 - No religious or sacred symbols as decoration.
 - Interface: warm paper cards on top of the 3D world, large text, and never colour alone to carry meaning.

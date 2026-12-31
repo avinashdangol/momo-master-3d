@@ -2,7 +2,7 @@
 
 | Command | Covers |
 |---|---|
-| `npm test` | Ingredients, mistakes, mixing, folding, every steaming zone and border, temperature, payment, single payment per plate, the whole customer visit, patience, seats, tips, saving, damaged save files, body shapes |
+| `npm test` | Ingredients, mistakes, mixing, folding, every steaming zone and border, temperature, payment, single payment per plate, the whole customer visit, patience, seats, tips, saving, damaged save files, body shapes, traffic that never overlaps, street sounds that repeat cleanly |
 | `npm run test:e2e` | The production build in Microsoft Edge: a full visit by mouse with saving, a full visit by keyboard, a customer who gives up, sound settings, burnt momos, pause, tab switching, graphics recovery, clicking 3D objects, and five screen sizes. The plate, pause, layout and tab tests also fail on any console error or warning |
 | `node tests/measure-fps.mjs` | Frame rate while idle and while mixing. Run `npm run build` and `npm run preview` first, and close other 3D pages |
 

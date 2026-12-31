@@ -154,12 +154,12 @@ export class UIManager {
       input.addEventListener('input', () => this.actions.settings({ [name]: input.valueAsNumber / 100 }));
       return [input, h('div', { class: 'setting' }, h('label', { for: input.id, text: t(`settings.${name}`) }), input)];
     };
-    const [music, musicRow] = slider('music');
+    const [street, streetRow] = slider('street');
     const [effects, effectsRow] = slider('effects');
     const muted = h('input', { type: 'checkbox', id: 'setting-muted' });
     muted.addEventListener('change', () => this.actions.settings({ muted: muted.checked }));
-    this.settingInputs = { music, effects, muted };
-    this.settings = this.#dialog(t('settings.title'), musicRow, effectsRow,
+    this.settingInputs = { street, effects, muted };
+    this.settings = this.#dialog(t('settings.title'), streetRow, effectsRow,
       h('div', { class: 'setting' }, h('label', { for: muted.id, text: t('settings.muted') }), muted),
       button(t('settings.done'), () => this.closeDialog(), 'button primary'));
   }
@@ -345,8 +345,8 @@ export class UIManager {
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }
 
-  showSettings({ music, effects, muted }) {
-    this.settingInputs.music.value = music * 100;
+  showSettings({ street, effects, muted }) {
+    this.settingInputs.street.value = street * 100;
     this.settingInputs.effects.value = effects * 100;
     this.settingInputs.muted.checked = muted;
   }

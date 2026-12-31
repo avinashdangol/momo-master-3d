@@ -72,7 +72,7 @@
   "menu.new": "New game",
   "menu.saved": "Rs. {amount} earned, {plates} plates served",
   "settings.title": "Sound",
-  "settings.music": "Music",
+  "settings.street": "Street sounds",
   "settings.effects": "Effects",
   "settings.muted": "Mute all sound",
   "settings.done": "Done",

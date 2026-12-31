@@ -85,6 +85,25 @@ export function pavingTexture(repeat) {
   }, { repeat });
 }
 
+/** Worn asphalt with patches and a few cracks. */
+export function asphaltTexture(repeat) {
+  const random = seededRandom(57);
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = shade(24, 9, 27);
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5000; i++) {
+      ctx.fillStyle = `rgba(${random() < 0.5 ? '15, 10, 10' : '190, 165, 145'}, ${random() * 0.2})`;
+      ctx.fillRect(random() * w, random() * h, 2, 2);
+    }
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(25, 18, 18, ${0.1 + random() * 0.12})`;
+      ctx.beginPath();
+      ctx.ellipse(80 + random() * (w - 160), 60 + random() * (h - 120), 30 + random() * 45, 15 + random() * 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, { repeat });
+}
+
 export function stripeTexture(colorA, colorB, stripes) {
   return canvasTexture(1024, 64, (ctx, w, h) => {
     for (let i = 0; i < stripes; i++) {

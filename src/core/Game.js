@@ -10,6 +10,7 @@ import { CustomerView } from '../scenes/CustomerView.js';
 import { HANDOVER } from '../scenes/places.js';
 import { SceneManager } from '../scenes/SceneManager.js';
 import { StallScene } from '../scenes/StallScene.js';
+import { StreetLife } from '../scenes/StreetLife.js';
 import { createStreet } from '../scenes/StreetScene.js';
 import { t } from '../ui/i18n.js';
 import { UIManager } from '../ui/UIManager.js';
@@ -47,7 +48,8 @@ export class Game {
 
     this.view = new SceneManager(canvas);
     this.stall = new StallScene();
-    this.view.scene.add(createStreet(), this.stall.root);
+    this.streetLife = new StreetLife();
+    this.view.scene.add(createStreet(), this.streetLife.root, this.stall.root);
     this.customerView = new CustomerView(this.stall);
     this.view.scene.add(this.customerView.root);
     this.view.onResize((height) => this.stall.steam.setViewportHeight(height));
@@ -348,7 +350,7 @@ export class Game {
     if (this.screen === 'playing') {
       this.cooking.update(step);
       this.customers.update(step);
-      this.audio.update();
+      this.audio.update(step, this.streetLife.traffic.items);
       this.#cookingSounds(step);
       this.receiptTime = (this.receiptTime ?? 0) - step;
       if (this.receiptTime <= 0) this.ui.hideReceipt();
@@ -356,6 +358,7 @@ export class Game {
     this.stall.arrowTarget = this.#guideTarget();
     this.stall.update(step, this.cooking);
     this.customerView.update(step, this.customers);
+    this.streetLife.update(step);
     this.ui.updateProgress(this.cooking);
     this.ui.updatePatience(this.customers);
     this.#updateSpeech();

@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { PASSERSBY, ROAD_LANES, STREET_EDGE, VEHICLES, WALKING_LANES } from '../data/street.js';
+import { StreetFlow } from '../street/StreetFlow.js';
+import { Passerby } from './people/passerby.js';
+import { createVehicleGeometry } from './vehicles.js';
+
+const walkers = PASSERSBY.map((person) => ({ ...person, length: 0.6 }));
+
+/** Traffic on the road and people on the pavement behind the stall. */
+export class StreetLife {
+  constructor() {
+    this.root = new THREE.Group();
+    this.traffic = new StreetFlow(ROAD_LANES, VEHICLES, STREET_EDGE);
+    this.walking = new StreetFlow(WALKING_LANES, walkers, STREET_EDGE);
+    this.time = 0;
+
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.vehicles = new Map(VEHICLES.map((variant) => {
+      const mesh = new THREE.Mesh(createVehicleGeometry(variant), material);
+      this.root.add(mesh);
+      return [variant, mesh];
+    }));
+    this.people = new Map(walkers.map((variant) => {
+      const passerby = new Passerby(variant, material);
+      this.root.add(passerby.root);
+      return [variant, passerby];
+    }));
+
+    // Soft dark patches on the ground are far cheaper than real shadows.
+    this.shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial(), VEHICLES.length + walkers.length);
+    this.shadows.frustumCulled = false;
+    this.root.add(this.shadows);
+    this.matrix = new THREE.Matrix4();
+    this.update(0.001);
+  }
+
+  update(delta) {
+    if (delta <= 0) return;
+    this.time += delta;
+    this.traffic.update(delta);
+    this.walking.update(delta);
+    let shadow = 0;
+    const drop = ({ x, z }, length, width) => {
+      this.matrix.makeScale(length, 1, width).setPosition(x, 0.035, z);
+      this.shadows.setMatrixAt(shadow++, this.matrix);
+    };
+
+    this.vehicles.forEach((mesh) => { mesh.visible = false; });
+    for (const item of this.traffic.items) {
+      const mesh = this.vehicles.get(item.variant);
+      mesh.visible = true;
+      mesh.position.set(item.x, 0.02 + Math.sin(this.time * 17 + item.id) * 0.004, item.z);
+      mesh.rotation.y = item.direction > 0 ? 0 : Math.PI;
+      const narrow = item.variant.type === 'scooter' || item.variant.type === 'bicycle';
+      drop(item, item.variant.length * 1.2, narrow ? 0.9 : 2.1);
+    }
+
+    this.people.forEach(({ root }) => { root.visible = false; });
+    for (const item of this.walking.items) {
+      const passerby = this.people.get(item.variant);
+      passerby.root.visible = true;
+      passerby.root.position.set(item.x, 0, item.z);
+      passerby.root.rotation.y = item.direction * Math.PI / 2;
+      passerby.update(delta, item.speed * delta);
+      drop(item, 0.75, 0.6);
+    }
+    this.shadows.count = shadow;
+    this.shadows.instanceMatrix.needsUpdate = true;
+  }
+}
+
+function shadowMaterial() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d');
+  const glow = context.createRadialGradient(32, 32, 4, 32, 32, 32);
+  glow.addColorStop(0, 'rgba(30,12,8,0.62)');
+  glow.addColorStop(0.55, 'rgba(30,12,8,0.4)');
+  glow.addColorStop(1, 'rgba(30,12,8,0)');
+  context.fillStyle = glow;
+  context.fillRect(0, 0, 64, 64);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+}

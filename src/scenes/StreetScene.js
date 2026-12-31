@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { SEATS, TABLE } from './places.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
-import { brickTexture, latticeTexture, pavingTexture, seededRandom, woodTexture } from './textures.js';
+import { asphaltTexture, brickTexture, latticeTexture, pavingTexture, seededRandom, woodTexture } from './textures.js';
+
+/** Both edges of the road behind the pavement where customers eat. */
+const ROAD = { near: -4.45, far: -8.05 };
+const SHOP_COLORS = [0xc4452f, 0xe0a63a, 0x4f8f5b, 0x3f6f9c, 0xe8dcc0, 0x8d4f7a];
 
 // Lambert is much cheaper than Standard, and nobody inspects the street up close.
 const lit = (options) => new THREE.MeshLambertMaterial(options);
@@ -28,6 +32,17 @@ export function createStreet() {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   street.add(ground);
+
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(50, ROAD.near - ROAD.far), lit({ map: asphaltTexture([12, 1]) }));
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0.02, (ROAD.near + ROAD.far) / 2);
+  road.receiveShadow = true;
+  street.add(road);
+  const kerb = lit({ color: 0x9a8878 }), paint = lit({ color: 0xd8c9ae });
+  for (const z of [ROAD.near + 0.07, ROAD.far - 0.07]) {
+    for (let x = -24.5; x < 25; x += 1) street.add(box(0.97, 0.09, 0.15, kerb, x, 0.045, z));
+  }
+  for (let x = -24; x < 25; x += 1.9) street.add(box(0.95, 0.004, 0.09, paint, x, 0.024, (ROAD.near + ROAD.far) / 2));
 
   /** Window inspired by carved Newah woodwork: stepped frame, wide lintel and sill. */
   function carvedWindow(x, y, z, width = 1.15, height = 1.25) {
@@ -72,11 +87,13 @@ export function createStreet() {
     }
   }
 
-  // Three houses of different heights and brick tones.
+  // Houses of different heights and brick tones, on the far side of the road.
   const houses = [
-    { x: -6.6, width: 5.4, height: 5.4, z: -3.6, hue: 17, windows: [[-7.6, 3.2], [-5.2, 3.2]] },
-    { x: -0.4, width: 6.8, height: 6.8, z: -3.9, hue: 11, windows: [[-2.7, 3.3], [-0.4, 3.3], [1.9, 3.3]] },
-    { x: 6.2, width: 6.2, height: 5.9, z: -3.5, hue: 20, windows: [[4.4, 3.2], [6.8, 3.2]] },
+    { x: -12.8, width: 6.8, height: 6.2, z: -10.2, hue: 13, windows: [[-14.4, 3.3], [-12.2, 3.3]] },
+    { x: 12.6, width: 6.4, height: 6.6, z: -10.1, hue: 14, windows: [[11, 3.3], [13.4, 3.3]] },
+    { x: -6.6, width: 5.4, height: 5.4, z: -9.9, hue: 17, windows: [[-7.6, 3.2], [-5.2, 3.2]] },
+    { x: -0.4, width: 6.8, height: 6.8, z: -10.2, hue: 11, windows: [[-2.7, 3.3], [-0.4, 3.3], [1.9, 3.3]] },
+    { x: 6.2, width: 6.2, height: 5.9, z: -9.8, hue: 20, windows: [[4.4, 3.2], [6.8, 3.2]] },
   ];
   for (const { x, width, height, z, hue, windows } of houses) {
     const brick = lit({ map: brickTexture([width / 2.1, height / 2.1], hue) });
@@ -87,13 +104,14 @@ export function createStreet() {
   }
 
   // Doors and a rolled-down shop shutter at street level.
-  for (const [x, z] of [[-4.9, -3.6], [4.3, -3.5]]) {
+  for (const [x, z] of [[-4.9, -9.9], [4.3, -9.8], [-11, -10.2], [10.6, -10.1]]) {
     street.add(box(1.5, 2.2, 0.16, wood, x, 1.1, z + 0.06));
     street.add(box(0.58, 1.9, 0.1, woodLight, x - 0.32, 0.98, z + 0.14));
     street.add(box(0.58, 1.9, 0.1, woodLight, x + 0.32, 0.98, z + 0.14));
   }
   const shutter = lit({ color: 0x4d7f80 });
-  for (let i = 0; i < 12; i++) street.add(box(2.1, 0.15, 0.1, shutter, 7.2, 0.18 + i * 0.17, -3.44));
+  for (let i = 0; i < 12; i++) street.add(box(2.1, 0.15, 0.1, shutter, 7.2, 0.18 + i * 0.17, -9.74));
+  street.add(createShop(-2, -10.14, 2.6, 3), createShop(1.45, -10.14, 2.4, 12), createShop(-7.7, -9.84, 2.3, 21), createShop(13.6, -10.04, 2.4, 40));
 
   // Distant hills.
   const hillMaterial = new THREE.MeshBasicMaterial({ color: 0x8c5f77, fog: false });
@@ -108,6 +126,30 @@ export function createStreet() {
   street.add(createSeating(), createDiningTable());
   street.add(createPlant(-4.3, -3.1, 5), createPlant(3.3, -3.1, 8));
   return mergeStatic(street);
+}
+
+/** A small open shop at street level: lit from inside, with goods on shelves. */
+function createShop(x, z, width, seed) {
+  const random = seededRandom(seed);
+  const group = new THREE.Group();
+  const glow = new THREE.MeshBasicMaterial({ color: 0xd9914e }), frame = lit({ color: COLOR.woodDark });
+  const goods = SHOP_COLORS.map((color) => lit({ color, emissive: color, emissiveIntensity: 0.25 }));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(width, 1.9), glow);
+  back.position.set(0, 1, 0.02);
+  group.add(back, box(width + 0.24, 0.16, 0.3, frame, 0, 2.02, 0.1));
+  for (const side of [-1, 1]) group.add(box(0.12, 2, 0.24, frame, side * (width / 2 + 0.06), 1, 0.08));
+  for (const y of [0.42, 0.88, 1.34]) {
+    group.add(box(width, 0.05, 0.3, frame, 0, y, 0.14));
+    for (let gx = -width / 2 + 0.12; gx < width / 2 - 0.1; gx += 0.17) {
+      const height = 0.14 + random() * 0.18;
+      group.add(box(0.13, height, 0.14, goods[Math.floor(random() * goods.length)], gx, y + height / 2 + 0.02, 0.17));
+    }
+  }
+  const shade = box(width + 0.3, 0.04, 0.85, goods[seed % goods.length], 0, 2, 0.5);
+  shade.rotation.x = 0.35;
+  group.add(shade);
+  group.position.set(x, 0, z);
+  return group;
 }
 
 function createStringLights(anchors) {

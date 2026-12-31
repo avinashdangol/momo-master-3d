@@ -7,7 +7,7 @@ const FOV = 34;
 const VISIBLE_WIDTH = 6.1;
 const MIN_DISTANCE = 8.1;
 const TARGET = new THREE.Vector3(0, 1.62, 0);
-const DIRECTION = new THREE.Vector3(0.1, 0.33, 1).normalize();
+const DIRECTION = new THREE.Vector3(0.1, 0.25, 1).normalize();
 
 /** Below this frame rate the picture is drawn slightly smaller, to keep the game smooth. */
 const SLOW_FPS = 42;
@@ -79,6 +79,9 @@ export class SceneManager {
     const distance = Math.max(MIN_DISTANCE, VISIBLE_WIDTH / (2 * halfHeight * this.camera.aspect) + 0.8);
     this.camera.position.copy(DIRECTION).multiplyScalar(distance).add(TARGET);
     this.camera.lookAt(TARGET);
+    // Haze belongs to the far end of the street, however far away the camera stands.
+    this.scene.fog.near = distance + 7;
+    this.scene.fog.far = distance + 36;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.resizeListeners.forEach((listener) => listener(this.renderer.domElement.height));
