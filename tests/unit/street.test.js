@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatter, engine, rumble } from '../../src/audio/streetBuffers.js';
+import { chatter, engine, rainfall, rumble } from '../../src/audio/streetBuffers.js';
 import { PASSERSBY, ROAD_LANES, STREET_EDGE, VEHICLES, WALKING_LANES } from '../../src/data/street.js';
 import { StreetFlow } from '../../src/street/StreetFlow.js';
 
@@ -53,7 +53,7 @@ it('keeps traffic on the left side of the road, as in Nepal', () => {
 
 describe('street sounds', () => {
   it.each([
-    ['rumble', rumble], ['chatter', chatter],
+    ['rumble', rumble], ['chatter', chatter], ['rainfall', rainfall],
     ...['scooter', 'car', 'bus', 'electric'].map((name) => [name, (random) => engine(name, random)]),
   ])('%s is loud enough, never too loud, and repeats without a click', (_, make) => {
     const samples = make(seeded(42));

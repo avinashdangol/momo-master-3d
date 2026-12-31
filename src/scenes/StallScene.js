@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COOKING } from '../data/config.js';
-import { RECIPES } from '../data/recipes.js';
+import { RECIPES, SAUCES } from '../data/recipes.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
 import { createMomoGeometry } from './momoGeometry.js';
@@ -15,13 +15,15 @@ const SPOT = {
   mixingBowl: [-0.5, TOP, 0.4],
   tray: [-1.8, TOP, 0.42],
   plate: [0.62, TOP, 0.42],
-  acharBowl: [0.85, TOP, -0.42],
   steamer: [1.95, TOP, -0.08],
 };
 const BOWL_X = { flour: -2.25, vegetables: -1.63, spices: -1.01, chicken: -0.39, buffalo: 0.23 };
 /** Customers are smaller than the food on the counter, so their plate is too. */
 const SERVED_PLATE_SCALE = 0.5;
 const STEAMER_FLOOR = TOP + 0.77;
+const PAN_FLOOR = TOP + 0.27;
+/** The steamer changes from steel to brass to copper as it gets better. */
+const STEAMER_COLORS = [COLOR.steel, 0xd8bd78, 0xd98a5a];
 
 const lit = (options) => new THREE.MeshStandardMaterial({ roughness: 0.7, ...options });
 
@@ -49,7 +51,6 @@ function ringPoint(index, radius, [x, , z], y) {
 }
 const trayPoint = (i) =>
   new THREE.Vector3(SPOT.tray[0] + ((i % 5) - 2) * 0.225, TOP + 0.05, SPOT.tray[2] + (Math.floor(i / 5) - 0.5) * 0.25);
-const steamerPoint = (i) => ringPoint(i, 0.31, SPOT.steamer, STEAMER_FLOOR);
 const platePoint = (i) => ringPoint(i, 0.33, SPOT.plate, TOP + 0.045);
 
 /** The stall, its interactive objects and all cooking animations. Contains no game rules. */
@@ -73,15 +74,17 @@ export class StallScene {
       wood: lit({ map: woodTexture([1, 1], 1, 36) }),
       woodDark: lit({ color: COLOR.woodDark }),
       cream: lit({ color: COLOR.cream, roughness: 0.45 }),
-      achar: lit({ color: COLOR.achar, roughness: 0.3 }),
       momo: lit({ color: COLOR.momoRaw, roughness: 0.5 }),
     };
+
+    this.sauces = Object.fromEntries([['tomato', COLOR.achar], ['sesame', 0xd9a860], ['chilli', 0x8e1a12], ['jhol', 0xe08a2c]]
+      .map(([id, color]) => [id, lit({ color, roughness: 0.3 })]));
 
     this.#buildStructure();
     this.#buildIngredients();
     this.#buildMixingBowl();
     this.#buildTrayAndPlate();
-    this.#buildAchar();
+    this.#buildSauces();
     this.#buildStoveAndSteamer();
     this.#buildMomosAndCoins();
     this.#buildArrow();
@@ -129,7 +132,7 @@ export class StallScene {
     sign.rotation.x = -0.06;
     this.fixed.add(sign, box(0.07, 0.6, 0.07, woodDark, -1.2, 3, 0.48), box(0.07, 0.6, 0.07, woodDark, 1.2, 3, 0.48));
 
-    const board = box(0.72, 0.96, 0.05, [wood, wood, wood, wood, lit({ map: menuBoardTexture() }), wood], -3.4, 0.62, 0.95);
+    const board = box(0.72, 0.96, 0.05, [wood, wood, wood, wood, lit({ map: (this.menuBoard = menuBoardTexture()) }), wood], -3.4, 0.62, 0.95);
     board.rotation.set(-0.16, 0.28, 0);
     this.fixed.add(board);
 
@@ -199,10 +202,10 @@ export class StallScene {
     const blob = mesh(new THREE.SphereGeometry(0.29, 28, 16), this.doughMaterial);
     blob.scale.y = 0.55;
     this.dough.add(blob);
-    this.doughBits = [[0x4e9a3b, 'vegetables'], [0xf08a35, 'vegetables'], [0xc7661f, 'spices']].flatMap(([color, ingredient], c) => {
+    this.doughBits = [[0x4e9a3b, 'vegetables'], [0xf08a35, 'vegetables'], [0xc7661f, 'spices'], [0xeaa88e, 'chicken'], [0x8c3229, 'buffalo']].flatMap(([color, ingredient], c) => {
       const material = lit({ color });
       return Array.from({ length: 5 }, (_, i) => {
-        const angle = ((i * 3 + c) / 15) * Math.PI * 2, radius = 0.1 + (i % 3) * 0.055;
+        const angle = ((i * 5 + c) / 25) * Math.PI * 2, radius = 0.1 + (i % 3) * 0.055;
         const y = 0.16 * Math.sqrt(1 - (radius / 0.29) ** 2);
         const bit = mesh(new THREE.BoxGeometry(0.05, 0.03, 0.05), material, Math.cos(angle) * radius, y, Math.sin(angle) * radius);
         bit.userData.ingredient = ingredient;
@@ -229,7 +232,9 @@ export class StallScene {
     const plate = new THREE.Group();
     const rim = mesh(new THREE.TorusGeometry(0.505, 0.012, 8, 56), lit({ color: COLOR.red }), 0, 0.086, 0);
     rim.rotation.x = Math.PI / 2;
-    this.acharDip = mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.015, 28), this.materials.achar, 0, 0.115, 0);
+    this.acharDip = mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.015, 28), this.sauces.tomato, 0, 0.115, 0);
+    // Soup momo swim in a deep plate of broth.
+    this.broth = mesh(new THREE.CylinderGeometry(0.47, 0.4, 0.03, 40), this.sauces.jhol, 0, 0.066, 0);
     this.garnish = new THREE.Group();
     const leaf = lit({ color: COLOR.green });
     for (let i = 0; i < 5; i++) {
@@ -238,7 +243,7 @@ export class StallScene {
       this.garnish.add(piece);
     }
     mergeStatic(this.garnish);
-    plate.add(mesh(plateGeometry, cream), rim, mesh(bowlGeometry(0.155, 0.12), steel, 0, 0.03, 0), this.acharDip, this.garnish);
+    plate.add(mesh(plateGeometry, cream), rim, mesh(bowlGeometry(0.155, 0.12), steel, 0, 0.03, 0), this.acharDip, this.garnish, this.broth);
     this.#register('plate', plate, SPOT.plate);
 
     // Spare plates stacked behind the serving plate.
@@ -249,18 +254,21 @@ export class StallScene {
     }
   }
 
-  #buildAchar() {
-    const group = new THREE.Group();
+  /** One bowl per sauce. Bowls the player does not own yet stay hidden. */
+  #buildSauces() {
     const clay = lit({ color: COLOR.terracotta });
-    const surface = cylinder(0.25, 0.25, 0.02, this.materials.achar, 0, 0.17, 0);
-    const ladle = cylinder(0.016, 0.016, 0.5, this.materials.steelDark, 0.12, 0.32, -0.03, 10);
-    ladle.rotation.z = -0.5;
-    group.add(mesh(bowlGeometry(0.31, 0.23), clay), surface, ladle);
     const seeds = lit({ color: 0xf3d08a });
-    for (let i = 0; i < 9; i++) {
-      group.add(mesh(new THREE.SphereGeometry(0.014, 6, 5), seeds, Math.cos(i * 2.4) * 0.02 * i, 0.183, Math.sin(i * 2.4) * 0.02 * i));
-    }
-    this.#register('acharBowl', mergeStatic(group), SPOT.acharBowl);
+    const geometry = bowlGeometry(0.19, 0.16);
+    SAUCES.forEach(({ id }, index) => {
+      const group = new THREE.Group();
+      const ladle = cylinder(0.01, 0.01, 0.3, this.materials.steelDark, 0.07, 0.21, -0.02, 8);
+      ladle.rotation.z = -0.5;
+      group.add(mesh(geometry, clay), cylinder(0.153, 0.153, 0.015, this.sauces[id], 0, 0.115, 0, 28), ladle);
+      for (let i = 0; i < 8; i++) {
+        group.add(mesh(new THREE.SphereGeometry(0.01, 6, 5), id === 'jhol' ? this.sauces.sesame : seeds, Math.cos(i * 2.4) * 0.015 * i, 0.124, Math.sin(i * 2.4) * 0.015 * i));
+      }
+      this.#register(`sauce:${id}`, mergeStatic(group), [0.74 + (index % 2) * 0.42, TOP, -0.56 + Math.floor(index / 2) * 0.36]);
+    });
   }
 
   #buildStoveAndSteamer() {
@@ -285,7 +293,7 @@ export class StallScene {
 
     const steamer = new THREE.Group();
     const wall = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 48, 1, true);
-    const wallMaterial = lit({ color: COLOR.steel, metalness: 0.75, roughness: 0.33, side: THREE.DoubleSide });
+    const wallMaterial = this.steamerMaterial = lit({ color: COLOR.steel, metalness: 0.75, roughness: 0.33, side: THREE.DoubleSide });
     const ring = new THREE.TorusGeometry(0.505, 0.018, 8, 48);
     for (let tier = 0; tier < 3; tier++) {
       const y = 0.3 + tier * 0.21;
@@ -327,7 +335,11 @@ export class StallScene {
     steamer.add(dial);
     mergeStatic(this.lid);
     mergeStatic(steamer, [this.lid, dial]);
-    this.#register('steamer', steamer, SPOT.steamer);
+    this.tower = steamer;
+    this.pan = this.#createPan();
+    const cooker = new THREE.Group();
+    cooker.add(steamer, this.pan);
+    this.#register('steamer', cooker, SPOT.steamer);
 
     // Gas cylinder and hose beside the counter.
     const red = lit({ color: COLOR.gas, roughness: 0.4 });
@@ -347,6 +359,24 @@ export class StallScene {
     const hose = new THREE.CatmullRomCurve3(
       [[3.3, 1.02, 0.3], [3.12, 1.24, 0.1], [2.85, 1.12, -0.1], [2.5, 1.07, -0.12]].map((p) => new THREE.Vector3(...p)));
     this.fixed.add(tank, mesh(new THREE.TubeGeometry(hose, 24, 0.022, 8), black));
+  }
+
+  /** A wide pan with hot oil, used instead of the steamer. */
+  #createPan() {
+    const pan = new THREE.Group();
+    const iron = lit({ color: 0x3a3533, metalness: 0.5, roughness: 0.5 });
+    const handle = cylinder(0.028, 0.034, 0.62, this.materials.woodDark, -0.72, 0.34, 0.24, 12);
+    handle.rotation.set(0, 0.35, 1.35);
+    pan.add(mesh(bowlGeometry(0.56, 0.24), iron, 0, 0.17, 0), handle);
+    mergeStatic(pan);
+    this.oil = mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.02, 40), lit({ color: 0xd9a030, roughness: 0.12, transparent: true, opacity: 0.8 }), 0, 0.27, 0);
+    this.oil.castShadow = false;
+    pan.add(this.oil);
+    return pan;
+  }
+
+  #cookPoint(i) {
+    return ringPoint(i, this.frying ? 0.29 : 0.31, SPOT.steamer, this.frying ? PAN_FLOOR : STEAMER_FLOOR);
   }
 
   #buildMomosAndCoins() {
@@ -377,6 +407,21 @@ export class StallScene {
 
   // ---------- Animations, called when the game rules say something happened ----------
 
+  /** Puts the right pot on the stove for the next recipe. */
+  prepare({ method }) {
+    this.frying = method === 'fry';
+    this.tower.visible = !this.frying;
+    this.pan.visible = this.frying;
+    this.steam.origin.y = TOP + (this.frying ? 0.4 : 1.15);
+  }
+
+  /** Shows what the player owns: sauces, steamer and the prices on the board. */
+  showBusiness({ sauces, steamerLevel, dishes }) {
+    SAUCES.forEach(({ id }) => { this.interactive.get(`sauce:${id}`).visible = sauces.includes(id); });
+    this.steamerMaterial.color.setHex(STEAMER_COLORS[steamerLevel]);
+    this.menuBoard.paint(dishes);
+  }
+
   reset() {
     this.tweens.clear();
     this.steam.clear();
@@ -388,7 +433,8 @@ export class StallScene {
     this.dough.scale.setScalar(0.001);
     this.doughFill = 0;
     this.doughBits.forEach((bit) => { bit.visible = false; });
-    this.acharDip.visible = this.garnish.visible = false;
+    this.acharDip.visible = this.garnish.visible = this.broth.visible = false;
+    this.prepare({ method: 'steam' });
     this.#setLid(0);
     this.needle.rotation.z = dialAngle(0);
     this.materials.momo.color.setHex(COLOR.momoRaw);
@@ -437,28 +483,30 @@ export class StallScene {
   }
 
   loadSteamer() {
-    this.#animateLid(0, 1, 0.2);
-    this.momos.forEach((momo, i) => this.tweens.hop(momo, trayPoint(i), steamerPoint(i), { height: 0.75, duration: 0.45, delay: 0.1 + i * 0.03 }));
-    this.#animateLid(1, 0, 0.25, 0.9);
+    if (!this.frying) this.#animateLid(0, 1, 0.2);
+    this.momos.forEach((momo, i) => this.tweens.hop(momo, trayPoint(i), this.#cookPoint(i), { height: 0.75, duration: 0.45, delay: 0.1 + i * 0.03 }));
+    if (!this.frying) this.#animateLid(1, 0, 0.25, 0.9);
     this.flames.visible = true;
     this.steam.rate = 9;
   }
 
   openSteamer() {
-    this.#animateLid(0, 1, 0.3);
+    if (!this.frying) this.#animateLid(0, 1, 0.3);
     this.flames.visible = false;
     this.steam.rate = 6;
     this.steam.burst(26);
   }
 
   plateMomos() {
-    this.momos.forEach((momo, i) => this.tweens.hop(momo, steamerPoint(i), platePoint(i), { height: 0.6, delay: i * 0.035 }));
-    this.#animateLid(1, 0, 0.3, 0.75);
+    this.momos.forEach((momo, i) => this.tweens.hop(momo, this.#cookPoint(i), platePoint(i), { height: 0.6, delay: i * 0.035 }));
+    if (!this.frying) this.#animateLid(1, 0, 0.3, 0.75);
     this.steam.rate = 1.5;
   }
 
-  addAchar() {
+  addAchar(sauce) {
+    this.acharDip.material = this.sauces[sauce];
     this.acharDip.visible = this.garnish.visible = true;
+    this.broth.visible = sauce === 'jhol';
     this.tweens.add({ duration: 0.3, easing: ease.pop, apply: (k) => {
       this.acharDip.scale.set(k, 1, k);
       this.garnish.scale.setScalar(Math.max(0.001, k));
@@ -540,6 +588,7 @@ export class StallScene {
 
   /** Point above an object, used for labels and the guide arrow. */
   anchor(id, target = new THREE.Vector3()) {
+    if (id === 'steamer' && this.frying) return target.copy(this.interactive.get(id).position).setY(TOP + 0.65);
     const height = { steamer: 1.35, plate: 0.2, tray: 0.25 }[id] ?? 0.4;
     return target.copy(this.interactive.get(id).position).setY(this.interactive.get(id).position.y + height);
   }
@@ -557,6 +606,7 @@ export class StallScene {
     }
     if (cooking.stage === 'steaming') {
       this.#colorMomos(cooking.steamProgress);
+      if (this.frying) this.momos.forEach((momo, i) => { if (!this.tweens.busy) momo.position.y = PAN_FLOOR + Math.sin(this.time * 9 + i * 2) * 0.008; });
       this.needle.rotation.z = dialAngle(cooking.temperature);
     }
     if (this.flames.visible && delta > 0) {
@@ -580,7 +630,9 @@ export class StallScene {
   }
 
   #colorMomos(progress) {
-    const steps = [[0, COLOR.momoRaw], [0.5, COLOR.momo], [0.66, COLOR.momo], [0.9, COLOR.momoOver], [1, COLOR.momoBurnt]];
+    const steps = this.frying
+      ? [[0, COLOR.momoRaw], [0.5, 0xe0a24e], [0.66, 0xd08a38], [0.9, 0x9a5524], [1, COLOR.momoBurnt]]
+      : [[0, COLOR.momoRaw], [0.5, COLOR.momo], [0.66, COLOR.momo], [0.9, COLOR.momoOver], [1, COLOR.momoBurnt]];
     const next = Math.max(1, steps.findIndex(([at]) => progress <= at));
     const [fromAt, fromColor] = steps[next - 1], [toAt, toColor] = steps[next];
     this.materials.momo.color.setHex(fromColor).lerp(new THREE.Color(toColor), (progress - fromAt) / (toAt - fromAt));

@@ -23,8 +23,8 @@ export const PAYMENT = {
 
 export const CUSTOMERS = {
   /** Length of each step in seconds. */
-  seconds: { arriving: 4, ordering: 1.4, receiving: 0.8, seating: 3.2, eating: 6.5, paying: 2.2, leaving: 4.5, gap: 0.6 },
-  /** Stools at the table. Must match the seats in scenes/places.js. */
+  seconds: { arriving: 4, ordering: 1.4, receiving: 0.8, seating: 3.2, eating: 6.5, paying: 2.2, leaving: 4.5, stepping_up: 0.9, gap: 0.6, queueGap: 2.5 },
+  /** Stools at the first table. More tables are in data/shop.js. */
   seats: 2,
   /** The very first customers wait longer, so that new players can learn. */
   learningPlates: 2,

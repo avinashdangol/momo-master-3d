@@ -1,0 +1,30 @@
+import { button, h, rupees } from './dom.js';
+import { t } from './i18n.js';
+
+/** Shown at closing time: what the day brought, and what comes next. */
+export class SummaryPanel {
+  constructor({ nextDay, shop, travel }) {
+    this.title = h('h2');
+    this.rows = h('dl', { class: 'receipt' });
+    this.news = h('p', { class: 'summary-news' });
+    this.next = button('', nextDay, 'button primary');
+    this.travel = button('', travel);
+    this.element = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('summary.earned') },
+      h('div', { class: 'card' }, this.title, this.rows, this.news, this.next, button(t('hud.shop'), shop), this.travel));
+    this.element.hidden = true;
+  }
+
+  show({ day, earned, plates, lost, wages, otherStall }, { money, city, otherCity, tomorrow }) {
+    this.title.textContent = t('summary.title', { day });
+    const rows = [['earned', rupees(earned)], ['plates', plates], ['lost', lost]];
+    if (otherStall) rows.push(['other', rupees(otherStall)]);
+    if (wages) rows.push(['wages', `- ${rupees(wages)}`]);
+    rows.push(['money', rupees(money)]);
+    this.rows.replaceChildren(...rows.map(([name, value]) => h('div', {}, h('dt', { text: t(`summary.${name}`) }), h('dd', { text: String(value) }))));
+    this.news.hidden = !tomorrow;
+    if (tomorrow) this.news.textContent = t(`summary.tomorrow.${tomorrow}`);
+    this.next.textContent = `${t('summary.next', { day: day + 1 })}, ${t(`city.${city}`)}`;
+    this.travel.hidden = !otherCity;
+    if (otherCity) this.travel.textContent = t(`summary.travel.${otherCity}`);
+  }
+}

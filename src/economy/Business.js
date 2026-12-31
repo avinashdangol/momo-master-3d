@@ -1,0 +1,85 @@
+import { CITIES, EFFECTS, OTHER_STALL_INCOME, SHOP } from '../data/shop.js';
+import { RECIPES, SAUCES } from '../data/recipes.js';
+
+const item = (id) => SHOP.find((entry) => entry.id === id);
+
+/** What the player owns, and what that changes in the game. Money itself stays in EconomyManager. */
+export class Business {
+  constructor(economy) {
+    this.economy = economy;
+    this.load();
+  }
+
+  load({ day = 1, city = 'kathmandu', levels = {} } = {}) {
+    this.day = day;
+    this.levels = { ...levels };
+    this.city = this.owns(city) || city === 'kathmandu' ? city : 'kathmandu';
+  }
+
+  get progress() {
+    return { day: this.day, city: this.city, levels: { ...this.levels } };
+  }
+
+  level(id) {
+    return this.levels[id] ?? 0;
+  }
+
+  owns(id) {
+    return this.level(id) > 0;
+  }
+
+  /** Null when everything has been bought. */
+  price(id) {
+    return item(id).prices[this.level(id)] ?? null;
+  }
+
+  buy(id) {
+    const price = this.price(id);
+    if (price === null || !this.economy.spend(price)) return false;
+    this.levels[id] = this.level(id) + 1;
+    return true;
+  }
+
+  get seats() { return EFFECTS.tables.seats[this.level('tables')]; }
+  get tips() { return EFFECTS.stall.tips[this.level('stall')]; }
+  get patience() { return EFFECTS.tea.patience[this.level('tea')]; }
+  get recipes() { return Object.values(RECIPES).filter(({ id }) => id === 'veg_momo' || this.owns(id)); }
+  get sauces() { return SAUCES.filter(({ needs }) => !needs || this.owns(needs)).map(({ id }) => id); }
+
+  /** The recipe as this stall makes it: faster with a better steamer, dearer in a richer city. */
+  prepare(recipeId) {
+    const recipe = RECIPES[recipeId];
+    return {
+      ...recipe,
+      price: Math.round((recipe.price * CITIES[this.city].price) / 10) * 10,
+      cookTimeSeconds: recipe.cookTimeSeconds * EFFECTS.steamer.cookTime[this.level('steamer')],
+    };
+  }
+
+  /** What a customer asks for. In the rain, people like hot soup momo. */
+  chooseOrder(random, raining = false) {
+    const list = this.recipes.flatMap((recipe) => (raining && recipe.id === 'jhol_momo' ? [recipe, recipe, recipe] : [recipe]));
+    const recipe = list[Math.floor(random() * list.length)];
+    const sauces = recipe.sauces.filter((id) => this.sauces.includes(id));
+    return { recipeId: recipe.id, sauce: sauces[Math.floor(random() * sauces.length)] };
+  }
+
+  travel(city) {
+    if (city === this.city || !(city in CITIES) || (city !== 'kathmandu' && !this.owns(city))) return false;
+    this.city = city;
+    return true;
+  }
+
+  /** Pays the helpers, collects from the other stall and turns the page. Never takes more than there is. */
+  endDay() {
+    const due = SHOP.reduce((sum, { id, wage = 0 }) => sum + (this.owns(id) ? wage : 0), 0);
+    const otherStall = this.owns('pokhara') ? OTHER_STALL_INCOME : 0;
+    if (otherStall) this.economy.earn(otherStall);
+    const wages = Math.min(due, this.economy.money);
+    if (wages) this.economy.spend(wages);
+    const summary = { day: this.day, ...this.economy.today, wages, otherStall };
+    this.day += 1;
+    this.economy.startDay();
+    return summary;
+  }
+}

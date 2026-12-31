@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Phase:** 0 to 3 complete. Phase 4 is next.
-- **Playable:** customers order, wait, take their plate to the table, eat and pay. Money and settings are saved.
-- **Next milestone:** chicken and buffalo momo, and a five-minute shift with a results screen.
+- **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
+- **Playable:** full days with five momo, four sauces, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
+- **Next milestone:** balancing after real play, then stock keeping and surprise events.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -127,3 +127,37 @@ The frame rates were measured with one customer waiting. Two moving customers ar
 | Frame rate, old and new version in turns on a busy PC, 1280x720 | Old 32 and 34, new 31 and 33 |
 
 The PC was at about 64% load from other programs, so only the difference between the two versions means something, not the numbers themselves.
+
+## 2026-12-31: Shop, menu, rush hour, days, helpers and Pokhara
+
+### Added
+
+- Shop with upgrades, four new momo, two helpers and a stall in Pokhara. Purchases are visible at the stall
+- Four sauces. The ticket shows the one the customer wants
+- Frying pan for fried momo, soup for jhol momo
+- A clock from 10:00 to 21:00 with changing light, rush hours, rain, Dashain and Tihar, and a summary at closing time
+- Saved games from the version before keep their money
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Mountains in Pokhara were hidden | They were higher than the picture | Lower peaks and hills |
+| Order bubble covered the line of customers | It stayed until the plate was served | It disappears after 6 seconds. The ticket keeps the order |
+| `A` always added the right sauce | The key existed before there was a choice | It works only while there is one sauce |
+| Number keys did nothing for sauces | The keys were checked for ingredients first | Sauces come first once the momos are on the plate. Covered by a browser test |
+| The panel showed the last plate's temperature for a moment | It was refreshed one frame late, which also made a browser test fail about half the time | Refreshed at once. The test then passed 10 of 10 times |
+| Money was hidden behind the ticket on phones | The new clock made the corner wider | Narrower corner |
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 100 of 100 passed |
+| Browser tests | 18 of 18 passed in one run on the final version, 5.5 minutes |
+| Frame rate at 1280x720, idle, start of a new game | 60 |
+| Frame rate shown at `?debug` with every upgrade | 40 to 57 at 1280x720, 52 to 58 at 1920x1080 in rain and rush hour |
+
+The keyboard test failed once in the first full run and passed every time after that. The cause was not found, because its message was not kept. The test for impatient customers looked for a message that is very short at high speed, so the test now checks every frame.
+
+Prices were chosen by calculation. Nobody has played several days in a row yet, so expect to adjust them.

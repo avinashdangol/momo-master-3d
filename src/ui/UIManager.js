@@ -1,21 +1,11 @@
-import { INGREDIENTS } from '../data/recipes.js';
+import { INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { COOKING } from '../data/config.js';
 import { CustomerState } from '../customers/CustomerSystem.js';
 import { Stage } from '../cooking/CookingSystem.js';
+import { button, h, rupees } from './dom.js';
 import { t } from './i18n.js';
-
-/** Creates an element. Text is always set as text, never as HTML. */
-function h(tag, { class: className, text, on = {}, ...attributes } = {}, ...children) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-  for (const [name, listener] of Object.entries(on)) element.addEventListener(name, listener);
-  element.append(...children);
-  return element;
-}
-const button = (label, onClick, className = 'button') =>
-  h('button', { type: 'button', class: className, text: label, on: { click: onClick } });
+import { ShopPanel } from './ShopPanel.js';
+import { SummaryPanel } from './SummaryPanel.js';
 
 /** All HTML on top of the 3D scene. Shows state and reports clicks. Contains no game rules. */
 export class UIManager {
@@ -27,10 +17,12 @@ export class UIManager {
     this.#buildReceipt();
     this.#buildSettings();
     this.#buildConfirm();
+    this.shop = new ShopPanel({ buy: actions.buy, close: actions.closeShop });
+    this.summary = new SummaryPanel({ nextDay: actions.nextDay, shop: actions.openShop, travel: actions.travel });
     this.speech = h('div', { class: 'speech', role: 'status' });
     this.label = h('div', { class: 'object-label', 'aria-hidden': 'true' });
     this.toast = h('div', { class: 'toast', role: 'status' });
-    root.append(this.speech, this.hud, this.label, this.toast, this.menu, this.pause, this.settings, this.confirm);
+    root.append(this.speech, this.hud, this.label, this.toast, this.menu, this.pause, this.summary.element, this.shop.element, this.settings, this.confirm);
     this.showScreen('menu');
   }
 
@@ -41,11 +33,14 @@ export class UIManager {
     this.ticketName = h('strong', { class: 'ticket-name' });
     this.ticketNote = h('span', { class: 'ticket-note' });
     const ticket = h('section', { class: 'ticket', 'aria-label': t('order.title') },
-      (this.ticketTitle = h('span', { class: 'ticket-title' })), this.ticketName, this.ticketList, this.ticketNote, this.#createPatience());
+      (this.ticketTitle = h('span', { class: 'ticket-title' })), this.ticketName, this.ticketList, this.ticketNote, (this.ticketSauce = h('span', { class: 'ticket-sauce' })), this.#createPatience());
     this.ticket = ticket;
 
     this.money = h('output', { class: 'money', 'aria-label': t('hud.money_label') });
-    const corner = h('div', { class: 'corner' }, this.money, button(t('hud.pause'), this.actions.pause, 'button small'));
+    this.clock = h('span', { class: 'clock' });
+    this.event = h('span', { class: 'event', role: 'status' });
+    const corner = h('div', { class: 'corner' }, this.money, button(t('hud.pause'), this.actions.pause, 'button small'),
+      h('div', { class: 'today' }, this.clock, this.event), button(t('hud.shop'), this.actions.openShop, 'button small'));
 
     this.prompt = h('p', { class: 'prompt', 'aria-live': 'polite' });
     this.ingredientButtons = new Map(INGREDIENTS.map(({ id, key }) => {
@@ -65,9 +60,15 @@ export class UIManager {
       click: (event) => { if (event.detail === 0) this.actions.primaryClick(); },
       contextmenu: (event) => event.preventDefault(),
     } });
-    this.achar = button(t('action.achar'), this.actions.achar);
+    this.achar = button(t('action.achar'), () => this.actions.achar());
+    this.sauceButtons = new Map(SAUCES.map(({ id }, i) => {
+      const element = h('button', { type: 'button', class: 'ingredient', on: { click: () => this.actions.achar(id) } },
+        h('i', { class: `swatch swatch-${id}` }), h('span', { text: t(`sauce.${id}`) }), h('kbd', { text: i + 1 }));
+      return [id, element];
+    }));
+    this.sauceRow = h('div', { class: 'ingredient-row sauce-row' }, ...this.sauceButtons.values());
     const buttons = h('div', { class: 'button-row' }, this.achar, this.primary);
-    const panel = h('section', { class: 'panel' }, this.prompt, this.ingredientRow, this.mixBar, this.steamBar, buttons);
+    const panel = h('section', { class: 'panel' }, this.prompt, this.ingredientRow, this.sauceRow, this.mixBar, this.steamBar, buttons);
     this.receipt = h('section', { class: 'receipt-card', role: 'status' });
     this.hud = h('div', { class: 'hud' }, ticket, corner, this.receipt, panel);
   }
@@ -109,7 +110,7 @@ export class UIManager {
   #buildMenu() {
     const howText = h('div', { class: 'how' },
       h('h2', { text: t('how.title') }),
-      h('ol', {}, ...[1, 2, 3, 4].map((n) => h('li', { text: t(`how.${n}`) }))),
+      h('ol', {}, ...[1, 2, 3, 4, 5].map((n) => h('li', { text: t(`how.${n}`) }))),
       h('p', { text: t('how.controls') }),
       button(t('how.close'), () => this.#toggleHow(false)));
     const start = h('div', { class: 'menu-main' },
@@ -204,16 +205,18 @@ export class UIManager {
 
   // ---------- Showing state ----------
 
-  /** name: 'menu', 'playing' or 'paused' */
+  /** name: 'menu', 'playing', 'paused', 'shop' or 'summary' */
   showScreen(name) {
     this.menu.hidden = name !== 'menu';
     this.pause.hidden = name !== 'paused';
+    this.shop.element.hidden = name !== 'shop';
+    this.summary.element.hidden = name !== 'summary';
     this.closeDialog();
     this.speech.hidden = name === 'menu';
     this.hud.hidden = name === 'menu';
     this.hud.inert = name !== 'playing';
     this.setLabel(null);
-    const open = { menu: this.menu, paused: this.pause }[name];
+    const open = { menu: this.menu, paused: this.pause, shop: this.shop.element, summary: this.summary.element }[name];
     if (open) open.querySelector('.primary:not([hidden])').focus({ preventScroll: true });
     else document.activeElement?.blur();
   }
@@ -225,7 +228,7 @@ export class UIManager {
     this.newButton.className = progress ? 'button' : 'button primary large';
     if (!progress) return;
     this.continueButton.textContent = t('menu.continue');
-    this.savedNote.textContent = t('menu.saved', { amount: progress.money.toLocaleString('en-IN'), plates: progress.platesServed });
+    this.savedNote.textContent = t('menu.saved', { day: progress.day, amount: progress.money.toLocaleString('en-IN'), plates: progress.platesServed });
   }
 
   hideOrder() {
@@ -237,6 +240,7 @@ export class UIManager {
     this.ticketTitle.textContent = t('order.title', { name: customer.name });
     this.ticketName.textContent = t(`recipe.${recipe.id}`);
     this.ticketNote.textContent = t('order.portion', { count: recipe.portionSize });
+    this.ticketSauce.replaceChildren(h('i', { class: `swatch swatch-${customer.sauce}` }), t(`sauce.${customer.sauce}`));
     this.ticketItems = new Map(Object.keys(recipe.ingredients).map((id) => [id, h('li', { text: t(`ingredient.${id}`) })]));
     this.ticketList.replaceChildren(...this.ticketItems.values());
     this.ingredientButtons.forEach((element) => { element.disabled = false; });
@@ -250,6 +254,7 @@ export class UIManager {
 
   showStage(cooking) {
     const { stage } = cooking;
+    this.sauceRow.hidden = true;
     this.ingredientRow.hidden = stage !== Stage.INGREDIENTS;
     this.mixBar.hidden = stage !== Stage.MIXING;
     this.steamBar.hidden = stage !== Stage.STEAMING;
@@ -260,15 +265,19 @@ export class UIManager {
   refreshPrompt({ stage, folded, recipe, quality, acharAdded }) {
     if (stage === Stage.IDLE || stage === Stage.SERVED) {
       this.prompt.textContent = this.waitingText ?? '';
-      this.achar.hidden = true;
+      this.achar.hidden = this.sauceRow.hidden = true;
       return;
     }
-    const key = stage === Stage.FINISHING && acharAdded ? 'finishing_done' : stage;
+    const many = this.sauces.length > 1;
+    const fry = recipe.method === 'fry' && (stage === Stage.LOADING || stage === Stage.STEAMING) ? '_fry' : '';
+    const key = stage !== Stage.FINISHING ? stage + fry : acharAdded ? 'finishing_done' : many ? 'finishing_many' : stage;
     this.prompt.textContent = t(`prompt.${key}`, {
       done: folded, total: recipe.portionSize, quality: quality ? t(`quality.${quality}`) : '',
     });
-    this.primary.textContent = t(stage === Stage.FINISHING ? 'action.serve' : `action.${stage}`);
-    this.achar.hidden = stage !== Stage.FINISHING || acharAdded;
+    this.primary.textContent = t(stage === Stage.FINISHING ? 'action.serve' : `action.${stage}${stage === Stage.LOADING ? fry : ''}`);
+    const choosing = stage === Stage.FINISHING && !acharAdded;
+    this.achar.hidden = !choosing || many;
+    this.sauceRow.hidden = !choosing || !many;
   }
 
   /** Called every frame while cooking. */
@@ -290,6 +299,22 @@ export class UIManager {
     }
   }
 
+  /** The sauces the stall has. With only one there is nothing to choose. */
+  setSauces(sauces) {
+    this.sauces = sauces;
+    this.sauceButtons.forEach((element, id) => { element.hidden = !sauces.includes(id); });
+    this.sauceRow.style.setProperty('--columns', sauces.length);
+  }
+
+  showClock(day, time, event) {
+    const text = t('hud.day', { day, time });
+    if (this.clock.textContent !== text) this.clock.textContent = text;
+    const news = event ? t(`event.${event}`) : '';
+    if (this.event.textContent === news) return;
+    this.event.textContent = news;
+    this.event.dataset.event = event ?? '';
+  }
+
   setMoney(money, change = 0) {
     this.money.textContent = t('hud.money', { amount: money.toLocaleString('en-IN') });
     this.money.classList.remove('bump');
@@ -300,13 +325,13 @@ export class UIManager {
   }
 
   /** A small receipt that stays until the next order, without interrupting the game. */
-  showReceipt({ stars, quality, food, acharPenalty, tip, total }) {
-    const rupees = (amount) => t('hud.money', { amount });
+  showReceipt({ stars, quality, food, acharPenalty, wrongSauce, tip, total }) {
     this.resultStars.setAttribute('aria-label', t('result.stars', { count: stars }));
     this.resultStars.replaceChildren(...[1, 2, 3].map((n) => h('span', { class: n <= stars ? 'star on' : 'star', text: n <= stars ? '★' : '☆' })));
     this.resultTitle.textContent = t(`result.title.${stars}`);
-    const rows = [[t('result.steaming'), t(`quality.${quality}`)], [t('result.food'), rupees(food)]];
+    const rows = [[t('result.cooking'), t(`quality.${quality}`)], [t('result.food'), rupees(food)]];
     if (acharPenalty > 0) rows.push([t('result.no_achar'), `- ${rupees(acharPenalty)}`]);
+    if (wrongSauce) rows.push([t('result.wrong_sauce'), t('result.no_tip')]);
     rows.push([t('result.tip'), rupees(tip)], [t('result.total'), rupees(total)]);
     this.resultRows.replaceChildren(...rows.map(([name, value]) => h('div', {}, h('dt', { text: name }), h('dd', { text: value }))));
     this.receipt.classList.add('visible');

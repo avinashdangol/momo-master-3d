@@ -141,16 +141,18 @@ export function latticeTexture(glow = false) {
   });
 }
 
+/** A sky whose colours can change during the day. Colours go from the top down. */
 export function skyTexture() {
-  return canvasTexture(16, 512, (ctx, w, h) => {
-    const gradient = ctx.createLinearGradient(0, 0, 0, h);
-    gradient.addColorStop(0, '#3d3a68');
-    gradient.addColorStop(0.35, '#a5617a');
-    gradient.addColorStop(0.6, '#f0a068');
-    gradient.addColorStop(1, '#ffd9a0');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, w, h);
-  });
+  const texture = canvasTexture(4, 256, () => {});
+  const context = texture.image.getContext('2d');
+  texture.paint = (colors) => {
+    const gradient = context.createLinearGradient(0, 0, 0, 256);
+    [0, 0.35, 0.6, 1].forEach((stop, i) => gradient.addColorStop(stop, colors[i]));
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 4, 256);
+    texture.needsUpdate = true;
+  };
+  return texture;
 }
 
 const SIGN_FONT = '"Trebuchet MS", "Nirmala UI", "Noto Sans Devanagari", sans-serif';
@@ -175,32 +177,32 @@ export function signTexture() {
   });
 }
 
+/** The board beside the stall. `paint` writes the current dishes and prices. */
 export function menuBoardTexture() {
-  return canvasTexture(384, 512, (ctx, w, h) => {
+  const texture = canvasTexture(384, 512, () => {});
+  const ctx = texture.image.getContext('2d');
+  texture.paint = (dishes) => {
+    const w = 384, h = 512;
     ctx.fillStyle = '#26352c';
     ctx.fillRect(0, 0, w, h);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f4b73c';
     ctx.font = `bold 62px ${SIGN_FONT}`;
-    ctx.fillText('मेनु', w / 2, 88);
-    ctx.fillRect(70, 118, w - 140, 4);
-    ctx.fillStyle = '#fff1d8';
-    ctx.font = `bold 40px ${SIGN_FONT}`;
-    ctx.fillText('Veg momo', w / 2, 195);
-    ctx.fillStyle = '#f7c873';
-    ctx.fillText('Rs. 120', w / 2, 245);
-    ctx.fillStyle = 'rgba(255, 241, 216, 0.6)';
-    ctx.font = `32px ${SIGN_FONT}`;
-    ctx.fillText('More soon...', w / 2, 350);
-    ctx.strokeStyle = 'rgba(255, 241, 216, 0.7)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(132, 450);
-    ctx.quadraticCurveTo(142, 396, 192, 382);
-    ctx.quadraticCurveTo(242, 396, 252, 450);
-    ctx.closePath();
-    ctx.stroke();
-  });
+    ctx.fillText('मेनु', w / 2, 82);
+    ctx.fillRect(70, 108, w - 140, 4);
+    dishes.forEach(([name, price], i) => {
+      const y = 168 + i * 72;
+      ctx.font = `bold 29px ${SIGN_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#fff1d8';
+      ctx.fillText(name, 22, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#f7c873';
+      ctx.fillText(price, w - 22, y);
+    });
+    texture.needsUpdate = true;
+  };
+  return texture;
 }
 
 export function puffTexture() {

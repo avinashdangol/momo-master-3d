@@ -4,6 +4,10 @@ import { CUSTOMERS } from '../data/config.js';
 import { CUSTOMER_LOOKS, CUSTOMER_NAMES, CUSTOMER_TYPES } from '../data/customers.js';
 
 export const CustomerState = Object.freeze({
+  /** Waiting in line during rush hour. */
+  QUEUING: 'queuing',
+  /** From the line to the counter. */
+  STEPPING_UP: 'stepping_up',
   ARRIVING: 'arriving',
   ORDERING: 'ordering',
   WAITING: 'waiting',
@@ -19,12 +23,19 @@ const S = CustomerState;
 /** Steps that simply take time, and what follows them. */
 const NEXT = {
   [S.ARRIVING]: S.ORDERING,
+  [S.STEPPING_UP]: S.ORDERING,
   [S.ORDERING]: S.WAITING,
   [S.RECEIVING]: S.SEATING,
   [S.SEATING]: S.EATING,
   [S.EATING]: S.PAYING,
   [S.PAYING]: S.LEAVING,
   [S.LEAVING]: S.GONE,
+};
+
+/** What the rest of the game says about today. Every value may change while the stall is open. */
+const CONDITIONS = {
+  seats: CUSTOMERS.seats, patience: 1, tips: 1, queue: 0,
+  chooseOrder: () => ({ recipeId: 'veg_momo', sauce: 'tomato' }),
 };
 
 /**
@@ -35,10 +46,11 @@ export class CustomerSystem {
   #lastType = null;
   #nextId = 1;
 
-  constructor(bus, { config = CUSTOMERS, random = Math.random } = {}) {
+  constructor(bus, { config = CUSTOMERS, random = Math.random, conditions = CONDITIONS } = {}) {
     this.bus = bus;
     this.config = config;
     this.random = random;
+    this.conditions = conditions;
     this.stop();
   }
 
@@ -49,8 +61,21 @@ export class CustomerSystem {
     this.open = true;
   }
 
+  /** Closing time: nobody new comes in and the line goes home, but the rest may finish. */
+  close() {
+    this.open = false;
+    for (const visit of this.queue) this.#goTo(visit, S.LEAVING);
+    this.queue = [];
+  }
+
+  get empty() {
+    return this.visits.length === 0;
+  }
+
   stop() {
     this.open = false;
+    this.queue = [];
+    this.queueGap = 0;
     this.visits = [];
     /** The visit at the counter, or null. */
     this.current = null;
@@ -61,18 +86,24 @@ export class CustomerSystem {
   serve(plateResult) {
     const visit = this.current;
     if (visit?.state !== S.WAITING) return false;
-    visit.result = addService(plateResult, visit.customer.type, this.patienceLeft, this.config);
+    visit.result = addService(plateResult, visit.customer.type, this.patienceLeft, this.config, this.conditions.tips);
     this.platesServed += 1;
     this.#goTo(visit, S.RECEIVING);
     return true;
   }
 
   update(delta) {
-    if (!this.open) return;
     for (const visit of [...this.visits]) this.#step(visit, delta);
-    if (this.current) return;
+    if (!this.open) return;
+    if (this.current) {
+      this.queueGap += delta;
+      if (this.queue.length < this.conditions.queue && this.queueGap >= this.config.seconds.queueGap) this.#joinQueue();
+      return;
+    }
     this.gap += delta;
-    if (this.gap >= this.config.seconds.gap) this.#welcomeNext();
+    if (this.gap < this.config.seconds.gap) return;
+    if (this.queue.length) this.#callNext();
+    else this.#welcomeNext();
   }
 
   get patienceLeft() {
@@ -87,6 +118,7 @@ export class CustomerSystem {
 
   #step(visit, delta) {
     visit.timer += delta;
+    if (visit.state === S.QUEUING) return;
     if (visit.state === S.WAITING) {
       if (visit.timer < visit.customer.patienceSeconds) return;
       this.bus.emit(GameEvent.ORDER_CANCELLED, { visit });
@@ -102,7 +134,7 @@ export class CustomerSystem {
   }
 
   #freeSeat() {
-    for (let seat = 0; seat < this.config.seats; seat++) {
+    for (let seat = 0; seat < this.conditions.seats; seat++) {
       if (!this.visits.some((visit) => visit.seat === seat)) return seat;
     }
     return null;
@@ -113,6 +145,24 @@ export class CustomerSystem {
   }
 
   #welcomeNext() {
+    this.current = this.#createVisit();
+    this.#goTo(this.current, S.ARRIVING);
+  }
+
+  #joinQueue() {
+    const visit = this.#createVisit();
+    this.queueGap = 0;
+    visit.place = this.queue.push(visit) - 1;
+    this.#goTo(visit, S.QUEUING);
+  }
+
+  #callNext() {
+    this.current = this.queue.shift();
+    this.queue.forEach((visit, place) => { visit.place = place; });
+    this.#goTo(this.current, S.STEPPING_UP);
+  }
+
+  #createVisit() {
     // Never the same type twice in a row, and never a name that is already here.
     const type = this.#pick(CUSTOMER_TYPES.filter((candidate) => candidate !== this.#lastType));
     const names = CUSTOMER_NAMES.filter((name) => !this.visits.some(({ customer }) => customer.name === name));
@@ -122,13 +172,12 @@ export class CustomerSystem {
       type,
       name: this.#pick(names),
       look: Object.fromEntries(Object.entries(CUSTOMER_LOOKS).map(([part, options]) => [part, this.#pick(options)])),
-      patienceSeconds: type.patienceSeconds * learning,
-      recipeId: 'veg_momo',
+      patienceSeconds: type.patienceSeconds * learning * this.conditions.patience,
+      ...this.conditions.chooseOrder(this.random),
     };
-    const visit = { id: this.#nextId++, customer, state: null, timer: 0, result: null, seat: null };
+    const visit = { id: this.#nextId++, customer, state: null, timer: 0, result: null, seat: null, place: null };
     this.visits.push(visit);
-    this.current = visit;
-    this.#goTo(visit, S.ARRIVING);
+    return visit;
   }
 
   #goTo(visit, state) {

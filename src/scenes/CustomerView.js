@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CustomerState as S } from '../customers/CustomerSystem.js';
 import { Person } from './Person.js';
-import { PATHS } from './places.js';
+import { COUNTER, PATHS, QUEUE, QUEUE_ENTRANCE } from './places.js';
 
 /** A route along corner points, with evenly spaced walking. */
 class Route {
@@ -28,6 +28,8 @@ const ROUTES = {
 /** Share of the seating and leaving steps used for sitting down and standing up. */
 const SIT_SHARE = 0.16;
 const BITES = 5;
+/** Walking speed to and from the line, in metres per second. */
+const QUEUE_SPEED = 2.1;
 
 /** Shows every visit from the customer rules as a walking, sitting, eating person. */
 export class CustomerView {
@@ -39,9 +41,10 @@ export class CustomerView {
   }
 
   change(visit, state) {
-    if (state === S.ARRIVING) {
+    if (state === S.ARRIVING || state === S.QUEUING) {
       const person = new Person(visit.customer);
       this.root.add(person.root);
+      if (state === S.QUEUING) person.root.position.copy(QUEUE_ENTRANCE);
       this.people.set(visit.id, { visit, person, time: Math.random() * 3, stride: 0, turn: -Math.PI / 2 });
     } else if (state === S.SEATING) {
       this.people.get(visit.id).person.givePlate(this.stall.createServedPlate());
@@ -89,13 +92,35 @@ export class CustomerView {
       pose.walk = share > 0 && share < 1 ? 1 : 0;
     };
 
+    /** Straight to a place. Returns true on arrival. */
+    const walkTo = (target) => {
+      const distance = position.distanceTo(target), step = Math.min(distance, QUEUE_SPEED * delta);
+      if (distance < 0.01) return true;
+      facing = Math.atan2(target.x - position.x, target.z - position.z);
+      position.lerp(target, step / distance);
+      entry.stride += step * 4.6;
+      pose.stride = entry.stride;
+      pose.walk = 1;
+      return false;
+    };
+
     switch (state) {
+      case S.QUEUING:
+        // Everybody in line looks at the counter.
+        if (walkTo(QUEUE[visit.place])) facing = -Math.PI / 2 + 0.55;
+        entry.inLine = !pose.walk;
+        break;
+      case S.STEPPING_UP:
+        walkTo(COUNTER);
+        pose.mood = 'happy';
+        break;
       case S.ARRIVING:
         walk(ROUTES.arrive, progress);
         if (progress > 0.97) facing = 0;
         pose.mood = 'happy';
         break;
       case S.ORDERING:
+        position.copy(COUNTER);
         pose.wave = Math.sin(Math.min(1, progress * 1.15) * Math.PI);
         pose.mood = 'happy';
         break;
@@ -135,7 +160,8 @@ export class CustomerView {
         break;
       case S.LEAVING:
         pose.mood = result?.mood ?? 'unhappy';
-        if (seat === null) walk(ROUTES.giveUp, progress);
+        if (visit.place !== null && !result && entry.visitedCounter === undefined) walkTo(QUEUE_ENTRANCE);
+        else if (seat === null) walk(ROUTES.giveUp, progress);
         else {
           if (person.served) person.served.plate.visible = false;
           pose.sit = 1 - THREE.MathUtils.smoothstep(progress, 0, SIT_SHARE / 2);
@@ -150,7 +176,8 @@ export class CustomerView {
     entry.turn += difference * Math.min(1, delta * 11);
     person.root.rotation.y = entry.turn;
     person.pose(pose);
-    this.moving ||= state !== S.WAITING && state !== S.PAYING;
+    if (state === S.ORDERING) entry.visitedCounter = true;
+    this.moving ||= state !== S.WAITING && state !== S.PAYING && !(state === S.QUEUING && entry.inLine);
   }
 
   /** The momos disappear one by one, in time with the bites. */

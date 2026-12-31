@@ -29,7 +29,7 @@ test('a customer orders, eats and pays, and progress is saved', async ({ page })
   // The next customer comes without pressing anything, and a reload keeps the money.
   await waitForOrder(page);
   await page.reload();
-  await expect(page.locator('.saved-note')).toHaveText(`${money} earned, 1 plates served`);
+  await expect(page.locator('.saved-note')).toHaveText(`Day 1, ${money}, 1 plates served`);
   await shot(page, '5-continue');
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByRole('button', { name: 'Keep my game' }).click();
@@ -92,8 +92,9 @@ test('a customer who waits too long leaves, and the next one comes', async ({ pa
   await waitForOrder(page);
   await page.getByRole('button', { name: 'Flour' }).click();
   await expect(page.locator('.patience-text')).toHaveText('About to leave!', { timeout: 40_000 });
-  await expect(page.locator('.prompt')).toContainText('The customer had to go', { timeout: 15_000 });
-  await expect(page.locator('.ticket')).toBeHidden();
+  // At this speed the message is short, so look at every frame.
+  await page.waitForFunction(() => document.querySelector('.prompt').textContent.includes('The customer had to go')
+    && document.querySelector('.ticket').hidden, null, { timeout: 15_000 });
   await waitForOrder(page);
   await expect(page.locator('.ticket-list li.done')).toHaveCount(0);
   expect(problems).toEqual([]);

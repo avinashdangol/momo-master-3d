@@ -48,7 +48,8 @@ export class SceneManager {
   }
 
   #addLights() {
-    this.scene.add(new THREE.HemisphereLight(0xffe3c4, 0x7a4a36, 1.05));
+    const sky = new THREE.HemisphereLight(0xffe3c4, 0x7a4a36, 1.05);
+    this.scene.add(sky);
 
     const sun = new THREE.DirectionalLight(0xffcf94, 2.9);
     sun.position.set(-4.5, 7.5, 6.5);
@@ -63,6 +64,8 @@ export class SceneManager {
     const lamp = new THREE.PointLight(0xffb45e, 9, 7, 1.8);
     lamp.position.set(0, 2.55, 0.35);
     this.scene.add(lamp);
+    /** Their colour and strength follow the time of day. */
+    this.lights = { sky, sun, lamp };
   }
 
   onResize(listener) {

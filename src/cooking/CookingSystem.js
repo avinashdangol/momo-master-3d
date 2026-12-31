@@ -35,12 +35,15 @@ export class CookingSystem {
     this.folded = 0;
     this.steamSeconds = 0;
     this.quality = null;
-    this.acharAdded = false;
+    /** The sauce the customer asked for, and the one on the plate. */
+    this.wantedSauce = null;
+    this.sauce = null;
   }
 
-  start(recipe) {
+  start(recipe, sauce = recipe.sauces[0]) {
     this.#clear();
     this.recipe = recipe;
+    this.wantedSauce = sauce;
     this.#goTo(Stage.INGREDIENTS);
   }
 
@@ -101,10 +104,19 @@ export class CookingSystem {
     return true;
   }
 
-  addAchar() {
+  get acharAdded() {
+    return this.sauce !== null;
+  }
+
+  get wrongSauce() {
+    return this.acharAdded && this.sauce !== this.wantedSauce;
+  }
+
+  /** Without a name it is the sauce from the order. */
+  addAchar(sauce = this.wantedSauce) {
     if (this.stage !== Stage.FINISHING || this.acharAdded) return false;
-    this.acharAdded = true;
-    this.bus.emit(GameEvent.ACHAR_ADDED);
+    this.sauce = sauce;
+    this.bus.emit(GameEvent.ACHAR_ADDED, { sauce });
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { engine, RATE, rumble } from './streetBuffers.js';
+import { engine, RATE, rainfall, rumble } from './streetBuffers.js';
 
 /** How loud each engine is, when it is right behind the stall. */
 const ENGINE_VOLUME = { scooter: 0.3, car: 0.22, bus: 0.34, electric: 0.12 };
@@ -15,6 +15,7 @@ export class StreetSounds {
     this.engines = new Map(['scooter', 'car', 'bus', 'electric'].map((name) => [name, this.#buffer(engine(name))]));
     this.#loop(this.#buffer(rumble()), 0.2, 420);
     this.#addCrowd();
+    this.rain = this.#loop(this.#buffer(rainfall()), 0, 5200);
     this.running = new Map();
     this.nextBird = 2;
   }
@@ -53,9 +54,10 @@ export class StreetSounds {
     return { source, gain, side };
   }
 
-  /** `vehicles` are the items of the traffic flow, with a place, direction, speed and variant. */
-  update(delta, vehicles) {
+  /** `night` keeps the birds quiet. `vehicles` are the items of the traffic flow, with a place, direction, speed and variant. */
+  update(delta, vehicles, { night = false, raining = false } = {}) {
     const now = this.context.currentTime;
+    this.rain.gain.gain.setTargetAtTime(raining ? 0.16 : 0, now, 0.8);
     const seen = new Set();
     for (const vehicle of vehicles) {
       seen.add(vehicle.id);
@@ -70,7 +72,7 @@ export class StreetSounds {
     }
     this.nextBird -= delta;
     if (this.nextBird <= 0) {
-      this.#bird();
+      if (!night && !raining) this.#bird();
       this.nextBird = BIRD_PAUSE * (0.4 + Math.random() * 1.2);
     }
   }

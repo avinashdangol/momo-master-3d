@@ -1,4 +1,4 @@
-/** Customer types. Add a type here and its lines in locales/en.json; no other code needs to change. */
+/** Customer types. The order line may contain {dish}. Add a type here and its lines in locales/en.json; no other code needs to change. */
 export const CUSTOMER_TYPES = [
   { id: 'student', patienceSeconds: 60, tipMultiplier: 0.8, accessory: 'backpack' },
   { id: 'office_worker', patienceSeconds: 48, tipMultiplier: 1.3, accessory: 'tie' },

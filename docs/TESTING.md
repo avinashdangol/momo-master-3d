@@ -2,15 +2,15 @@
 
 | Command | Covers |
 |---|---|
-| `npm test` | Ingredients, mistakes, mixing, folding, every steaming zone and border, temperature, payment, single payment per plate, the whole customer visit, patience, seats, tips, saving, damaged save files, body shapes, traffic that never overlaps, street sounds that repeat cleanly |
-| `npm run test:e2e` | The production build in Microsoft Edge: a full visit by mouse with saving, a full visit by keyboard, a customer who gives up, sound settings, burnt momos, pause, tab switching, graphics recovery, clicking 3D objects, and five screen sizes. The plate, pause, layout and tab tests also fail on any console error or warning |
+| `npm test` | Ingredients, mistakes, mixing, folding, every steaming zone and border, temperature, payment, single payment per plate, the whole customer visit, patience, seats, tips, saving, damaged save files, body shapes, shop, sauces, clock, weather, festivals, rush hour, helpers, wages, saves from older versions, traffic that never overlaps, street sounds that repeat cleanly |
+| `npm run test:e2e` | The production build in Microsoft Edge: a full visit by mouse with saving, a full visit by keyboard, a customer who gives up, sound settings, burnt momos, pause, tab switching, graphics recovery, clicking 3D objects, buying in the shop, new dishes with their sauces, a whole day with helpers and the trip to Pokhara, and five screen sizes. The plate, pause, layout and tab tests also fail on any console error or warning |
 | `node tests/measure-fps.mjs` | Frame rate while idle and while mixing. Run `npm run build` and `npm run preview` first, and close other 3D pages |
 
 Browser tests save screenshots in `test-results/shots/`. Look at them after visual changes, because a test cannot tell whether the stall looks good.
 
 The browser tests run one page at a time, because three at once used up the memory of an 8 GB PC. Never judge performance from a test run; use the measuring script.
 
-## Manual check, about four minutes
+## Manual check, about eight minutes
 
 1. Run `npm run dev` and open the address.
 2. Start a game and click the wrong bowl once. A message appears and the bowl shakes.
@@ -18,4 +18,6 @@ The browser tests run one page at a time, because three at once used up the memo
 4. Watch the customer carry the plate to the table, sit, eat and pay. The next customer comes meanwhile.
 5. Reload the page and choose "Continue". The money is still there.
 6. Let one customer wait until they leave. You lose no money.
-7. Open the browser console with `F12`. There should be no red messages.
+7. Buy something in the shop and check that the stall changes.
+8. Play until 21:00. The summary appears and the next day starts.
+9. Open the browser console with `F12`. There should be no red messages.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SaveManager } from '../../src/save/SaveManager.js';
 
 const KEY = 'momo-master-3d/progress';
-const progress = { money: 450, platesServed: 5, perfectPlates: 2, customersLost: 1 };
+const progress = { money: 450, platesServed: 5, perfectPlates: 2, customersLost: 1, day: 4, city: 'kathmandu', levels: { tables: 2, cook: 1 } };
 function memory(initial = {}) {
   const data = { ...initial };
   return { data, getItem: (key) => data[key] ?? null, setItem: (key, value) => { data[key] = value; } };

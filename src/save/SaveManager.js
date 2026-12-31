@@ -1,9 +1,14 @@
+import { CITIES, SHOP } from '../data/shop.js';
+
 const PROGRESS_KEY = 'momo-master-3d/progress';
 const SETTINGS_KEY = 'momo-master-3d/settings';
-const VERSION = 1;
+const VERSION = 2;
 
 /** Upgrades older saves one version at a time, e.g. { 1: (data) => ({ ...data, newField: 0 }) }. */
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // Version 2 added days, cities and the shop.
+  1: (data) => ({ ...data, day: 1, city: 'kathmandu', levels: {} }),
+};
 
 const COUNTS = ['money', 'platesServed', 'perfectPlates', 'customersLost'];
 export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, muted: false });
@@ -24,7 +29,15 @@ export class SaveManager {
     }
     const { data } = save;
     if (!data || !COUNTS.every((name) => Number.isSafeInteger(data[name]) && data[name] >= 0)) return null;
-    return Object.fromEntries(COUNTS.map((name) => [name, data[name]]));
+    // Unknown or impossible purchases are dropped, everything else is kept.
+    const levels = Object.fromEntries(SHOP.map(({ id, prices }) => [id, data.levels?.[id], prices.length])
+      .filter(([, level, most]) => Number.isInteger(level) && level > 0 && level <= most));
+    return {
+      ...Object.fromEntries(COUNTS.map((name) => [name, data[name]])),
+      day: Number.isSafeInteger(data.day) && data.day > 0 ? data.day : 1,
+      city: Object.hasOwn(CITIES, data.city) ? data.city : 'kathmandu',
+      levels,
+    };
   }
 
   /** Returns false when the browser refused to save. */

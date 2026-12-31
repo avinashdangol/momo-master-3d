@@ -2,9 +2,13 @@
 
 > Steam. Serve. Earn. Build Your Empire.
 
-![A customer orders while traffic passes behind the stall](docs/street.png)
+![Rush hour at the stall, with a line of customers](docs/rush-hour.png)
 
-A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. The current version has one recipe, vegetable momo. See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
+![The stall at night during Tihar](docs/tihar-night.png)
+
+![The second stall, by the lake in Pokhara](docs/pokhara.png)
+
+A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. Each day runs from 10:00 to 21:00, about five minutes. Spend what you earn on upgrades, new momo, helpers and a second stall in Pokhara. See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ## Requirements
 
@@ -28,7 +32,7 @@ Open the address it prints, normally http://localhost:5173. The page updates by 
 | Command | What it does |
 |---|---|
 | `npm test` | Tests the game rules. Takes about a second |
-| `npm run test:e2e` | Builds the game and plays it in Microsoft Edge. Takes two to four minutes |
+| `npm run test:e2e` | Builds the game and plays it in Microsoft Edge. Takes about six minutes |
 | `npm run sculpt` | Makes the customers again after a change in `tools/people/` |
 | `npm run build` | Creates the finished game in `dist/` |
 | `npm run preview` | Serves `dist/` at http://127.0.0.1:4318 |
@@ -41,14 +45,19 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 |---|---|---|
 | Pick an ingredient | Click a bowl or its button | `1` to `5` |
 | Main action (mix, fold, steam, plate, serve) | Click the object or the red button. Hold it to mix | `Space` or `Enter` |
-| Add achar | Click the achar bowl or button | `A` |
+| Add the sauce on the ticket | Click a sauce bowl or button | `1` to `4`, or `A` while you have one sauce |
+| Shop | Shop button | `Tab` and `Enter` |
 | Pause and resume | Pause button | `Esc` |
 
 The volume of effects and street sounds is under **Sound** in the main menu and the pause menu.
 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
-**Saving:** money, plates and sound settings are kept in this browser on this device. Nothing is sent anywhere. Clearing the browser's site data erases them.
+**Sauces:** the ticket shows which one the customer wants. A wrong sauce costs the tip and a star.
+
+**Rush hour** is 12:00 to 13:30 and 18:00 to 19:30. A line forms and tips are 50% higher. The first lunch is quiet, so that you can learn.
+
+**Saving:** money, purchases, the day and sound settings are saved after every sale, every purchase and at the end of the day. They are kept in this browser on this device. Nothing is sent anywhere. Clearing the browser's site data erases them.
 
 ## Where things are
 
@@ -57,7 +66,9 @@ src/
   core/      Game controller, events, main loop, input
   cooking/   Cooking rules and scoring (no 3D code)
   customers/ Who comes, what they order, patience and seats (no 3D code)
-  economy/   Money
+  economy/   Money, purchases and the end of the day
+  staff/     What the cook and the waiter do
+  world/     Clock, rush hour, weather and festivals (no 3D code)
   save/      Saved progress and settings
   audio/     Sound effects and street sounds, made by code
   street/    How traffic and passers-by move (no 3D code)
@@ -72,7 +83,7 @@ tools/people/  Sculpts the customers' bodies
 docs/        Testing notes and known issues
 ```
 
-**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
+**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, shop prices in `src/data/shop.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
 
 ## Troubleshooting
 

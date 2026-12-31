@@ -51,6 +51,17 @@ export function rumble(random = Math.random, seconds = 7) {
   return finish(samples, 0.2);
 }
 
+/** Steady rain with single drops on the awning. */
+export function rainfall(random = Math.random, seconds = 5) {
+  const length = Math.round(seconds * RATE);
+  const samples = Float32Array.from({ length }, () => (random() * 2 - 1) * 0.35);
+  for (let drop = 0; drop < seconds * 70; drop++) {
+    const start = Math.floor(random() * length), strength = random(), tone = 500 + random() * 1300;
+    for (let i = 0; i < 260; i++) samples[(start + i) % length] += Math.sin((TAU * tone * i) / RATE) * Math.exp(-i / 50) * strength;
+  }
+  return finish(samples, 0.16);
+}
+
 /** Vowels as pairs of the two strongest mouth resonances, in hertz. */
 const VOWELS = [[310, 2100], [420, 1850], [600, 1500], [720, 1180], [500, 900], [360, 820]];
 

@@ -1,0 +1,83 @@
+import { expect, test } from '@playwright/test';
+import { primary, shot, takeOutWhen, waitForOrder, watchConsole } from './helpers.js';
+
+async function continueWith(page, address, data) {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript((progress) => {
+    if (!localStorage.getItem('momo-master-3d/progress')) localStorage.setItem('momo-master-3d/progress', JSON.stringify({ version: 2, data: progress }));
+  }, { money: 0, platesServed: 9, perfectPlates: 0, customersLost: 0, day: 2, city: 'kathmandu', levels: {}, ...data });
+  await page.goto(address);
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+async function pickFromTicket(page) {
+  await waitForOrder(page);
+  for (const name of await page.locator('.ticket-list li').allTextContents()) await page.getByRole('button', { name }).click();
+}
+
+test('buying in the shop costs money, changes the stall and is saved', async ({ page }) => {
+  const problems = watchConsole(page);
+  await continueWith(page, '/', { money: 1000 });
+  await page.getByRole('button', { name: 'Shop' }).click();
+  await page.getByRole('button', { name: 'Buy Better steamer' }).click();
+  await page.getByRole('button', { name: 'Buy Chicken momo' }).click();
+  await expect(page.locator('.shop-money')).toHaveText('You have Rs. 300');
+  await expect(page.getByRole('button', { name: 'Buy Buff momo' })).toBeDisabled();
+  await shot(page, 'shop');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.money')).toHaveText('Rs. 300');
+  await page.reload();
+  await expect(page.locator('.saved-note')).toContainText('Day 2, Rs. 300');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Shop' }).click();
+  await expect(page.locator('.shop-row', { hasText: 'Chicken momo' }).getByRole('button')).toHaveText('Bought');
+  expect(problems).toEqual([]);
+});
+
+test('new dishes can be cooked, with the sauce from the ticket', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = watchConsole(page);
+  await continueWith(page, '/?debug&speed=2', { levels: { chicken_momo: 1, buff_momo: 1, jhol_momo: 1, fried_momo: 1, steamer: 1, tea: 2 } });
+  for (let plate = 0; plate < 3; plate++) {
+    await pickFromTicket(page);
+    const dish = await page.locator('.ticket-name').textContent();
+    const sauce = await page.locator('.ticket-sauce').textContent();
+    await primary(page).hover();
+    await page.mouse.down();
+    await expect(primary(page)).toHaveText('Fold momo', { timeout: 15_000 });
+    await page.mouse.up();
+    for (let i = 0; i < 5; i++) await primary(page).click();
+    await expect(primary(page)).toHaveText(dish === 'Fried momo' ? 'Start frying' : 'Start steaming');
+    await primary(page).click();
+    await takeOutWhen(page, 'Perfect');
+    await shot(page, `dish-${plate}-${dish}-out`);
+    await primary(page).click();
+    const choice = page.locator('.sauce-row').getByRole('button', { name: sauce });
+    // The second plate gets its sauce with the number key shown on the button.
+    if (plate === 1) await page.keyboard.press(await choice.locator('kbd').textContent({ timeout: 10_000 }));
+    else await choice.click({ timeout: 10_000 });
+    await expect(page.locator('.sauce-row')).toBeHidden();
+    await page.waitForTimeout(700);
+    await shot(page, `dish-${plate}-${dish}`);
+    await primary(page).click();
+    await expect(page.locator('.receipt-title')).toHaveText('Perfect plate!', { timeout: 20_000 });
+  }
+  expect(problems).toEqual([]);
+});
+
+test('helpers do the routine, the day ends, and the next one starts in Pokhara', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = watchConsole(page);
+  await continueWith(page, '/?debug&speed=4', { day: 4, money: 500, levels: { cook: 1, waiter: 1, tables: 1, pokhara: 1 } });
+  await pickFromTicket(page);
+  await takeOutWhen(page, 'Perfect');
+  await expect(page.locator('.receipt-card')).toHaveClass(/visible/, { timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Day 4 is done' })).toBeVisible({ timeout: 150_000 });
+  await expect(page.locator('.summary-news')).toHaveText('Tomorrow is Dashain');
+  await shot(page, 'summary');
+  await page.getByRole('button', { name: 'Go to Pokhara' }).click();
+  await page.getByRole('button', { name: 'Start day 5, Pokhara' }).click();
+  await expect(page.locator('.event')).toHaveText('Happy Dashain!');
+  await waitForOrder(page);
+  await shot(page, 'pokhara');
+  expect(problems).toEqual([]);
+});

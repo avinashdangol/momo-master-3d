@@ -35,7 +35,7 @@ Short-term goal: get this plate perfect. Medium: afford the next upgrade. Long-t
 | Fold | Tap 5 times, 2 momos per tap | Rhythm, visual reward |
 | Steam | Take the momos out inside the green zone | Timing, the main skill |
 | Plate | One tap | Presentation |
-| Achar | Add it before serving, or lose money | Attention |
+| Sauce | Add the one on the ticket before serving | Attention |
 | Serve | Get stars, payment and a tip | Reward |
 
 ## 4. Recipes
@@ -43,10 +43,14 @@ Short-term goal: get this plate perfect. Medium: afford the next upgrade. Long-t
 | Recipe | Price | Ingredients | Cook time | Status |
 |---|---|---|---|---|
 | Vegetable | Rs. 120 | Flour, vegetables, spices | 12 s | Built |
-| Chicken | Rs. 180 | Flour, chicken, spices | To be tuned | Phase 4 |
-| Buffalo | Rs. 200 | Flour, buffalo, spices | To be tuned | Phase 4 |
+| Chicken | Rs. 180 | Flour, chicken, spices | 13 s | Built, Rs. 300 in the shop |
+| Buff | Rs. 200 | Flour, buffalo, spices | 14 s | Built, Rs. 600 |
+| Jhol | Rs. 240 | Flour, chicken, vegetables, spices | 13 s | Built, Rs. 900 |
+| Fried | Rs. 260 | Flour, buffalo, vegetables, spices | 10 s in a pan | Built, Rs. 1,300 |
 
-Fried, kothey, chilli, jhol, cheese, paneer, mushroom and special momo unlock later. All values are adjustable game-balance numbers, not real market prices.
+**Sauces (built):** tomato from the start, sesame with chicken, chilli with buff, and jhol soup only for jhol momo. The other dishes can be ordered with any of the three dips the stall has. Jhol is ordered more often in the rain.
+
+Kothey, chilli, cheese, paneer, mushroom and special momo unlock later. All values are adjustable game-balance numbers, not real market prices.
 
 ### Steaming results (built)
 
@@ -63,7 +67,7 @@ Zones are multiples of the recipe's cook time, so new recipes get sensible zones
 
 The temperature is a game display for the inside of the momo, starting at 0 °C. It is not food-safety advice.
 
-Missing achar costs Rs. 30. Each wrong ingredient takes Rs. 10 off the tip, and the tip never goes below zero.
+Missing sauce costs Rs. 30. A wrong sauce costs the whole tip and one star. Each wrong ingredient takes Rs. 10 off the tip, and the tip never goes below zero.
 
 ## 5. Customers
 
@@ -78,7 +82,8 @@ Missing achar costs Rs. 30. Each wrong ingredient takes Rs. 10 off the tip, and 
 | Hungry customer | 42 s | 1.2x |
 
 - **A visit:** arriving, ordering, waiting, receiving the plate, walking to the table, eating, paying, leaving. The customer stands on the far side of the counter, facing the player.
-- **Two seats.** The next customer comes to the counter while earlier ones eat. If both seats are taken, a served customer waits with the plate.
+- **Two seats, up to six with more tables.** The next customer comes to the counter while earlier ones eat. If both seats are taken, a served customer waits with the plate.
+- **Rush hour:** up to three people stand in line. Only the person at the counter loses patience.
 - **Patience** gives 60% extra time for the first two plates. Serving with more than 45% patience left adds Rs. 10 to the tip of a good or perfect plate. Below 15% the tip is lost. At zero the customer leaves without paying.
 - **Looks** are chosen separately from the type, so no type is tied to one appearance.
 
@@ -88,9 +93,36 @@ Family, food blogger, food critic, VIP, vegetarian, late-night customer and larg
 
 ## 6. Events
 
-The first two are the extra achar request and the empty gas cylinder. Rush hour, VIP and food critic follow in Phase 7. Each event must be understandable, fair, and preventable or softened through upgrades or planning.
+Rush hour, rain, Dashain and Tihar are built, see section 7. Next are the extra achar request and the empty gas cylinder. VIP and food critic follow in Phase 7. Each event must be understandable, fair, and preventable or softened through upgrades or planning.
 
 ## 7. Economy and progression
+
+### The day (built)
+
+A day runs from 10:00 to 21:00 in about five minutes, and light changes with it. At closing time the line goes home, the last customer can finish, and a summary shows earnings, wages and plates.
+
+| Event | When | Effect |
+|---|---|---|
+| Rush hour | 12:00 to 13:30 and 18:00 to 19:30, not at the first lunch | A line forms, tips +50% |
+| Rain | About 3 in 10 ordinary days | More jhol orders |
+| Dashain | Day 5, then every 10 days | Kites and coloured flags, tips +25% |
+| Tihar | Day 10, then every 10 days | Oil lamps, marigolds and lights, tips +25% |
+
+### Shop (built)
+
+| Item | Price | Effect |
+|---|---|---|
+| Better steamer | 400, 1,200 | Cooks 18%, then 32% faster |
+| More tables | 500, 1,500 | 4, then 6 seats |
+| Nicer stall | 350, 1,100 | Tips +15%, then +30% |
+| Free tea | 250, 900 | Patience +20%, then +40% |
+| Cook | 1,000 and 120 a day | Mixes, folds and starts the cooking |
+| Waiter | 1,400 and 140 a day | Plates, adds the sauce and serves |
+| Stall in Pokhara | 6,000 | Prices +40%. The stall you are not at brings Rs. 400 a day |
+
+Helpers never pick the ingredients or take the momos out, so the player always has the two decisions that matter. Wages never push the money below zero.
+
+### Planned
 
 Profit = revenue - ingredients - gas - wages - rent - cleaning - packaging - waste. Costs are introduced one at a time so that a new player never faces a spreadsheet.
 
@@ -110,7 +142,7 @@ Progression: street stall, popular corner, small restaurant, Kathmandu Momo Hous
 
 "Kathmandu Street Stall Demo": one stall, three recipes, customers, a five-minute shift, one achar event, one gas event, two upgrades, and menu, pause and results screens. It must be playable from start to finish.
 
-The current build has the stall, one recipe, customers, a table, sound and saved progress. Still missing: the other two recipes, the timed shift, the events and the upgrades.
+The current build has all of this except the achar and gas events, and adds helpers, festivals and Pokhara.
 
 ## 10. Technical architecture
 
@@ -134,10 +166,10 @@ Rules that keep it maintainable:
 |---|---|
 | 0 to 2 | Setup, stall scene, one cooking cycle (built) |
 | 3 | Customers with orders, patience, a table and payment. Sound and saving were added early (built) |
-| 4 | Five-minute shift with three recipes and results |
-| 5 to 7 | Inventory, upgrades, random events. The demo is complete here |
+| 4 | Five-minute day with five recipes and results (built) |
+| 5 to 7 | Upgrades and rush hour (built). Inventory and random events are missing |
 | 8 | Blender models, more detailed characters, more audio |
-| 9 to 11 | Staff, restaurant expansion, Pokhara |
+| 9 to 11 | First version of staff and Pokhara (built early, wish of the project owner). Restaurant expansion is missing |
 | 12 to 13 | Mobile release, then international |
 
 ## 12. Risks

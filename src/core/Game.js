@@ -3,17 +3,23 @@ import { CookingSystem, Stage } from '../cooking/CookingSystem.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { CustomerState, CustomerSystem } from '../customers/CustomerSystem.js';
 import { CUSTOMERS } from '../data/config.js';
-import { INGREDIENTS, RECIPES } from '../data/recipes.js';
+import { DAY } from '../data/day.js';
+import { INGREDIENTS, SAUCES } from '../data/recipes.js';
+import { Business } from '../economy/Business.js';
 import { EconomyManager } from '../economy/EconomyManager.js';
 import { browserStorage, SaveManager } from '../save/SaveManager.js';
+import { Atmosphere } from '../scenes/Atmosphere.js';
 import { CustomerView } from '../scenes/CustomerView.js';
 import { HANDOVER } from '../scenes/places.js';
 import { SceneManager } from '../scenes/SceneManager.js';
+import { StallExtras } from '../scenes/StallExtras.js';
 import { StallScene } from '../scenes/StallScene.js';
 import { StreetLife } from '../scenes/StreetLife.js';
 import { createStreet } from '../scenes/StreetScene.js';
+import { Helpers } from '../staff/Helpers.js';
 import { t } from '../ui/i18n.js';
 import { UIManager } from '../ui/UIManager.js';
+import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
 import { InputManager } from './InputManager.js';
@@ -22,6 +28,9 @@ import { PerformanceReadout } from './PerformanceReadout.js';
 
 /** How long the receipt stays on screen, in game seconds. */
 const RECEIPT_SECONDS = 6;
+
+/** How long an order stays in the speech bubble. After that it is only on the ticket. */
+const ORDER_SECONDS = 6;
 
 /** Which objects do the main action in each stage. The first one gets the guide arrow. */
 const TARGETS = {
@@ -40,7 +49,10 @@ export class Game {
     this.cooking = new CookingSystem(this.bus);
     this.economy = new EconomyManager(this.bus);
     this.screen = 'menu';
-    this.customers = new CustomerSystem(this.bus);
+    this.business = new Business(this.economy);
+    this.clock = new DayClock();
+    this.helpers = new Helpers();
+    this.customers = new CustomerSystem(this.bus, { conditions: this.#conditions() });
     this.save = new SaveManager(browserStorage());
     this.audio = new AudioManager(this.save.loadSettings());
     this.labelPoint = new THREE.Vector3();
@@ -49,7 +61,10 @@ export class Game {
     this.view = new SceneManager(canvas);
     this.stall = new StallScene();
     this.streetLife = new StreetLife();
-    this.view.scene.add(createStreet(), this.streetLife.root, this.stall.root);
+    this.extras = new StallExtras();
+    this.atmosphere = new Atmosphere(this.view);
+    this.view.scene.add(this.streetLife.root, this.stall.root, this.extras.root, this.atmosphere.root);
+    this.#showCity();
     this.customerView = new CustomerView(this.stall);
     this.view.scene.add(this.customerView.root);
     this.view.onResize((height) => this.stall.steam.setViewportHeight(height));
@@ -63,7 +78,12 @@ export class Game {
       pause: () => this.pause(),
       resume: () => this.resume(),
       ingredient: (id) => this.cooking.selectIngredient(id),
-      achar: () => this.cooking.addAchar(),
+      achar: (sauce) => this.cooking.addAchar(sauce),
+      openShop: () => this.openShop(),
+      closeShop: () => this.closeShop(),
+      buy: (id) => this.buy(id),
+      nextDay: () => this.startDay(),
+      travel: () => this.travel(),
       primaryDown: () => this.primaryAction(),
       primaryClick: () => {
         // Without a pointer there is nothing to hold, so mixing switches on and off instead.
@@ -71,6 +91,7 @@ export class Game {
         else this.primaryAction();
       },
     });
+    this.#showBusiness();
     this.ui.setMoney(this.economy.money);
     this.ui.showSettings(this.audio.settings);
     this.ui.showSave(this.save.loadProgress());
@@ -118,10 +139,23 @@ export class Game {
     this.loop.start();
   }
 
+  /** What the customers notice of the day and of the player's purchases. */
+  #conditions() {
+    const { business, clock } = this;
+    return {
+      get seats() { return business.seats; },
+      get patience() { return business.patience; },
+      get tips() { return business.tips * clock.tips; },
+      get queue() { return clock.rush ? DAY.rushQueue : 0; },
+      chooseOrder: (random) => business.chooseOrder(random, clock.raining),
+    };
+  }
+
   #connectEvents() {
     const { bus, stall, ui, cooking, audio } = this;
     bus.on(GameEvent.STAGE_CHANGED, ({ stage }) => {
       ui.showStage(cooking);
+      ui.updateProgress(cooking); // At once, or the last plate's temperature shows for a moment.
       this.hover(null);
       // The order is on the ticket, so the bubble no longer needs to cover the steamer.
       if (stage === Stage.MIXING && this.speaker === this.customers.current) this.#say(null);
@@ -147,8 +181,8 @@ export class Game {
       audio.play('fold');
       ui.refreshPrompt(cooking);
     });
-    bus.on(GameEvent.ACHAR_ADDED, () => {
-      stall.addAchar();
+    bus.on(GameEvent.ACHAR_ADDED, ({ sauce }) => {
+      stall.addAchar(sauce);
       audio.play('achar');
       ui.refreshPrompt(cooking);
     });
@@ -159,9 +193,10 @@ export class Game {
     });
     bus.on(GameEvent.CUSTOMER_STATE_CHANGED, (change) => this.#customerChanged(change));
     bus.on(GameEvent.ORDER_PLACED, ({ visit: { customer } }) => {
-      const recipe = RECIPES[customer.recipeId];
+      const recipe = this.business.prepare(customer.recipeId);
+      stall.prepare(recipe);
       ui.showOrder(recipe, customer);
-      cooking.start(recipe);
+      cooking.start(recipe, customer.sauce);
     });
     bus.on(GameEvent.ORDER_CANCELLED, ({ visit }) => {
       this.#say(visit, 'left');
@@ -193,6 +228,16 @@ export class Game {
 
   play(progress) {
     this.economy.load(progress);
+    this.business.load(progress);
+    this.#showCity();
+    this.#showBusiness();
+    this.startDay();
+  }
+
+  startDay() {
+    this.economy.startDay();
+    this.clock.start(this.business.day);
+    this.closing = this.wasRush = false;
     this.#saveProgress();
     this.#say(null);
     this.customerView.clear();
@@ -200,6 +245,108 @@ export class Game {
     this.#clearCounter('prompt.customer_coming');
     this.customers.start(this.economy.platesServed);
     this.setScreen('playing');
+  }
+
+  /** Follows the clock: rush hour, closing time and the end of the day. */
+  #updateDay(step) {
+    const { clock, customers } = this;
+    clock.update(step);
+    if (clock.rush && !this.wasRush) {
+      this.ui.showToast(t('toast.rush'));
+      this.audio.play('rush');
+    }
+    this.wasRush = clock.rush;
+    if (!clock.closed) return;
+    if (!this.closing) {
+      this.closing = true;
+      customers.close();
+      this.ui.showToast(t('toast.closing'));
+      this.ui.setWaitingText('event.closing', this.cooking);
+    }
+    if (customers.empty) this.#endDay();
+  }
+
+  #endDay() {
+    this.summary = this.business.endDay();
+    this.#say(null);
+    this.#clearCounter(null);
+    this.#saveProgress();
+    this.#showSummary();
+  }
+
+  #showSummary() {
+    const { business, economy } = this;
+    const other = business.owns('pokhara') ? (business.city === 'pokhara' ? 'kathmandu' : 'pokhara') : null;
+    this.ui.summary.show(this.summary, {
+      money: economy.money, city: business.city, otherCity: other,
+      tomorrow: festivalOn(business.day) ?? (rainsOn(business.day) ? 'rain' : null),
+    });
+    this.setScreen('summary');
+  }
+
+  travel() {
+    if (!this.business.travel(this.business.city === 'pokhara' ? 'kathmandu' : 'pokhara')) return;
+    this.#showCity();
+    this.#showBusiness();
+    this.#saveProgress();
+    this.#showSummary();
+  }
+
+  openShop() {
+    if (this.screen !== 'playing' && this.screen !== 'summary') return;
+    this.cooking.setMixing(false);
+    this.shopFrom = this.screen;
+    this.#refreshShop();
+    this.setScreen('shop');
+  }
+
+  closeShop() {
+    if (this.shopFrom === 'summary') this.#showSummary();
+    else this.setScreen('playing');
+  }
+
+  #refreshShop() {
+    this.ui.shop.show(this.business, this.economy.money, t(this.shopFrom === 'summary' ? 'shop.back' : 'shop.close'));
+  }
+
+  buy(id) {
+    if (!this.business.buy(id)) return;
+    this.audio.play('coins');
+    this.#showBusiness();
+    this.#saveProgress();
+    this.#refreshShop();
+    // The button just pressed may be switched off now, which would lose the keyboard focus.
+    if (document.activeElement === document.body) this.ui.shop.closeButton.focus();
+  }
+
+  /** Shows purchases in the 3D scene and the interface. */
+  #showBusiness() {
+    const { business } = this;
+    this.stall.showBusiness({
+      sauces: business.sauces, steamerLevel: business.level('steamer'),
+      dishes: business.recipes.map(({ id }) => [t(`recipe.${id}`).replace('Vegetable', 'Veg'), t('hud.money', { amount: business.prepare(id).price })]),
+    });
+    this.extras.show(Object.fromEntries(['tables', 'stall', 'tea', 'cook', 'waiter'].map((id) => [id, business.level(id)])));
+    this.ui.setSauces(business.sauces);
+    this.ui.refreshPrompt(this.cooking);
+    this.view.refreshShadows();
+  }
+
+  #showCity() {
+    const { city } = this.business;
+    if (this.street?.userData.city === city) return;
+    if (this.street) {
+      this.view.scene.remove(this.street);
+      this.street.traverse((object) => {
+        object.geometry?.dispose();
+        object.material?.map?.dispose();
+        object.material?.dispose();
+      });
+    }
+    this.street = createStreet(city);
+    this.street.userData.city = city;
+    this.view.scene.add(this.street);
+    this.view.refreshShadows();
   }
 
   /** Puts everything away. The next order starts with a clean counter. */
@@ -213,12 +360,13 @@ export class Game {
 
   #say(visit, line) {
     this.speaker = visit;
-    this.ui.say(visit ? t(`customer.${visit.customer.type.id}.${line}`) : null);
+    this.speechTime = line === 'order' ? ORDER_SECONDS : Infinity;
+    this.ui.say(visit ? t(`customer.${visit.customer.type.id}.${line}`, { dish: t(`dish.${visit.customer.recipeId}`) }) : null);
   }
 
   #customerChanged({ state, visit }) {
     this.customerView.change(visit, state);
-    if (state === CustomerState.ARRIVING) {
+    if (state === CustomerState.ARRIVING || state === CustomerState.STEPPING_UP) {
       this.ui.setWaitingText('prompt.customer_coming', this.cooking);
       this.audio.play('arrive');
     } else if (state === CustomerState.ORDERING) {
@@ -236,7 +384,7 @@ export class Game {
 
   #saveProgress() {
     // Say so once, so the player is not surprised later.
-    if (!this.save.saveProgress(this.economy.progress) && !this.saveWarned) {
+    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress }) && !this.saveWarned) {
       this.saveWarned = true;
       this.ui.showToast(t('error.save'));
     }
@@ -293,14 +441,14 @@ export class Game {
     if (this.screen !== 'playing' || id === null) return false;
     const { stage, acharAdded } = this.cooking;
     if (stage === Stage.INGREDIENTS) return id.startsWith('ingredient:');
-    if (id === 'acharBowl') return stage === Stage.FINISHING && !acharAdded;
+    if (id.startsWith('sauce:')) return stage === Stage.FINISHING && !acharAdded && this.business.sauces.includes(id.split(':')[1]);
     return TARGETS[stage]?.includes(id) ?? false;
   }
 
   useObject(id) {
     if (!this.isUsable(id)) return;
     if (id.startsWith('ingredient:')) this.cooking.selectIngredient(id.split(':')[1]);
-    else if (id === 'acharBowl') this.cooking.addAchar();
+    else if (id.startsWith('sauce:')) this.cooking.addAchar(id.split(':')[1]);
     else this.primaryAction();
   }
 
@@ -313,15 +461,20 @@ export class Game {
   keyDown(event) {
     if (event.key === 'Escape') {
       if (event.repeat || this.ui.closeDialog()) return true;
-      if (this.screen === 'playing') this.pause();
+      if (this.screen === 'shop') this.closeShop();
+      else if (this.screen === 'playing') this.pause();
       else if (this.screen === 'paused') this.resume();
       else return false;
       return true;
     }
     if (this.screen !== 'playing') return false;
+    // The number keys mean ingredients first, and sauces once the momos are on the plate.
+    const sauce = this.cooking.stage === Stage.FINISHING ? SAUCES[Number(event.key) - 1]?.id : null;
+    if (sauce && this.business.sauces.includes(sauce) && !event.repeat) return this.cooking.addAchar(sauce), true;
     const ingredient = INGREDIENTS.find(({ key }) => key === event.key);
     if (ingredient && !event.repeat) return this.cooking.selectIngredient(ingredient.id), true;
-    if (event.key.toLowerCase() === 'a') return this.cooking.addAchar(), true;
+    // With several sauces the player has to choose, so A works only while there is one.
+    if (event.key.toLowerCase() === 'a' && this.business.sauces.length === 1) return this.cooking.addAchar(), true;
     if (this.#isMainKey(event)) {
       if (!event.repeat) this.primaryAction();
       return true;
@@ -346,12 +499,16 @@ export class Game {
 
   frame(delta) {
     // Pausing freezes every timer and animation, because they all use this value.
-    const step = this.screen === 'paused' ? 0 : delta * this.speed;
+    const step = ['paused', 'shop'].includes(this.screen) ? 0 : delta * this.speed;
     if (this.screen === 'playing') {
+      this.helpers.update(step, this.cooking, { cook: this.business.owns('cook'), waiter: this.business.owns('waiter') });
       this.cooking.update(step);
       this.customers.update(step);
-      this.audio.update(step, this.streetLife.traffic.items);
+      this.#updateDay(step);
+      this.audio.update(step, this.streetLife.traffic.items, this.clock);
       this.#cookingSounds(step);
+      this.speechTime -= step;
+      if (this.speechTime <= 0) this.#say(null);
       this.receiptTime = (this.receiptTime ?? 0) - step;
       if (this.receiptTime <= 0) this.ui.hideReceipt();
     }
@@ -359,15 +516,30 @@ export class Game {
     this.stall.update(step, this.cooking);
     this.customerView.update(step, this.customers);
     this.streetLife.update(step);
+    this.extras.update(step, this.screen === 'playing' ? this.helpers.busy : null);
+    this.atmosphere.update(step, this.clock);
+    this.ui.showClock(this.clock.day, this.clock.text, this.#news());
     this.ui.updateProgress(this.cooking);
     this.ui.updatePatience(this.customers);
     this.#updateSpeech();
     this.#updateLabel();
-    this.view.render(delta, step > 0 && (this.stall.isMoving || this.customerView.moving));
+    this.view.render(delta, step > 0 && (this.stall.isMoving || this.customerView.moving || this.extras.isMoving));
     this.readout?.frame();
   }
 
+  /** The most important thing about this moment, for the line under the clock. */
+  #news() {
+    const { closed, rush, festival, raining } = this.clock;
+    return closed ? 'closing' : rush ? 'rush' : festival ?? (raining ? 'rain' : null);
+  }
+
   #cookingSounds(step) {
+    const sizzling = this.cooking.stage === Stage.STEAMING && this.cooking.recipe.method === 'fry';
+    this.sizzle = sizzling ? (this.sizzle ?? 0) - step : 0;
+    if (sizzling && this.sizzle <= 0) {
+      this.audio.play('fry');
+      this.sizzle = 0.45;
+    }
     this.mixSound = this.cooking.mixing ? (this.mixSound ?? 0) - step : 0;
     if (this.cooking.mixing && this.mixSound <= 0) {
       this.audio.play('mix');
@@ -393,7 +565,7 @@ export class Game {
       return `ingredient:${next}`;
     }
     if (stage === Stage.STEAMING && currentQuality === 'undercooked') return null;
-    if (stage === Stage.FINISHING && !acharAdded) return 'acharBowl';
+    if (stage === Stage.FINISHING && !acharAdded) return `sauce:${this.cooking.wantedSauce}`;
     return TARGETS[stage]?.[0] ?? null;
   }
 
@@ -402,7 +574,7 @@ export class Game {
     if (!id) return this.ui.setLabel(null);
     const point = this.stall.anchor(id, this.labelPoint).project(this.view.camera);
     const { clientWidth, clientHeight } = this.view.renderer.domElement;
-    const text = id.startsWith('ingredient:') ? t(id.replace(':', '.')) : t(`object.${id}`);
+    const text = id.includes(':') ? t(id.replace(':', '.')) : t(id === 'steamer' && this.stall.frying ? 'object.pan' : `object.${id}`);
     this.ui.setLabel(text, ((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight);
   }
 }

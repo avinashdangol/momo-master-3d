@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEATS, TABLE } from './places.js';
+import { SEATS, TABLES } from './places.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
 import { asphaltTexture, brickTexture, latticeTexture, pavingTexture, seededRandom, woodTexture } from './textures.js';
@@ -19,15 +19,8 @@ function box(width, height, depth, material, x, y, z) {
 }
 
 /** The street behind the stall. Nothing here is interactive. */
-export function createStreet() {
+export function createStreet(city = 'kathmandu') {
   const street = new THREE.Group();
-  const wood = lit({ map: woodTexture([1, 1], 1, 24) });
-  const woodLight = lit({ map: woodTexture([1, 1], 1, 33) });
-  const lattice = lit({
-    map: latticeTexture(), emissiveMap: latticeTexture(true), emissive: 0xffffff, emissiveIntensity: 0.75,
-  });
-  const tile = lit({ color: COLOR.terracotta });
-
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 30), lit({ map: pavingTexture([14, 8.4]) }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -43,6 +36,24 @@ export function createStreet() {
     for (let x = -24.5; x < 25; x += 1) street.add(box(0.97, 0.09, 0.15, kerb, x, 0.045, z));
   }
   for (let x = -24; x < 25; x += 1.9) street.add(box(0.95, 0.004, 0.09, paint, x, 0.024, (ROAD.near + ROAD.far) / 2));
+
+  if (city === 'pokhara') buildLakeside(street);
+  else buildOldTown(street);
+
+  street.add(createStringLights([[-7.5, 4.3, -2.2], [-2.6, 3.95, -1.6], [2.8, 4, -1.6], [8, 4.4, -2.2]]));
+  street.add(createSeating(), createDiningTable(0));
+  street.add(createPlant(-5.7, -3.3, 5), createPlant(3.9, -3.2, 8));
+  return mergeStatic(street);
+}
+
+/** Kathmandu: brick houses with carved windows, and small shops. */
+function buildOldTown(street) {
+  const wood = lit({ map: woodTexture([1, 1], 1, 24) });
+  const woodLight = lit({ map: woodTexture([1, 1], 1, 33) });
+  const lattice = lit({
+    map: latticeTexture(), emissiveMap: latticeTexture(true), emissive: 0xffffff, emissiveIntensity: 0.75,
+  });
+  const tile = lit({ color: COLOR.terracotta });
 
   /** Window inspired by carved Newah woodwork: stepped frame, wide lintel and sill. */
   function carvedWindow(x, y, z, width = 1.15, height = 1.25) {
@@ -121,11 +132,95 @@ export function createStreet() {
     hill.position.set(x, -1, -26);
     street.add(hill);
   }
+}
 
-  street.add(createStringLights([[-7.5, 4.3, -2.2], [-2.6, 3.95, -1.6], [2.8, 4, -1.6], [8, 4.4, -2.2]]));
-  street.add(createSeating(), createDiningTable());
-  street.add(createPlant(-4.3, -3.1, 5), createPlant(3.3, -3.1, 8));
-  return mergeStatic(street);
+/** Pokhara: the lake with its boats, green hills and snow peaks, between two small guest houses. */
+function buildLakeside(street) {
+  const random = seededRandom(17);
+  const flat = (color) => new THREE.MeshBasicMaterial({ color, fog: false });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(90, 24), lit({ color: 0x4f97a6, emissive: 0x1d4a58, emissiveIntensity: 0.6 }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(0, 0.03, -23);
+  street.add(water);
+  const ripple = lit({ color: 0x8cc0c6 });
+  for (let i = 0; i < 46; i++) street.add(flatBox(0.8 + random() * 2.2, 0.03, ripple, (random() - 0.5) * 44, 0.05, -11.8 - random() * 20));
+
+  // A low stone wall along the shore.
+  const stones = [0x8f8a80, 0xa39c8e, 0x7c7870].map((color) => lit({ color }));
+  for (let x = -17; x < 17; x += 0.62) for (const y of [0.14, 0.4]) {
+    street.add(box(0.56, 0.24, 0.3, stones[Math.floor(random() * 3)], x + (y > 0.2 ? 0.3 : 0), y, -10.1));
+  }
+
+  // Snow peaks behind darker hills.
+  const ridge = (points, z, material) => {
+    const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
+    mesh.position.z = z;
+    street.add(mesh);
+  };
+  const peaks = [[-34, 3.4], [-26, 5], [-21, 4.2], [-16, 6.7], [-12.4, 4.6], [-5, 5.6], [2, 4.4], [9, 5.2], [14.2, 7.3], [15.2, 6.2], [16, 6.9], [20.5, 4.2], [27, 5.4], [34, 3.2]];
+  ridge([[-34, 0], ...peaks, [34, 0]], -46, flat(0xe9edf4));
+  for (let i = 1; i < peaks.length - 1; i++) {
+    const [x, y] = peaks[i], [nx, ny] = peaks[i + 1];
+    if (y > ny) ridge([[x, y], [nx, ny], [(x + nx) / 2 - 1, ny * 0.6], [x + 0.5, y * 0.62]], -45.9, flat(0xb9c3d6));
+  }
+  const hills = [[0x5f8268, -39, 2.5, 5], [0x47704c, -36.5, 1.5, 11]];
+  for (const [color, z, height, seed] of hills) {
+    const points = [[-40, 0]];
+    for (let x = -40; x <= 40; x += 2) points.push([x, height + Math.sin(x * 0.24 + seed) * 0.7 + Math.sin(x * 0.7 + seed) * 0.25]);
+    ridge([...points, [40, 0]], z, flat(color));
+  }
+
+  // The colourful wooden rowing boats of the lake.
+  const hull = new THREE.Shape([[-1.5, 0.42], [-1.05, 0], [1.05, 0], [1.5, 0.42], [1.05, 0.3], [-1.05, 0.3]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const boats = [[-5.6, -12.6, 0x2f6fae], [-1.1, -13.8, 0xc4452f], [2.3, -12.4, 0xe0a63a], [6.3, -14.2, 0x3f8a54], [-9.4, -14.6, 0xc4452f]];
+  for (const [x, z, color] of boats) {
+    const boat = new THREE.Group();
+    const side = new THREE.Mesh(new THREE.ExtrudeGeometry(hull, { depth: 0.75, bevelEnabled: false }), lit({ color }));
+    side.position.z = -0.375;
+    side.castShadow = false;
+    boat.add(side, flatBox(1.9, 0.6, lit({ color: 0x8a5a36 }), 0, 0.31, 0));
+    for (const seat of [-0.6, 0, 0.6]) boat.add(box(0.18, 0.05, 0.74, lit({ color: 0xb98a55 }), seat, 0.38, 0));
+    boat.position.set(x, 0.02, z);
+    boat.rotation.y = (random() - 0.5) * 0.7;
+    boat.scale.setScalar(1.15);
+    street.add(boat);
+  }
+
+  // Guest houses at both sides, with balconies.
+  const plaster = [0xe6d7b8, 0xc9dcd8];
+  [[-11.6, 5.4], [11.8, 5.6]].forEach(([x, width], i) => {
+    const wall = lit({ color: plaster[i] }), wood = lit({ color: 0x7a4a2c }), glass = lit({ color: 0x3d5964, emissive: 0xffb45e, emissiveIntensity: 0.25 });
+    street.add(box(width, 5.6, 2, wall, x, 2.8, -11), box(width + 0.5, 0.18, 2.7, lit({ color: 0x9c4a35 }), x, 5.7, -10.8), box(width + 0.2, 0.12, 0.9, wood, x, 2.72, -9.7));
+    for (let bar = -width / 2; bar <= width / 2; bar += 0.3) street.add(box(0.05, 0.62, 0.05, wood, x + bar, 3.08, -9.32));
+    street.add(box(width + 0.1, 0.07, 0.08, wood, x, 3.42, -9.32));
+    for (const dx of [-1.6, 0, 1.6]) street.add(box(0.95, 1.3, 0.08, wood, x + dx, 4, -9.98), box(0.8, 1.15, 0.1, glass, x + dx, 4, -9.96));
+    for (const dx of [-1.5, 1.4]) street.add(box(1.35, 1.5, 0.08, wood, x + dx, 1.2, -9.98), box(1.2, 1.35, 0.1, glass, x + dx, 1.2, -9.96));
+  });
+  for (const [x, height] of [[-8.1, 3.3], [8.3, 3]]) street.add(createTree(x, -10.7, height, x + 20));
+}
+
+const flatBox = (width, depth, material, x, y, z) => {
+  const mesh = box(width, 0.01, depth, material, x, y, z);
+  mesh.castShadow = false;
+  return mesh;
+};
+
+function createTree(x, z, height, seed) {
+  const random = seededRandom(Math.round(seed * 10));
+  const group = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, height * 0.6, 10), lit({ color: 0x6a4630 }));
+  trunk.position.y = height * 0.3;
+  group.add(trunk);
+  const greens = [0x4e8a45, 0x5f9a4c, 0x3f7a3f].map((color) => lit({ color }));
+  for (let i = 0; i < 11; i++) {
+    const angle = random() * Math.PI * 2, radius = random() * 0.85;
+    const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + random() * 0.35, 1), greens[i % 3]);
+    leaves.position.set(Math.cos(angle) * radius, height * 0.62 + random() * height * 0.38, Math.sin(angle) * radius * 0.7);
+    group.add(leaves);
+  }
+  group.position.set(x, 0, z);
+  return group;
 }
 
 /** A small open shop at street level: lit from inside, with goods on shelves. */
@@ -196,17 +291,17 @@ function createSeating() {
   return group;
 }
 
-/** The table where customers eat, on the street side of the counter. */
-function createDiningTable() {
+/** A table where customers eat, on the street side of the counter. */
+export function createDiningTable(index) {
   const group = new THREE.Group();
   const wood = lit({ map: woodTexture([1.4, 1], 3, 38) });
   const dark = lit({ color: COLOR.woodDark });
-  const { x, z, width, depth, height } = TABLE;
+  const { x, z, width, depth, height } = TABLES[index];
   group.add(box(width, 0.06, depth, wood, x, height - 0.03, z), box(width - 0.2, 0.07, 0.05, dark, x, height - 0.1, z));
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
     group.add(box(0.07, height - 0.06, 0.07, dark, x + dx * (width / 2 - 0.1), (height - 0.06) / 2, z + dz * (depth / 2 - 0.08)));
   }
-  for (const seat of SEATS) {
+  for (const seat of SEATS.slice(index * 2, index * 2 + 2)) {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.19, 0.06, 20), wood);
     top.position.set(seat.x, 0.45, seat.z);
     top.castShadow = true;
