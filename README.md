@@ -2,6 +2,8 @@
 
 > Steam. Serve. Earn. Build Your Empire.
 
+**Play link (once GitHub Pages is on):** https://avinashdangol.github.io/momo-master-3d/
+
 ![Rush hour at the stall, with a line of customers](docs/rush-hour.png)
 
 ![The stall at night during Tihar](docs/tihar-night.png)
