@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { COLOR } from './palette.js';
-import { bodyShapes, HIP, JOINTS, SPREAD } from './people/bodyShapes.js';
+import { bodyShapes } from './people/bodyShapes.js';
+import { HIP, JOINTS, SIDES, SPREAD } from './people/joints.js';
 
 const SEAT_HIP = 0.56;
-const SIDES = [-1, 1];
 /** Slightly larger than life, so faces stay readable from across the counter. */
 const HEAD_SCALE = 1.1;
 
 const lit = (color, options) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...options });
-const shaded = (color, options) => lit(color, { vertexColors: true, ...options });
+/** The slight glow stands in for light bouncing off the counter, which would be costly to calculate. */
+const shaded = (color, options) => lit(color, { vertexColors: true, emissive: color, emissiveIntensity: 0.2, ...options });
 
 /** Turns an outline of [radius, height] pairs into a round object, such as a hat. */
 function turned(outline, segments = 36) {

@@ -335,9 +335,10 @@ export class UIManager {
     if (text !== null) this.speech.textContent = text;
   }
 
-  moveSpeech(x, y) {
+  moveSpeech(x, y, toTheLeft) {
     // Keep the bubble on narrow screens.
-    const left = Math.max(8, Math.min(x, window.innerWidth - this.speech.offsetWidth - 8));
+    const left = Math.max(8, Math.min(toTheLeft ? x - this.speech.offsetWidth : x, window.innerWidth - this.speech.offsetWidth - 8));
+    this.speech.classList.toggle('to-left', toTheLeft);
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }
 

@@ -56,12 +56,14 @@ export class CustomerView {
     this.people.clear();
   }
 
-  /** Point beside the head, for the speech bubble. */
+  /** Point beside the head, for the speech bubble. Seated people speak to the left, away from the counter. */
   speechAnchor(visit, target = new THREE.Vector3()) {
     const entry = this.people.get(visit.id);
     if (!entry) return target.set(0, 1.6, -1.5);
     entry.person.head.getWorldPosition(target);
-    return target.add(new THREE.Vector3(0.24, 0.12, 0));
+    target.x += visit.seat === null ? 0.24 : -0.24;
+    target.y += 0.12;
+    return target;
   }
 
   update(delta, customers) {

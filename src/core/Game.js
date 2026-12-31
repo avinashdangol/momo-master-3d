@@ -7,7 +7,6 @@ import { INGREDIENTS, RECIPES } from '../data/recipes.js';
 import { EconomyManager } from '../economy/EconomyManager.js';
 import { browserStorage, SaveManager } from '../save/SaveManager.js';
 import { CustomerView } from '../scenes/CustomerView.js';
-import { prepareBodyShapes } from '../scenes/people/bodyShapes.js';
 import { HANDOVER } from '../scenes/places.js';
 import { SceneManager } from '../scenes/SceneManager.js';
 import { StallScene } from '../scenes/StallScene.js';
@@ -114,7 +113,6 @@ export class Game {
       this.loop.start();
     });
     this.loop.start();
-    prepareBodyShapes();
   }
 
   #connectEvents() {
@@ -122,6 +120,8 @@ export class Game {
     bus.on(GameEvent.STAGE_CHANGED, ({ stage }) => {
       ui.showStage(cooking);
       this.hover(null);
+      // The order is on the ticket, so the bubble no longer needs to cover the steamer.
+      if (stage === Stage.MIXING && this.speaker === this.customers.current) this.#say(null);
       if (stage === Stage.STEAMING) stall.loadSteamer();
       if (stage === Stage.PLATING) stall.openSteamer();
       if (stage === Stage.FINISHING) stall.plateMomos();
@@ -378,7 +378,7 @@ export class Game {
     if (!this.speaker) return;
     const point = this.customerView.speechAnchor(this.speaker, this.speechPoint).project(this.view.camera);
     const { clientWidth, clientHeight } = this.view.renderer.domElement;
-    this.ui.moveSpeech(((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight);
+    this.ui.moveSpeech(((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight, this.speaker.seat !== null);
   }
 
   #guideTarget() {

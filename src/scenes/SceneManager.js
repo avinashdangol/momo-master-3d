@@ -84,9 +84,10 @@ export class SceneManager {
     this.resizeListeners.forEach((listener) => listener(this.renderer.domElement.height));
   };
 
-  /** `moving` tells whether shadows need to be redrawn. One extra redraw follows after it stops. */
+  /** `moving` tells whether shadows need to be redrawn, every second frame. One extra redraw follows after it stops. */
   render(delta, moving) {
-    if (moving || !this.shadowsSettled) this.renderer.shadowMap.needsUpdate = true;
+    this.shadowTurn = !this.shadowTurn;
+    if (moving ? this.shadowTurn : !this.shadowsSettled) this.renderer.shadowMap.needsUpdate = true;
     this.shadowsSettled = !moving;
     this.renderer.render(this.scene, this.camera);
     this.#keepSmooth(delta);
