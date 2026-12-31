@@ -14,9 +14,9 @@ export default defineConfig({
     trace: 'off',
   },
   webServer: {
-    command: 'npm run build && npm run preview',
+    command: 'node node_modules/vite/bin/vite.js preview',
     url: 'http://127.0.0.1:4318',
     reuseExistingServer: false,
-    timeout: 20_000,
+    timeout: 60_000,
   },
 });

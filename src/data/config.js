@@ -6,6 +6,11 @@ export const COOKING = {
   minSteamSeconds: 1,
   /** Zone borders, as multiples of the recipe's cookTimeSeconds. */
   zones: { goodFrom: 0.75, perfectFrom: 1, perfectTo: 1.3, goodTo: 1.55, burntFrom: 2 },
+  /**
+   * Temperature inside the momos, in degrees Celsius, when each zone begins. Food is commonly
+   * considered safe from about 74, so perfect starts at 75. Steam itself stays near 100.
+   */
+  temperatures: { start: 0, goodFrom: 65, perfectFrom: 75, perfectTo: 85, goodTo: 92, burntFrom: 100 },
 };
 
 export const PAYMENT = {
@@ -14,4 +19,18 @@ export const PAYMENT = {
   tip: { perfect: 30, good: 10, undercooked: 0, overcooked: 0, burnt: 0 },
   missingAcharPenalty: 30,
   tipLossPerMistake: 10,
+};
+
+export const CUSTOMERS = {
+  /** Length of each step in seconds. */
+  seconds: { arriving: 4, ordering: 1.4, receiving: 0.8, seating: 3.2, eating: 6.5, paying: 2.2, leaving: 4.5, gap: 0.6 },
+  /** Stools at the table. Must match the seats in scenes/places.js. */
+  seats: 2,
+  /** The very first customers wait longer, so that new players can learn. */
+  learningPlates: 2,
+  learningPatience: 1.6,
+  /** Above this share of patience left, quick service adds to the tip. Below the other, there is no tip. */
+  quickAbove: 0.45,
+  quickTip: 10,
+  slowBelow: 0.15,
 };

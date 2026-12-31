@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { watchConsole } from './helpers.js';
+import { waitForOrder, watchConsole } from './helpers.js';
 
 test('switching to another tab pauses the game', async ({ page }) => {
   const problems = watchConsole(page);
@@ -15,7 +15,7 @@ test('switching to another tab pauses the game', async ({ page }) => {
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await page.getByRole('button', { name: 'Resume' }).click();
-  await expect(page.locator('.prompt')).toHaveText('Pick the ingredients on the ticket');
+  await waitForOrder(page);
   expect(problems).toEqual([]);
 });
 
@@ -23,7 +23,7 @@ test('the game recovers when the graphics driver resets', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Start game' }).click();
-  await page.waitForTimeout(400);
+  await waitForOrder(page);
   await page.evaluate(async () => {
     const extension = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
     extension.loseContext();

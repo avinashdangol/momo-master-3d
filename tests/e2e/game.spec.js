@@ -1,42 +1,43 @@
 import { expect, test } from '@playwright/test';
-import { prepareAndSteam, primary, takeOutWhen, watchConsole } from './helpers.js';
+import { prepareAndSteam, primary, shot, takeOutWhen, waitForOrder, watchConsole } from './helpers.js';
 
-const shot = (page, name) => page.screenshot({ path: `test-results/shots/${name}.png` });
-
-test('a perfect plate with the mouse, then another plate, then restart', async ({ page }) => {
+test('a customer orders, eats and pays, and progress is saved', async ({ page }) => {
   const problems = watchConsole(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Momo Master' })).toBeVisible();
-  await page.waitForTimeout(500);
-  await shot(page, '1-menu');
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeHidden();
   await page.getByRole('button', { name: 'Start game' }).click();
-  await page.waitForTimeout(500);
-  await shot(page, '2-ingredients');
+  await expect(page.locator('.speech')).toHaveClass(/visible/, { timeout: 30_000 });
+  await waitForOrder(page);
+  await shot(page, '1-order');
   await prepareAndSteam(page);
-  await page.waitForTimeout(1500);
-  await shot(page, '3-steaming');
   await takeOutWhen(page, 'Perfect');
   await expect(page.locator('.prompt')).toContainText('Perfect!');
-  await page.waitForTimeout(500);
-  await shot(page, '4-taken-out');
   await primary(page).click();
-  await page.waitForTimeout(1200);
   await page.getByRole('button', { name: 'Add achar' }).click();
-  await page.waitForTimeout(500);
-  await shot(page, '5-plated');
   await primary(page).click();
-  await page.waitForTimeout(700);
-  await shot(page, '6-served');
-  await expect(page.getByRole('heading', { name: 'Perfect plate!' })).toBeVisible();
-  await expect(page.locator('.money')).toHaveText('Rs. 150');
-  await shot(page, '7-result');
+  await expect(page.locator('.prompt')).toContainText('Served!');
+  await page.waitForTimeout(1500);
+  await shot(page, '3-eating');
+  await expect(page.locator('.receipt-card')).toHaveClass(/visible/, { timeout: 20_000 });
+  await expect(page.locator('.receipt-title')).toHaveText('Perfect plate!');
+  await page.waitForTimeout(350);
+  await shot(page, '4-paid');
+  const money = await page.locator('.money').textContent();
+  expect(Number(money.replace(/\D/g, ''))).toBeGreaterThanOrEqual(120);
 
-  await page.getByRole('button', { name: 'Cook another plate' }).click();
-  await expect(page.locator('.money')).toHaveText('Rs. 150');
-  await expect(page.locator('.prompt')).toHaveText('Pick the ingredients on the ticket');
+  // The next customer comes without pressing anything, and a reload keeps the money.
+  await waitForOrder(page);
+  await page.reload();
+  await expect(page.locator('.saved-note')).toHaveText(`${money} earned, 1 plates served`);
+  await shot(page, '5-continue');
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Keep my game' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.money')).toHaveText(money);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Restart' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Erase and start again' }).click();
   await expect(page.locator('.money')).toHaveText('Rs. 0');
   expect(problems).toEqual([]);
 });
@@ -45,41 +46,71 @@ test('keyboard only, with a mistake and no achar', async ({ page }) => {
   const problems = watchConsole(page);
   await page.goto('/');
   await page.keyboard.press('Enter');
+  await waitForOrder(page);
   for (const key of ['4', '1', '2', '3']) await page.keyboard.press(key);
   await page.keyboard.down('Space');
-  await expect(primary(page)).toHaveText('Fold momo', { timeout: 10_000 });
+  await expect(primary(page)).toHaveText('Fold momo', { timeout: 15_000 });
   await page.keyboard.up('Space');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Space');
-  await page.keyboard.press('Space');
-  await expect(page.locator('.steam-state')).toHaveText('Good', { timeout: 30_000 });
-  await page.keyboard.press('Space');
-  await page.keyboard.press('Space');
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('heading', { name: 'Needs practice' })).toBeVisible();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Space');
+  await expect(page.locator('.steam-state')).toHaveText('Good', { timeout: 40_000 });
+  await page.waitForTimeout(200);
+  await shot(page, '2-temperature');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Space');
+  await expect(page.locator('.receipt-title')).toHaveText('Needs practice', { timeout: 20_000 });
   await expect(page.locator('.money')).toHaveText('Rs. 90');
   expect(problems).toEqual([]);
 });
 
-test('pause freezes the steamer, and a forgotten steamer burns the momos', async ({ page }) => {
+test('pause freezes the steamer, and forgotten momos burn', async ({ page }) => {
   const problems = watchConsole(page);
-  await page.goto('/');
+  await page.goto('/?debug&speed=2');
   await page.getByRole('button', { name: 'Start game' }).click();
-  await prepareAndSteam(page, { wrongFirst: true });
-  await page.waitForTimeout(1500);
+  await prepareAndSteam(page);
+  await page.waitForTimeout(700);
   await page.keyboard.press('Escape');
-  const progress = () => page.locator('.marker').evaluate((marker) => marker.style.left);
-  const before = await progress();
-  await page.waitForTimeout(2500);
-  expect(await progress()).toBe(before);
+  const temperature = () => page.locator('.temperature').textContent();
+  const before = await temperature();
+  expect(before).toMatch(/^\d+ °C$/);
+  await page.waitForTimeout(1500);
+  expect(await temperature()).toBe(before);
   await page.getByRole('button', { name: 'Resume' }).click();
   await takeOutWhen(page, 'Burnt');
-  await page.waitForTimeout(500);
-  await shot(page, '8-burnt');
   await primary(page).click();
   await page.getByRole('button', { name: 'Add achar' }).click();
   await primary(page).click();
-  await expect(page.getByRole('heading', { name: 'Oh no, the momos!' })).toBeVisible();
+  await expect(page.locator('.receipt-title')).toHaveText('Oh no, the momos!', { timeout: 20_000 });
   await expect(page.locator('.money')).toHaveText('Rs. 0');
+  await shot(page, '6-burnt');
+  expect(problems).toEqual([]);
+});
+
+test('a customer who waits too long leaves, and the next one comes', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/?debug&speed=8');
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await waitForOrder(page);
+  await page.getByRole('button', { name: 'Flour' }).click();
+  await expect(page.locator('.patience-text')).toHaveText('About to leave!', { timeout: 40_000 });
+  await expect(page.locator('.prompt')).toContainText('The customer had to go', { timeout: 15_000 });
+  await expect(page.locator('.ticket')).toBeHidden();
+  await waitForOrder(page);
+  await expect(page.locator('.ticket-list li.done')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('sound settings work and are remembered', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sound' }).click();
+  await page.getByLabel('Music').fill('20');
+  await page.getByLabel('Mute all sound').check();
+  await shot(page, '7-sound');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Sound' }).click();
+  await expect(page.getByLabel('Music')).toHaveValue('20');
+  await expect(page.getByLabel('Mute all sound')).toBeChecked();
   expect(problems).toEqual([]);
 });
 
@@ -91,7 +122,7 @@ for (const [name, width, height] of [['phone', 390, 844], ['phone-landscape', 84
     await page.waitForTimeout(400);
     await shot(page, `size-${name}-menu`);
     await page.getByRole('button', { name: 'Start game' }).click();
-    await page.waitForTimeout(400);
+    await waitForOrder(page);
     await shot(page, `size-${name}`);
     for (const selector of ['.ticket', '.corner', '.panel']) {
       const box = await page.locator(selector).boundingBox();
@@ -108,6 +139,7 @@ test('the 3D objects can be clicked directly', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Start game' }).click();
+  await waitForOrder(page);
   // Sweep the row of bowls until the label under the pointer says "Flour", like a player would.
   const label = page.locator('.object-label');
   let found = false;

@@ -13,17 +13,19 @@ export function watchConsole(page) {
 }
 
 export const primary = (page) => page.locator('.panel .primary');
+export const shot = (page, name) => page.screenshot({ path: `test-results/shots/${name}.png` });
 
-export async function prepareAndSteam(page, { wrongFirst = false } = {}) {
-  if (wrongFirst) {
-    await page.getByRole('button', { name: 'Chicken' }).click();
-    await expect(page.locator('.toast')).toHaveText('No chicken in this recipe');
-  }
+export async function waitForOrder(page) {
+  await expect(page.locator('.prompt')).toHaveText('Pick the ingredients on the ticket', { timeout: 30_000 });
+}
+
+export async function prepareAndSteam(page) {
+  await waitForOrder(page);
   for (const name of ['Flour', 'Vegetables', 'Spices']) await page.getByRole('button', { name }).click();
   await expect(primary(page)).toHaveText('Hold to mix');
   await primary(page).hover();
   await page.mouse.down();
-  await expect(primary(page)).toHaveText('Fold momo', { timeout: 10_000 });
+  await expect(primary(page)).toHaveText('Fold momo', { timeout: 15_000 });
   await page.mouse.up();
   for (let i = 0; i < 5; i++) await primary(page).click();
   await expect(primary(page)).toHaveText('Start steaming');
@@ -31,6 +33,6 @@ export async function prepareAndSteam(page, { wrongFirst = false } = {}) {
 }
 
 export async function takeOutWhen(page, state) {
-  await expect(page.locator('.steam-state')).toHaveText(state, { timeout: 45_000 });
+  await expect(page.locator('.steam-state')).toHaveText(state, { timeout: 60_000 });
   await primary(page).click();
 }

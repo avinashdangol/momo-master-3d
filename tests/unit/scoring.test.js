@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluatePlate, steamQuality } from '../../src/cooking/scoring.js';
+import { evaluatePlate, steamQuality, steamTemperature } from '../../src/cooking/scoring.js';
 import { RECIPES } from '../../src/data/recipes.js';
 
 const recipe = RECIPES.veg_momo;
@@ -28,5 +28,20 @@ describe('payment', () => {
   it('undercooked and overcooked plates earn part of the price', () => {
     expect(plate({ quality: 'undercooked' }).total).toBe(60);
     expect(plate({ quality: 'overcooked' }).total).toBe(72);
+  });
+});
+
+describe('temperature', () => {
+  it.each([[0, 0], [9, 65], [12, 75], [15.6, 85], [18.6, 92], [24, 100], [60, 100]])('%f seconds is %i degrees', (seconds, degrees) => {
+    expect(steamTemperature(seconds, 12)).toBeCloseTo(degrees);
+  });
+  it('is between 75 and 85 exactly when the result is perfect, and never falls', () => {
+    let last = -1;
+    for (let seconds = 0; seconds < 30; seconds += 0.07) {
+      const degrees = steamTemperature(seconds, 12);
+      expect(degrees >= 75 && degrees < 85).toBe(steamQuality(seconds, 12) === 'perfect');
+      expect(degrees).toBeGreaterThanOrEqual(last);
+      last = degrees;
+    }
   });
 });

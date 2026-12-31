@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COOKING } from '../data/config.js';
 import { RECIPES } from '../data/recipes.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
@@ -18,9 +19,14 @@ const SPOT = {
   steamer: [1.95, TOP, -0.08],
 };
 const BOWL_X = { flour: -2.25, vegetables: -1.63, spices: -1.01, chicken: -0.39, buffalo: 0.23 };
+/** Customers are smaller than the food on the counter, so their plate is too. */
+const SERVED_PLATE_SCALE = 0.5;
 const STEAMER_FLOOR = TOP + 0.77;
 
 const lit = (options) => new THREE.MeshStandardMaterial({ roughness: 0.7, ...options });
+
+/** 0 degrees points to the lower left and 100 to the lower right, like an oven dial. */
+const dialAngle = (temperature) => THREE.MathUtils.degToRad(225 - temperature * 2.7);
 
 function mesh(geometry, material, x = 0, y = 0, z = 0) {
   const object = new THREE.Mesh(geometry, material);
@@ -298,8 +304,29 @@ export class StallScene {
     dome.scale.y = 0.42;
     this.lid.add(dome, cylinder(0.035, 0.035, 0.06, steelDark, 0, 0.24, 0, 14), mesh(new THREE.SphereGeometry(0.065, 16, 12), woodDark, 0, 0.29, 0));
     steamer.add(this.lid);
+    // Temperature dial on the front. The needle turns from 0 to 100 degrees.
+    const dial = new THREE.Group();
+    const face = cylinder(0.125, 0.125, 0.03, this.materials.cream, 0, 0, 0, 32);
+    const frame = cylinder(0.145, 0.145, 0.025, steelDark, 0, 0, -0.004, 32);
+    face.rotation.x = frame.rotation.x = Math.PI / 2;
+    dial.add(face, frame);
+    const { temperatures: degrees } = COOKING;
+    for (const [from, to, color] of [[0, degrees.perfectFrom, 0xcfc4ae], [degrees.perfectFrom, degrees.perfectTo, 0x2f7a35], [degrees.perfectTo, 100, 0xb4552a]]) {
+      const arc = new THREE.RingGeometry(0.08, 0.11, 24, 1, dialAngle(to), dialAngle(from) - dialAngle(to));
+      const band = new THREE.Mesh(arc, new THREE.MeshBasicMaterial({ color }));
+      band.position.z = 0.017;
+      dial.add(band);
+    }
+    this.needle = new THREE.Group();
+    this.needle.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.014, 0.006), new THREE.MeshBasicMaterial({ color: COLOR.red })));
+    this.needle.children[0].position.x = 0.045;
+    this.needle.position.z = 0.022;
+    dial.add(this.needle);
+    dial.position.set(-0.14, 0.51, 0.52);
+    dial.rotation.y = -0.2;
+    steamer.add(dial);
     mergeStatic(this.lid);
-    mergeStatic(steamer, [this.lid]);
+    mergeStatic(steamer, [this.lid, dial]);
     this.#register('steamer', steamer, SPOT.steamer);
 
     // Gas cylinder and hose beside the counter.
@@ -356,12 +383,14 @@ export class StallScene {
     this.steam.rate = 1.5;
     this.flames.visible = false;
     this.interactive.get('plate').position.set(...SPOT.plate);
+    this.interactive.get('plate').scale.setScalar(1);
     this.dough.visible = false;
     this.dough.scale.setScalar(0.001);
     this.doughFill = 0;
     this.doughBits.forEach((bit) => { bit.visible = false; });
     this.acharDip.visible = this.garnish.visible = false;
     this.#setLid(0);
+    this.needle.rotation.z = dialAngle(0);
     this.materials.momo.color.setHex(COLOR.momoRaw);
     this.materials.momo.roughness = 0.5;
     for (const object of [...this.momos, ...this.coins, ...Object.values(this.handfuls)]) object.visible = false;
@@ -436,30 +465,60 @@ export class StallScene {
     } });
   }
 
-  serve(stars) {
+  /** Hands the plate over the counter. After that the customer carries a copy of it. */
+  serve(hands, seconds) {
     const plate = this.interactive.get('plate');
     const start = new THREE.Vector3(...SPOT.plate);
     const offset = new THREE.Vector3();
     // If the player serves very quickly, settle any momo still in the air first.
     this.tweens.clear();
+    this.coins.forEach((coin) => { coin.visible = false; });
     this.#setLid(0);
     if (this.acharDip.visible) {
       this.acharDip.scale.setScalar(1);
       this.garnish.scale.setScalar(1);
     }
-    this.tweens.add({ duration: 0.6, easing: ease.out, apply: (k) => {
-      offset.set(-0.35 * k, 0.3 * k, 0.75 * k);
+    this.tweens.add({ duration: seconds, apply: (k) => {
+      const size = 1 + (SERVED_PLATE_SCALE - 1) * k;
+      offset.subVectors(hands, start).multiplyScalar(k);
+      offset.y += Math.sin(k * Math.PI) * 0.45;
       plate.position.copy(start).add(offset);
-      this.momos.forEach((momo, i) => momo.position.copy(platePoint(i)).add(offset));
+      plate.scale.setScalar(size);
+      this.momos.forEach((momo, i) => {
+        momo.position.copy(platePoint(i)).sub(start).multiplyScalar(size).add(plate.position);
+        momo.scale.setScalar(MOMO_RADIUS * size);
+      });
     } });
-    this.coins.slice(0, stars * 4).forEach((coin, i) => {
-      const angle = (i / (stars * 4)) * Math.PI * 2;
-      const from = new THREE.Vector3(SPOT.plate[0] - 0.3, TOP + 0.35, 1.1);
-      const to = from.clone().add(new THREE.Vector3(Math.cos(angle) * 0.85, 0.15, Math.sin(angle) * 0.4));
-      this.tweens.add({ duration: 0.01, delay: 0.3, apply: () => { coin.visible = true; } });
-      this.tweens.hop(coin, from, to, { height: 0.95, duration: 0.75, delay: 0.3 + i * 0.02, done: () => { coin.visible = false; } });
-      this.tweens.add({ duration: 0.75, delay: 0.3, easing: ease.linear, apply: (k) => coin.rotation.set(k * 9 + i, 0, k * 5) });
+  }
+
+  showCoins(count, from) {
+    this.coins.slice(0, count).forEach((coin, i) => {
+      const angle = (i / count) * Math.PI * 2;
+      const to = from.clone().add(new THREE.Vector3(Math.cos(angle) * 0.8, 0, 0.5 + Math.sin(angle) * 0.3));
+      coin.visible = true;
+      coin.position.copy(from);
+      this.tweens.hop(coin, from, to, { height: 0.6, duration: 0.8, delay: i * 0.03, done: () => { coin.visible = false; } });
+      this.tweens.add({ duration: 0.8, easing: ease.linear, apply: (k) => coin.rotation.set(k * 9 + i, 0, k * 5) });
     });
+  }
+
+  /** A small copy of the finished plate, for the customer to carry and eat from. */
+  createServedPlate() {
+    const plate = this.interactive.get('plate').clone(true);
+    plate.userData = {};
+    plate.position.set(0, 0, 0);
+    plate.scale.setScalar(SERVED_PLATE_SCALE);
+    const material = this.materials.momo.clone();
+    const momos = this.momos.map((original, i) => {
+      const momo = new THREE.Mesh(original.geometry, material);
+      momo.position.copy(platePoint(i)).sub(new THREE.Vector3(...SPOT.plate));
+      momo.rotation.y = original.rotation.y;
+      momo.scale.setScalar(MOMO_RADIUS);
+      momo.castShadow = true;
+      plate.add(momo);
+      return momo;
+    });
+    return { plate, momos, dispose: () => material.dispose() };
   }
 
   /** 0 is closed, 1 is lifted up and leaning behind the steamer. */
@@ -496,13 +555,17 @@ export class StallScene {
       const squash = cooking.mixing ? Math.sin(this.time * 14) * 0.09 : 0;
       this.dough.scale.set(1 + squash, 1 - squash, 1 + squash);
     }
-    if (cooking.stage === 'steaming') this.#colorMomos(cooking.steamProgress);
+    if (cooking.stage === 'steaming') {
+      this.#colorMomos(cooking.steamProgress);
+      this.needle.rotation.z = dialAngle(cooking.temperature);
+    }
     if (this.flames.visible && delta > 0) {
       this.flames.children.forEach((flame, i) => { flame.scale.y = 0.85 + Math.sin(this.time * 22 + i * 1.9) * 0.25; });
     }
 
     this.hoverMoving = false;
     for (const [id, group] of this.interactive) {
+      if (id === 'plate' && cooking.stage === 'served') continue; // Its size is being animated.
       const target = id === this.hovered ? 1.06 : 1;
       if (Math.abs(group.scale.x - target) < 0.001) continue;
       group.scale.setScalar(THREE.MathUtils.damp(group.scale.x, target, 16, delta));

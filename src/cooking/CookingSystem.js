@@ -1,6 +1,6 @@
 import { GameEvent } from '../core/events.js';
 import { COOKING } from '../data/config.js';
-import { evaluatePlate, steamQuality } from './scoring.js';
+import { evaluatePlate, steamQuality, steamTemperature } from './scoring.js';
 
 export const Stage = Object.freeze({
   IDLE: 'idle',
@@ -128,6 +128,10 @@ export class CookingSystem {
 
   get currentQuality() {
     return steamQuality(this.steamSeconds, this.recipe.cookTimeSeconds, this.config.zones);
+  }
+
+  get temperature() {
+    return steamTemperature(this.steamSeconds, this.recipe.cookTimeSeconds, this.config);
   }
 
   /** 0 to 1 along the steaming bar, where 1 is burnt. */

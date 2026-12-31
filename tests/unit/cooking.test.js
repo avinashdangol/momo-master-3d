@@ -31,6 +31,8 @@ beforeEach(() => {
   bus = new EventBus();
   cooking = new CookingSystem(bus);
   economy = new EconomyManager(bus);
+  // No customer in these tests: the plate price is paid directly.
+  bus.on(GameEvent.ORDER_SERVED, (result) => bus.emit(GameEvent.CUSTOMER_PAID, result));
   cooking.start(recipe);
 });
 
@@ -140,11 +142,11 @@ describe('starting again', () => {
     expect(cooking.selected.size).toBe(0);
   });
 
-  it('keeps earnings for the next plate, and clears them on reset', () => {
+  it('keeps earnings for the next plate, and clears them for a new game', () => {
     economy.earn(100);
     cooking.start(recipe);
     expect(economy.money).toBe(100);
-    economy.reset();
+    economy.load();
     expect(economy.money).toBe(0);
   });
 });

@@ -1,0 +1,71 @@
+const PROGRESS_KEY = 'momo-master-3d/progress';
+const SETTINGS_KEY = 'momo-master-3d/settings';
+const VERSION = 1;
+
+/** Upgrades older saves one version at a time, e.g. { 1: (data) => ({ ...data, newField: 0 }) }. */
+const MIGRATIONS = {};
+
+const COUNTS = ['money', 'platesServed', 'perfectPlates', 'customersLost'];
+export const DEFAULT_SETTINGS = Object.freeze({ music: 0.5, effects: 0.8, muted: false });
+
+/** Saves in the browser. A full, blocked or damaged storage must never stop the game. */
+export class SaveManager {
+  constructor(storage) {
+    this.storage = storage;
+  }
+
+  loadProgress() {
+    let save = this.#read(PROGRESS_KEY);
+    if (!save || !Number.isInteger(save.version) || save.version > VERSION) return null;
+    while (save.version < VERSION) {
+      const migrate = MIGRATIONS[save.version];
+      if (!migrate) return null;
+      save = { version: save.version + 1, data: migrate(save.data) };
+    }
+    const { data } = save;
+    if (!data || !COUNTS.every((name) => Number.isSafeInteger(data[name]) && data[name] >= 0)) return null;
+    return Object.fromEntries(COUNTS.map((name) => [name, data[name]]));
+  }
+
+  /** Returns false when the browser refused to save. */
+  saveProgress(data) {
+    return this.#write(PROGRESS_KEY, { version: VERSION, data });
+  }
+
+  loadSettings() {
+    const saved = this.#read(SETTINGS_KEY) ?? {};
+    const volume = (name) => (saved[name] >= 0 && saved[name] <= 1 ? Number(saved[name]) : DEFAULT_SETTINGS[name]);
+    return { music: volume('music'), effects: volume('effects'), muted: saved.muted === true };
+  }
+
+  saveSettings(settings) {
+    return this.#write(SETTINGS_KEY, settings);
+  }
+
+  #read(key) {
+    try {
+      const value = JSON.parse(this.storage.getItem(key));
+      return value && typeof value === 'object' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  #write(key, value) {
+    try {
+      this.storage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/** Reading `localStorage` itself can fail when a browser blocks site data. */
+export function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

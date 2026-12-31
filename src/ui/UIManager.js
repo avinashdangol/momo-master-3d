@@ -1,5 +1,6 @@
 import { INGREDIENTS } from '../data/recipes.js';
 import { COOKING } from '../data/config.js';
+import { CustomerState } from '../customers/CustomerSystem.js';
 import { Stage } from '../cooking/CookingSystem.js';
 import { t } from './i18n.js';
 
@@ -23,10 +24,13 @@ export class UIManager {
     this.#buildHud();
     this.#buildMenu();
     this.#buildPause();
-    this.#buildResult();
+    this.#buildReceipt();
+    this.#buildSettings();
+    this.#buildConfirm();
+    this.speech = h('div', { class: 'speech', role: 'status' });
     this.label = h('div', { class: 'object-label', 'aria-hidden': 'true' });
     this.toast = h('div', { class: 'toast', role: 'status' });
-    root.append(this.hud, this.label, this.toast, this.menu, this.pause, this.result);
+    root.append(this.speech, this.hud, this.label, this.toast, this.menu, this.pause, this.settings, this.confirm);
     this.showScreen('menu');
   }
 
@@ -37,7 +41,8 @@ export class UIManager {
     this.ticketName = h('strong', { class: 'ticket-name' });
     this.ticketNote = h('span', { class: 'ticket-note' });
     const ticket = h('section', { class: 'ticket', 'aria-label': t('order.title') },
-      h('span', { class: 'ticket-title', text: t('order.title') }), this.ticketName, this.ticketList, this.ticketNote);
+      (this.ticketTitle = h('span', { class: 'ticket-title' })), this.ticketName, this.ticketList, this.ticketNote, this.#createPatience());
+    this.ticket = ticket;
 
     this.money = h('output', { class: 'money', 'aria-label': t('hud.money_label') });
     const corner = h('div', { class: 'corner' }, this.money, button(t('hud.pause'), this.actions.pause, 'button small'));
@@ -63,7 +68,14 @@ export class UIManager {
     this.achar = button(t('action.achar'), this.actions.achar);
     const buttons = h('div', { class: 'button-row' }, this.achar, this.primary);
     const panel = h('section', { class: 'panel' }, this.prompt, this.ingredientRow, this.mixBar, this.steamBar, buttons);
-    this.hud = h('div', { class: 'hud' }, ticket, corner, panel);
+    this.receipt = h('section', { class: 'receipt-card', role: 'status' });
+    this.hud = h('div', { class: 'hud' }, ticket, corner, this.receipt, panel);
+  }
+
+  #createPatience() {
+    this.patienceFill = h('div', { class: 'patience-fill' });
+    this.patienceText = h('span', { class: 'patience-text' });
+    return h('div', { class: 'patience' }, h('div', { class: 'patience-bar' }, this.patienceFill), this.patienceText);
   }
 
   /** The zones come from the balancing config, so the bar always matches the rules. */
@@ -79,10 +91,19 @@ export class UIManager {
       if (quality === 'perfect') zone.textContent = t('quality.perfect');
       return zone;
     });
+    const { temperatures } = COOKING;
+    const scale = [[0, 'start'], ...Object.entries(COOKING.zones).map(([name, at]) => [at / burntFrom, name])].map(([at, name]) => {
+      const tick = h('span', { text: t('steam.degrees', { value: temperatures[name] }) });
+      tick.style.left = `${at * 100}%`;
+      return tick;
+    });
     this.marker = h('div', { class: 'marker' });
+    this.temperature = h('strong', { class: 'temperature' });
     this.steamState = h('span', { class: 'steam-state' });
     this.steamTrack = h('div', { class: 'steam-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }, ...zones, this.marker);
-    return h('div', { class: 'steam' }, this.steamTrack, this.steamState);
+    return h('div', { class: 'steam' },
+      h('div', { class: 'steam-reading' }, this.temperature, this.steamState),
+      this.steamTrack, h('div', { class: 'steam-scale', 'aria-hidden': 'true' }, ...scale));
   }
 
   #buildMenu() {
@@ -94,8 +115,11 @@ export class UIManager {
     const start = h('div', { class: 'menu-main' },
       h('h1', { class: 'logo' }, h('span', { text: t('game.title') }), h('em', { text: t('game.title_suffix') })),
       h('p', { class: 'tagline', text: t('game.tagline') }),
-      button(t('menu.start'), this.actions.start, 'button primary large'),
-      button(t('menu.how'), () => this.#toggleHow(true)));
+      (this.continueButton = button('', this.actions.continueGame, 'button primary large')),
+      (this.savedNote = h('p', { class: 'saved-note' })),
+      (this.newButton = button(t('menu.start'), this.actions.start, 'button primary large')),
+      h('div', { class: 'button-row' },
+        button(t('menu.how'), () => this.#toggleHow(true)), button(t('settings.title'), () => this.openSettings())));
     this.menu = h('main', { class: 'overlay menu' }, h('div', { class: 'card menu-card' }, start, howText));
     this.howParts = { start, howText };
     howText.hidden = true;
@@ -112,37 +136,105 @@ export class UIManager {
       h('div', { class: 'card' },
         h('h2', { text: t('pause.title') }),
         button(t('pause.resume'), this.actions.resume, 'button primary'),
-        button(t('pause.restart'), this.actions.restart),
-        button(t('result.menu'), this.actions.menu)));
+        button(t('settings.title'), () => this.openSettings()),
+        button(t('pause.restart'), this.actions.start),
+        button(t('pause.menu'), this.actions.menu)));
   }
 
-  #buildResult() {
+  #buildReceipt() {
     this.resultStars = h('div', { class: 'stars', role: 'img' });
-    this.resultTitle = h('h2');
+    this.resultTitle = h('strong', { class: 'receipt-title' });
     this.resultRows = h('dl', { class: 'receipt' });
-    this.result = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true' },
-      h('div', { class: 'card' }, this.resultStars, this.resultTitle, this.resultRows,
-        button(t('result.again'), this.actions.again, 'button primary'),
-        h('div', { class: 'button-row' },
-          button(t('result.restart'), this.actions.restart), button(t('result.menu'), this.actions.menu))));
+    this.receipt.append(this.resultStars, this.resultTitle, this.resultRows);
+  }
+
+  #buildSettings() {
+    const slider = (name) => {
+      const input = h('input', { type: 'range', min: 0, max: 100, step: 5, id: `setting-${name}` });
+      input.addEventListener('input', () => this.actions.settings({ [name]: input.valueAsNumber / 100 }));
+      return [input, h('div', { class: 'setting' }, h('label', { for: input.id, text: t(`settings.${name}`) }), input)];
+    };
+    const [music, musicRow] = slider('music');
+    const [effects, effectsRow] = slider('effects');
+    const muted = h('input', { type: 'checkbox', id: 'setting-muted' });
+    muted.addEventListener('change', () => this.actions.settings({ muted: muted.checked }));
+    this.settingInputs = { music, effects, muted };
+    this.settings = this.#dialog(t('settings.title'), musicRow, effectsRow,
+      h('div', { class: 'setting' }, h('label', { for: muted.id, text: t('settings.muted') }), muted),
+      button(t('settings.done'), () => this.closeDialog(), 'button primary'));
+  }
+
+  #buildConfirm() {
+    this.confirm = this.#dialog(t('confirm.title'), h('p', { text: t('confirm.text') }),
+      button(t('confirm.no'), () => this.closeDialog(), 'button primary'),
+      button(t('confirm.yes'), this.actions.confirmNew));
+  }
+
+  #dialog(title, ...content) {
+    const dialog = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('div', { class: 'card' }, h('h2', { text: title }), ...content));
+    dialog.hidden = true;
+    return dialog;
+  }
+
+  openSettings() {
+    this.#openDialog(this.settings);
+  }
+
+  askNewGame() {
+    this.#openDialog(this.confirm);
+  }
+
+  #openDialog(dialog) {
+    this.returnFocus = document.activeElement;
+    this.menu.inert = this.pause.inert = true;
+    dialog.hidden = false;
+    dialog.querySelector('.primary').focus({ preventScroll: true });
+  }
+
+  /** Returns true if a dialog was open. */
+  closeDialog() {
+    const open = [this.settings, this.confirm].find((dialog) => !dialog.hidden);
+    this.menu.inert = this.pause.inert = false;
+    if (!open) return false;
+    open.hidden = true;
+    this.returnFocus?.focus();
+    return true;
   }
 
   // ---------- Showing state ----------
 
-  /** name: 'menu', 'playing', 'paused' or 'result' */
+  /** name: 'menu', 'playing' or 'paused' */
   showScreen(name) {
     this.menu.hidden = name !== 'menu';
     this.pause.hidden = name !== 'paused';
-    this.result.hidden = name !== 'result';
+    this.closeDialog();
+    this.speech.hidden = name === 'menu';
     this.hud.hidden = name === 'menu';
     this.hud.inert = name !== 'playing';
     this.setLabel(null);
-    const open = { menu: this.menu, paused: this.pause, result: this.result }[name];
-    if (open) open.querySelector('.primary').focus({ preventScroll: true });
+    const open = { menu: this.menu, paused: this.pause }[name];
+    if (open) open.querySelector('.primary:not([hidden])').focus({ preventScroll: true });
     else document.activeElement?.blur();
   }
 
-  showOrder(recipe) {
+  /** Offers Continue only when there is something to continue. */
+  showSave(progress) {
+    this.continueButton.hidden = this.savedNote.hidden = !progress;
+    this.newButton.textContent = t(progress ? 'menu.new' : 'menu.start');
+    this.newButton.className = progress ? 'button' : 'button primary large';
+    if (!progress) return;
+    this.continueButton.textContent = t('menu.continue');
+    this.savedNote.textContent = t('menu.saved', { amount: progress.money.toLocaleString('en-IN'), plates: progress.platesServed });
+  }
+
+  hideOrder() {
+    this.ticket.hidden = true;
+  }
+
+  showOrder(recipe, customer) {
+    this.ticket.hidden = false;
+    this.ticketTitle.textContent = t('order.title', { name: customer.name });
     this.ticketName.textContent = t(`recipe.${recipe.id}`);
     this.ticketNote.textContent = t('order.portion', { count: recipe.portionSize });
     this.ticketItems = new Map(Object.keys(recipe.ingredients).map((id) => [id, h('li', { text: t(`ingredient.${id}`) })]));
@@ -167,7 +259,7 @@ export class UIManager {
 
   refreshPrompt({ stage, folded, recipe, quality, acharAdded }) {
     if (stage === Stage.IDLE || stage === Stage.SERVED) {
-      this.prompt.textContent = '';
+      this.prompt.textContent = this.waitingText ?? '';
       this.achar.hidden = true;
       return;
     }
@@ -187,13 +279,14 @@ export class UIManager {
     } else if (cooking.stage === Stage.STEAMING) {
       const quality = cooking.currentQuality;
       this.marker.style.left = `${cooking.steamProgress * 100}%`;
+      this.temperature.textContent = t('steam.degrees', { value: Math.floor(cooking.temperature) });
       const text = t(quality === 'undercooked' ? 'zone.undercooked' : `quality.${quality}`);
       if (this.steamState.textContent !== text) {
         this.steamState.textContent = text;
         this.steamState.dataset.quality = quality;
       }
       this.steamTrack.setAttribute('aria-valuenow', Math.round(cooking.steamProgress * 100));
-      this.steamTrack.setAttribute('aria-valuetext', text);
+      this.steamTrack.setAttribute('aria-valuetext', `${this.temperature.textContent}, ${text}`);
     }
   }
 
@@ -206,7 +299,8 @@ export class UIManager {
     }
   }
 
-  showResult({ stars, quality, food, acharPenalty, tip, total }) {
+  /** A small receipt that stays until the next order, without interrupting the game. */
+  showReceipt({ stars, quality, food, acharPenalty, tip, total }) {
     const rupees = (amount) => t('hud.money', { amount });
     this.resultStars.setAttribute('aria-label', t('result.stars', { count: stars }));
     this.resultStars.replaceChildren(...[1, 2, 3].map((n) => h('span', { class: n <= stars ? 'star on' : 'star', text: n <= stars ? '★' : '☆' })));
@@ -215,7 +309,42 @@ export class UIManager {
     if (acharPenalty > 0) rows.push([t('result.no_achar'), `- ${rupees(acharPenalty)}`]);
     rows.push([t('result.tip'), rupees(tip)], [t('result.total'), rupees(total)]);
     this.resultRows.replaceChildren(...rows.map(([name, value]) => h('div', {}, h('dt', { text: name }), h('dd', { text: value }))));
-    this.showScreen('result');
+    this.receipt.classList.add('visible');
+  }
+
+  hideReceipt() {
+    this.receipt.classList.remove('visible');
+  }
+
+  setWaitingText(key, cooking) {
+    this.waitingText = key ? t(key) : null;
+    this.refreshPrompt(cooking);
+  }
+
+  updatePatience({ current, patienceLeft }) {
+    if (current?.state !== CustomerState.WAITING) return;
+    const level = patienceLeft > 0.45 ? 'calm' : patienceLeft > 0.15 ? 'restless' : 'leaving';
+    this.patienceFill.style.width = `${patienceLeft * 100}%`;
+    if (this.patienceFill.dataset.level === level) return;
+    this.patienceFill.dataset.level = level;
+    this.patienceText.textContent = t(`patience.${level}`);
+  }
+
+  say(text) {
+    this.speech.classList.toggle('visible', text !== null);
+    if (text !== null) this.speech.textContent = text;
+  }
+
+  moveSpeech(x, y) {
+    // Keep the bubble on narrow screens.
+    const left = Math.max(8, Math.min(x, window.innerWidth - this.speech.offsetWidth - 8));
+    this.speech.style.transform = `translate(${left}px, ${y}px)`;
+  }
+
+  showSettings({ music, effects, muted }) {
+    this.settingInputs.music.value = music * 100;
+    this.settingInputs.effects.value = effects * 100;
+    this.settingInputs.muted.checked = muted;
   }
 
   showToast(text) {

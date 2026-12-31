@@ -1,4 +1,4 @@
-import { COOKING, PAYMENT } from '../data/config.js';
+import { COOKING, CUSTOMERS, PAYMENT } from '../data/config.js';
 
 /** Turns steaming time into a result name. */
 export function steamQuality(seconds, cookTimeSeconds, zones = COOKING.zones) {
@@ -9,6 +9,20 @@ export function steamQuality(seconds, cookTimeSeconds, zones = COOKING.zones) {
   if (ratio < zones.goodTo) return 'good';
   if (ratio < zones.burntFrom) return 'overcooked';
   return 'burnt';
+}
+
+/** Temperature inside the momos. It follows the same zones as the result, so the two always agree. */
+export function steamTemperature(seconds, cookTimeSeconds, { zones, temperatures } = COOKING) {
+  const ratio = seconds / cookTimeSeconds;
+  let from = 0, fromDegrees = temperatures.start;
+  for (const zone of ['goodFrom', 'perfectFrom', 'perfectTo', 'goodTo', 'burntFrom']) {
+    if (ratio < zones[zone]) {
+      return fromDegrees + ((ratio - from) / (zones[zone] - from)) * (temperatures[zone] - fromDegrees);
+    }
+    from = zones[zone];
+    fromDegrees = temperatures[zone];
+  }
+  return fromDegrees;
 }
 
 /** Works out payment and stars for a served plate. */
@@ -26,4 +40,16 @@ export function evaluatePlate({ recipe, quality, acharAdded, mistakes }, payment
   if (stars === 3 && mistakes > 0) stars = 2;
 
   return { quality, food, acharPenalty, tip, total: food - acharPenalty + tip, stars };
+}
+
+/** Adds what the customer thought of the service to a plate result. `patienceLeft` is 0 to 1. */
+export function addService(result, customerType, patienceLeft, config = CUSTOMERS) {
+  let tip = 0;
+  // Only a plate that already earned a tip can earn more, so speed never rewards bad food.
+  if (result.tip > 0 && patienceLeft >= config.slowBelow) {
+    const quick = patienceLeft > config.quickAbove ? config.quickTip : 0;
+    tip = Math.round((result.tip + quick) * customerType.tipMultiplier);
+  }
+  const mood = result.stars === 0 ? 'unhappy' : result.stars === 1 || patienceLeft < config.slowBelow ? 'okay' : 'happy';
+  return { ...result, tip, total: result.food - result.acharPenalty + tip, mood };
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SEATS, TABLE } from './places.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
 import { brickTexture, latticeTexture, pavingTexture, seededRandom, woodTexture } from './textures.js';
@@ -104,8 +105,8 @@ export function createStreet() {
   }
 
   street.add(createStringLights([[-7.5, 4.3, -2.2], [-2.6, 3.95, -1.6], [2.8, 4, -1.6], [8, 4.4, -2.2]]));
-  street.add(createSeating());
-  street.add(createPlant(-3.55, -1.7, 5), createPlant(3.75, -2.2, 8));
+  street.add(createSeating(), createDiningTable());
+  street.add(createPlant(-4.3, -3.1, 5), createPlant(3.3, -3.1, 8));
   return mergeStatic(street);
 }
 
@@ -150,6 +151,26 @@ function createSeating() {
   }
   group.position.set(-4.7, 0, -0.9);
   group.rotation.y = 0.25;
+  return group;
+}
+
+/** The table where customers eat, on the street side of the counter. */
+function createDiningTable() {
+  const group = new THREE.Group();
+  const wood = lit({ map: woodTexture([1.4, 1], 3, 38) });
+  const dark = lit({ color: COLOR.woodDark });
+  const { x, z, width, depth, height } = TABLE;
+  group.add(box(width, 0.06, depth, wood, x, height - 0.03, z), box(width - 0.2, 0.07, 0.05, dark, x, height - 0.1, z));
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+    group.add(box(0.07, height - 0.06, 0.07, dark, x + dx * (width / 2 - 0.1), (height - 0.06) / 2, z + dz * (depth / 2 - 0.08)));
+  }
+  for (const seat of SEATS) {
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.19, 0.06, 20), wood);
+    top.position.set(seat.x, 0.45, seat.z);
+    top.castShadow = true;
+    group.add(top);
+    for (const dx of [-0.11, 0.11]) for (const dz of [-0.11, 0.11]) group.add(box(0.045, 0.43, 0.045, dark, seat.x + dx, 0.215, seat.z + dz));
+  }
   return group;
 }
 
