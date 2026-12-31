@@ -22,7 +22,7 @@ Vite, Vitest and Playwright are development tools and are not shipped to players
 
 ## Before a public release
 
-- [ ] Add a third-party notices file with the Three.js license.
+- [x] Third-party notices with the Three.js license: `public/third-party-notices.txt`, delivered with the game.
 - [ ] Check the current rules on AI-assisted content for each store.
 - [ ] Check that the name "Momo Master" is available as a game title and trademark. **This has not been checked.**
 - [ ] Ask a native speaker to review all Nepali text and the architectural details.
