@@ -194,6 +194,7 @@ Old and new build in turns, five times each, on a busy PC, 1280x720, median: men
 |---|---|---|
 | The panel hid the counter while cooking | The new buttons were as tall as the ingredient buttons | One low line of buttons |
 | On a phone held sideways the answers covered the order | Both used the same place | The bubble stays above the answers |
+| Nothing showed that drinks and helpers were further down in the shop | The list fitted the window exactly up to the last momo | The groups fill two columns, with a soft lower edge |
 | The new browser test failed on the second plate | It read "Perfect" from the plate before, while the scale was hidden | It waits until the scale is visible |
 
 ### Test results

@@ -16,7 +16,7 @@ export class ShopPanel {
     this.element = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('shop.title') },
       h('div', { class: 'card shop-card' },
         h('header', { class: 'shop-head' }, h('h2', { text: t('shop.title') }), this.money),
-        h('div', { class: 'shop-list' }, ...groups), this.closeButton));
+        h('div', { class: 'shop-scroll' }, h('div', { class: 'shop-list' }, ...groups)), this.closeButton));
     this.element.hidden = true;
   }
 
