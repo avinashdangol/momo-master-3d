@@ -152,7 +152,7 @@ export function signTexture() {
     ctx.fillText('MOMO MASTER', w / 2 + 125, h / 2 + 6);
     ctx.fillStyle = '#f4b73c';
     ctx.font = `bold 108px ${SIGN_FONT}`;
-    ctx.fillText('मःम', 168, h / 2 + 8);
+    ctx.fillText('मःमः', 168, h / 2 + 8);
   });
 }
 

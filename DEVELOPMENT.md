@@ -68,3 +68,7 @@ Measure 1920x1080 again on a quiet PC before relying on these numbers.
 ### Known problems
 
 See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
+
+## 2026-12-31: Sign spelling
+
+Changed the momo sign to मःमः, as corrected by the project owner. Checked in a screenshot. Re-ran the browser tests for a full plate, the phone layout and graphics recovery: all passed.
