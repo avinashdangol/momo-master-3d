@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COOKING } from '../data/config.js';
 import { RECIPES, SAUCES } from '../data/recipes.js';
+import { createExtraDishes } from './extraDishes.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
 import { createMomoGeometry } from './momoGeometry.js';
@@ -17,6 +18,8 @@ const SPOT = {
   plate: [0.62, TOP, 0.42],
   steamer: [1.95, TOP, -0.08],
 };
+/** Where a drink or side stands, seen from the middle of the plate. */
+const EXTRA_SPOT = [-0.6, 0, 0.26];
 const BOWL_X = { flour: -2.25, vegetables: -1.63, spices: -1.01, chicken: -0.39, buffalo: 0.23 };
 /** Customers are smaller than the food on the counter, so their plate is too. */
 const SERVED_PLATE_SCALE = 0.5;
@@ -244,6 +247,12 @@ export class StallScene {
     }
     mergeStatic(this.garnish);
     plate.add(mesh(plateGeometry, cream), rim, mesh(bowlGeometry(0.155, 0.12), steel, 0, 0.03, 0), this.acharDip, this.garnish, this.broth);
+    // Drinks and sides stand beside the plate and travel with it.
+    this.extras = createExtraDishes();
+    for (const extra of Object.values(this.extras)) {
+      extra.position.set(...EXTRA_SPOT);
+      plate.add(extra);
+    }
     this.#register('plate', plate, SPOT.plate);
 
     // Spare plates stacked behind the serving plate.
@@ -408,7 +417,8 @@ export class StallScene {
   // ---------- Animations, called when the game rules say something happened ----------
 
   /** Puts the right pot on the stove for the next recipe. */
-  prepare({ method }) {
+  prepare({ method, coated }) {
+    this.coated = coated;
     this.frying = method === 'fry';
     this.tower.visible = !this.frying;
     this.pan.visible = this.frying;
@@ -434,6 +444,7 @@ export class StallScene {
     this.doughFill = 0;
     this.doughBits.forEach((bit) => { bit.visible = false; });
     this.acharDip.visible = this.garnish.visible = this.broth.visible = false;
+    Object.values(this.extras).forEach((extra) => { extra.visible = false; });
     this.prepare({ method: 'steam' });
     this.#setLid(0);
     this.needle.rotation.z = dialAngle(0);
@@ -506,11 +517,20 @@ export class StallScene {
   addAchar(sauce) {
     this.acharDip.material = this.sauces[sauce];
     this.acharDip.visible = this.garnish.visible = true;
-    this.broth.visible = sauce === 'jhol';
+    // Jhol and chilli momo are covered in their sauce, all others get it in the little bowl.
+    this.broth.material = this.sauces[sauce];
+    this.broth.visible = Boolean(this.coated);
+    if (sauce === 'chilli' && this.coated) this.materials.momo.color.lerp(this.sauces.chilli.color, 0.6);
     this.tweens.add({ duration: 0.3, easing: ease.pop, apply: (k) => {
       this.acharDip.scale.set(k, 1, k);
       this.garnish.scale.setScalar(Math.max(0.001, k));
     } });
+  }
+
+  addExtra(id) {
+    const extra = this.extras[id];
+    extra.visible = true;
+    this.tweens.add({ duration: 0.35, easing: ease.pop, apply: (k) => extra.scale.setScalar(Math.max(0.001, k)) });
   }
 
   /** Hands the plate over the counter. After that the customer carries a copy of it. */
@@ -522,6 +542,7 @@ export class StallScene {
     this.tweens.clear();
     this.coins.forEach((coin) => { coin.visible = false; });
     this.#setLid(0);
+    Object.values(this.extras).forEach((extra) => extra.scale.setScalar(1));
     if (this.acharDip.visible) {
       this.acharDip.scale.setScalar(1);
       this.garnish.scale.setScalar(1);

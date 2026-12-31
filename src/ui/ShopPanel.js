@@ -2,7 +2,7 @@ import { SHOP } from '../data/shop.js';
 import { button, h, rupees } from './dom.js';
 import { t } from './i18n.js';
 
-const GROUPS = ['upgrades', 'menu', 'helpers', 'cities'];
+const GROUPS = ['upgrades', 'menu', 'extras', 'helpers', 'cities'];
 
 /** The shop screen. Shows what can be bought, and reports what the player picks. */
 export class ShopPanel {

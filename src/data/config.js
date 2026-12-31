@@ -19,6 +19,8 @@ export const PAYMENT = {
   tip: { perfect: 30, good: 10, undercooked: 0, overcooked: 0, burnt: 0 },
   missingAcharPenalty: 30,
   tipLossPerMistake: 10,
+  /** A forgotten drink or side is not paid for, and takes this off the tip. */
+  tipLossMissingExtra: 20,
 };
 
 export const CUSTOMERS = {

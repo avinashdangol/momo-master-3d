@@ -3,8 +3,9 @@
 ## Current state
 
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
-- **Playable:** full days with five momo, four sauces, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
-- **Next milestone:** balancing after real play, then stock keeping and surprise events.
+- **Playable:** full days with eight momo, four sauces, six drinks and sides, conversations with customers, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
+- **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
+- **Next milestone:** the graphics features the project owner asked for, then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -172,3 +173,32 @@ The project owner reported that the game was slow to open. At that moment the lo
 | The page waited for shader messages | They are read only with `?debug` |
 
 Old and new build in turns, five times each, on a busy PC, 1280x720, median: menu after 4.8 s before and 2.5 s now, longest freeze 2.3 s before and 1.2 s now. Rule tests 100 of 100, browser tests 18 of 18 in 9.3 minutes.
+
+## 2026-12-31: Talking with customers, more food and drinks, and online
+
+### Added
+
+- Customers speak when they order and when they get restless, and the player can answer in three ways
+- Mixed, kothey and chilli momo
+- Three drinks and three sides, prepared while the momos cook. They stand next to the plate and go to the table with the customer
+- The menu board fits more lines
+- The code is on GitHub and the game can be played online
+
+### Publishing a new version
+
+`main` holds the source. `gh-pages` holds only the finished build. Build from a commit that passed all tests, copy `dist/` over the files on `gh-pages`, keep `.nojekyll`, commit and push. GitHub shows the new version about a minute later.
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The panel hid the counter while cooking | The new buttons were as tall as the ingredient buttons | One low line of buttons |
+| On a phone held sideways the answers covered the order | Both used the same place | The bubble stays above the answers |
+| The new browser test failed on the second plate | It read "Perfect" from the plate before, while the scale was hidden | It waits until the scale is visible |
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 109 of 109 passed |
+| Browser tests | 18 of 19 passed in the full run, 7.4 minutes. The first full order ran out of its 90 seconds during a screenshot on a busy PC, then passed 4 of 4 times in 41 to 59 seconds |

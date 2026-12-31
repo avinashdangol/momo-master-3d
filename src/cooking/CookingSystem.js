@@ -38,12 +38,16 @@ export class CookingSystem {
     /** The sauce the customer asked for, and the one on the plate. */
     this.wantedSauce = null;
     this.sauce = null;
+    /** The drink or side dish the customer asked for, or null. */
+    this.wantedExtra = null;
+    this.extraAdded = false;
   }
 
-  start(recipe, sauce = recipe.sauces[0]) {
+  start(recipe, sauce = recipe.sauces[0], extra = null) {
     this.#clear();
     this.recipe = recipe;
     this.wantedSauce = sauce;
+    this.wantedExtra = extra;
     this.#goTo(Stage.INGREDIENTS);
   }
 
@@ -117,6 +121,23 @@ export class CookingSystem {
     if (this.stage !== Stage.FINISHING || this.acharAdded) return false;
     this.sauce = sauce;
     this.bus.emit(GameEvent.ACHAR_ADDED, { sauce });
+    return true;
+  }
+
+  /** Drinks and sides can be prepared from the moment the momos cook. */
+  get canAddExtra() {
+    return this.wantedExtra !== null && !this.extraAdded && [Stage.STEAMING, Stage.PLATING, Stage.FINISHING].includes(this.stage);
+  }
+
+  addExtra(id = this.wantedExtra) {
+    if (!this.canAddExtra) return false;
+    if (id !== this.wantedExtra) {
+      this.mistakes += 1;
+      this.bus.emit(GameEvent.EXTRA_REJECTED, { id });
+      return false;
+    }
+    this.extraAdded = true;
+    this.bus.emit(GameEvent.EXTRA_ADDED, { id });
     return true;
   }
 

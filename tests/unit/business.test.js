@@ -5,8 +5,10 @@ import { evaluatePlate } from '../../src/cooking/scoring.js';
 import { EventBus } from '../../src/core/EventBus.js';
 import { GameEvent } from '../../src/core/events.js';
 import { CustomerState, CustomerSystem } from '../../src/customers/CustomerSystem.js';
-import { INGREDIENTS, RECIPES, SAUCES } from '../../src/data/recipes.js';
+import { EXTRAS, INGREDIENTS, RECIPES, SAUCES } from '../../src/data/recipes.js';
 import { EFFECTS, SHOP } from '../../src/data/shop.js';
+import { REPLIES } from '../../src/data/replies.js';
+import { CUSTOMER_TYPES } from '../../src/data/customers.js';
 import { Business } from '../../src/economy/Business.js';
 import { EconomyManager } from '../../src/economy/EconomyManager.js';
 import { SaveManager } from '../../src/save/SaveManager.js';
@@ -61,7 +63,7 @@ describe('menu', () => {
       expect(known).toEqual(expect.arrayContaining(Object.keys(recipe.ingredients)));
       expect(en[`recipe.${recipe.id}`] && en[`dish.${recipe.id}`]).toBeTruthy();
       // The recipe itself must bring at least one of its sauces, unless tomato will do.
-      expect(recipe.sauces.some((id) => [null, recipe.id].includes(SAUCES.find((sauce) => sauce.id === id).needs))).toBe(true);
+      expect(recipe.sauces.some((id) => [undefined, recipe.id].some((needed) => { const { needs } = SAUCES.find((sauce) => sauce.id === id); return needed ? needs.includes(needed) : !needs.length; }))).toBe(true);
     }
     SAUCES.forEach(({ id }) => expect(en[`sauce.${id}`]).toBeTruthy());
   });
@@ -92,6 +94,100 @@ describe('menu', () => {
     expect(business.prepare('veg_momo')).toMatchObject({ price: 170 });
     expect(business.prepare('veg_momo').cookTimeSeconds).toBeCloseTo(12 * 0.68);
     expect(RECIPES.veg_momo).toMatchObject({ price: 120, cookTimeSeconds: 12 });
+  });
+});
+
+describe('drinks and sides', () => {
+  const cookingWith = (extra) => {
+    const cooking = new CookingSystem(bus);
+    cooking.start({ ...RECIPES.veg_momo, extraPrice: 40 }, 'tomato', extra);
+    return cooking;
+  };
+
+  it('are ordered only when the stall sells them', () => {
+    expect(business.chooseOrder(() => 0)).not.toHaveProperty('extra');
+    business.load({ levels: { extra_lassi: 1 } });
+    expect(business.chooseOrder(() => 0).extra).toBe('lassi');
+    expect(business.chooseOrder(() => 0.99)).not.toHaveProperty('extra');
+  });
+
+  it('can all be bought, have texts, and cost more in Pokhara', () => {
+    for (const { id, price } of EXTRAS) {
+      expect(SHOP.some((item) => item.id === `extra_${id}`), id).toBe(true);
+      expect(en[`extra.${id}`] && en[`with.${id}`], id).toBeTruthy();
+      expect(business.prepare('veg_momo', id).extraPrice).toBe(price);
+    }
+    business.load({ city: 'pokhara', levels: { pokhara: 1 } });
+    expect(business.prepare('veg_momo', 'jeri').extraPrice).toBe(110);
+  });
+
+  it('can be added while the momos cook, but not before', () => {
+    const cooking = cookingWith('tea');
+    expect(cooking.addExtra('tea')).toBe(false);
+    cooking.stage = Stage.STEAMING;
+    expect(cooking.addExtra('jeri')).toBe(false);
+    expect(cooking.mistakes).toBe(1);
+    expect(cooking.addExtra('tea')).toBe(true);
+    expect(cooking.addExtra('tea')).toBe(false);
+  });
+
+  it('are paid when served, and cost tip and a star when forgotten', () => {
+    const plate = { recipe: { ...RECIPES.veg_momo, extraPrice: 40 }, quality: 'perfect', acharAdded: true, mistakes: 0, wantedExtra: 'tea' };
+    expect(evaluatePlate({ ...plate, extraAdded: true })).toMatchObject({ stars: 3, extra: 40, tip: 30, total: 190 });
+    expect(evaluatePlate(plate)).toMatchObject({ stars: 2, extra: 0, tip: 10, total: 130, missingExtra: true });
+  });
+});
+
+describe('talking with customers', () => {
+  let customers;
+  const run = (seconds) => { for (let i = 0; i < seconds * 20; i++) customers.update(0.05); };
+  // The first type is the student, who likes jokes and waits 60 seconds.
+  beforeEach(() => {
+    customers = new CustomerSystem(bus, { random: () => 0 });
+    customers.start(10);
+    while (customers.current?.state !== CustomerState.WAITING) run(0.05);
+  });
+  const serve = () => {
+    const visit = customers.current;
+    customers.serve(evaluatePlate({ recipe: RECIPES.veg_momo, quality: 'perfect', acharAdded: true, mistakes: 0 }));
+    return visit.result;
+  };
+
+  it('a reply they like brings patience and a bigger tip', () => {
+    run(20);
+    expect(customers.reply('joke')).toBe(false); // Too late: the order was 20 seconds ago.
+    while (!customers.current.topic) run(0.05);
+    const before = customers.patienceLeft;
+    expect(customers.reply('joke')).toBe(true);
+    expect(customers.patienceLeft).toBeCloseTo(before + REPLIES.patience.liked);
+    expect(serve().tip).toBe(40); // (30 perfect + 10 quick + 10 chat) x 0.8 student
+  });
+
+  it('any other reply still helps a little and never costs anything', () => {
+    run(5);
+    const before = customers.patienceLeft;
+    expect(customers.reply('quick')).toBe(true);
+    expect(customers.patienceLeft).toBeCloseTo(before + REPLIES.patience.other);
+    expect(customers.reply('joke')).toBe(false);
+    expect(serve().tip).toBe(32);
+  });
+
+  it('they complain only once, even after the reply calms them down', () => {
+    let complaints = 0;
+    bus.on(GameEvent.CUSTOMER_TALKED, ({ topic }) => { if (topic === 'restless') complaints++; });
+    run(34);
+    customers.reply('joke');
+    run(20);
+    expect(complaints).toBe(1);
+  });
+
+  it('every type likes a tone that exists and has all its lines', () => {
+    const tones = REPLIES.tones.map(({ id }) => id);
+    for (const { id, likes } of CUSTOMER_TYPES) {
+      expect(tones).toContain(likes);
+      for (const tone of tones) expect(en[`reply.order.${id}.${tone}`] && en[`reply.restless.${tone}`]).toBeTruthy();
+      for (const line of ['order', 'restless', 'liked', 'other']) expect(en[`customer.${id}.${line}`], `${id} ${line}`).toBeTruthy();
+    }
   });
 });
 
@@ -217,6 +313,14 @@ describe('helpers', () => {
     for (let i = 0; i < 60; i++) step();
     expect(cooking.stage).toBe(Stage.SERVED);
     expect(result).toMatchObject({ stars: 3, wrongSauce: false });
+  });
+
+  it('the waiter also brings the drink, while the momos cook', () => {
+    const cooking = new CookingSystem(bus), helpers = new Helpers();
+    cooking.start(RECIPES.veg_momo, 'tomato', 'tea');
+    cooking.stage = Stage.STEAMING;
+    for (let i = 0; i < 40; i++) helpers.update(0.05, cooking, { waiter: true });
+    expect([cooking.extraAdded, cooking.stage]).toEqual([true, Stage.STEAMING]);
   });
 
   it('nobody helps without being hired', () => {

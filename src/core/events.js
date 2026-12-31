@@ -8,10 +8,17 @@ export const GameEvent = Object.freeze({
   COOKING_FINISHED: 'COOKING_FINISHED',
   /** With the sauce id. */
   ACHAR_ADDED: 'ACHAR_ADDED',
+  /** With the id of the drink or side dish. */
+  EXTRA_ADDED: 'EXTRA_ADDED',
+  EXTRA_REJECTED: 'EXTRA_REJECTED',
   ORDER_SERVED: 'ORDER_SERVED',
   MONEY_CHANGED: 'MONEY_CHANGED',
   CUSTOMER_STATE_CHANGED: 'CUSTOMER_STATE_CHANGED',
   ORDER_PLACED: 'ORDER_PLACED',
   ORDER_CANCELLED: 'ORDER_CANCELLED',
+  /** The customer says something the player can answer. With the visit and the topic. */
+  CUSTOMER_TALKED: 'CUSTOMER_TALKED',
+  /** The player answered. With the visit, the tone, and whether the customer liked it. */
+  CUSTOMER_ANSWERED: 'CUSTOMER_ANSWERED',
   CUSTOMER_PAID: 'CUSTOMER_PAID',
 });

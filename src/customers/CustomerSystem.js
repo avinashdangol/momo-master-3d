@@ -1,6 +1,7 @@
 import { GameEvent } from '../core/events.js';
 import { addService } from '../cooking/scoring.js';
 import { CUSTOMERS } from '../data/config.js';
+import { REPLIES } from '../data/replies.js';
 import { CUSTOMER_LOOKS, CUSTOMER_NAMES, CUSTOMER_TYPES } from '../data/customers.js';
 
 export const CustomerState = Object.freeze({
@@ -86,10 +87,29 @@ export class CustomerSystem {
   serve(plateResult) {
     const visit = this.current;
     if (visit?.state !== S.WAITING) return false;
-    visit.result = addService(plateResult, visit.customer.type, this.patienceLeft, this.config, this.conditions.tips);
+    visit.result = addService(plateResult, visit.customer.type, this.patienceLeft, this.config, this.conditions.tips, visit.chatTip);
+    visit.topic = null;
     this.platesServed += 1;
     this.#goTo(visit, S.RECEIVING);
     return true;
+  }
+
+  /** Answers what the customer at the counter said. Each topic can be answered once. */
+  reply(tone) {
+    const visit = this.current;
+    if (visit?.state !== S.WAITING || !visit.topic) return false;
+    const liked = visit.customer.type.likes === tone;
+    visit.topic = null;
+    visit.timer = Math.max(0, visit.timer - visit.customer.patienceSeconds * REPLIES.patience[liked ? 'liked' : 'other']);
+    if (liked) visit.chatTip += REPLIES.tip;
+    this.bus.emit(GameEvent.CUSTOMER_ANSWERED, { visit, tone, liked });
+    return true;
+  }
+
+  #talk(visit, topic) {
+    visit.topic = topic;
+    visit.topicTime = 0;
+    this.bus.emit(GameEvent.CUSTOMER_TALKED, { visit, topic });
   }
 
   update(delta) {
@@ -120,7 +140,16 @@ export class CustomerSystem {
     visit.timer += delta;
     if (visit.state === S.QUEUING) return;
     if (visit.state === S.WAITING) {
-      if (visit.timer < visit.customer.patienceSeconds) return;
+      visit.topicTime += delta;
+      if (visit.topicTime >= REPLIES.seconds) visit.topic = null;
+      if (visit.timer < visit.customer.patienceSeconds) {
+        if (!visit.complained && this.patienceLeft < REPLIES.restlessBelow) {
+          visit.complained = true;
+          this.#talk(visit, 'restless');
+        }
+        return;
+      }
+      visit.topic = null;
       this.bus.emit(GameEvent.ORDER_CANCELLED, { visit });
       this.#goTo(visit, S.LEAVING);
     } else if (visit.timer >= this.config.seconds[visit.state]) {
@@ -175,7 +204,7 @@ export class CustomerSystem {
       patienceSeconds: type.patienceSeconds * learning * this.conditions.patience,
       ...this.conditions.chooseOrder(this.random),
     };
-    const visit = { id: this.#nextId++, customer, state: null, timer: 0, result: null, seat: null, place: null };
+    const visit = { id: this.#nextId++, customer, state: null, timer: 0, result: null, seat: null, place: null, topic: null, topicTime: 0, complained: false, chatTip: 0 };
     this.visits.push(visit);
     return visit;
   }
@@ -190,7 +219,10 @@ export class CustomerSystem {
     }
     if (state === S.GONE) this.visits = this.visits.filter((other) => other !== visit);
     this.bus.emit(GameEvent.CUSTOMER_STATE_CHANGED, { visit, state });
-    if (state === S.WAITING) this.bus.emit(GameEvent.ORDER_PLACED, { visit });
+    if (state === S.WAITING) {
+      this.bus.emit(GameEvent.ORDER_PLACED, { visit });
+      this.#talk(visit, 'order');
+    }
     if (state === S.PAYING) this.bus.emit(GameEvent.CUSTOMER_PAID, { ...visit.result, visit });
   }
 }

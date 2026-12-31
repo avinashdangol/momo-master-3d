@@ -2,7 +2,7 @@
 
 > Steam. Serve. Earn. Build Your Empire.
 
-**Play link (once GitHub Pages is on):** https://avinashdangol.github.io/momo-master-3d/
+**[Play it in your browser](https://avinashdangol.github.io/momo-master-3d/)**, free, nothing to install.
 
 ![Rush hour at the stall, with a line of customers](docs/rush-hour.png)
 
@@ -48,6 +48,8 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Pick an ingredient | Click a bowl or its button | `1` to `5` |
 | Main action (mix, fold, steam, plate, serve) | Click the object or the red button. Hold it to mix | `Space` or `Enter` |
 | Add the sauce on the ticket | Click a sauce bowl or button | `1` to `4`, or `A` while you have one sauce |
+| Add the drink or side on the ticket, while the momos cook | Click its button | Its place in the full list: tea `1`, soda `2`, lassi `3`, sel roti `4`, aloo `5`, jeri `6` |
+| Answer a customer | Click an answer above the panel | `Q`, `W` or `E` |
 | Shop | Shop button | `Tab` and `Enter` |
 | Pause and resume | Pause button | `Esc` |
 
@@ -56,6 +58,8 @@ The volume of effects and street sounds is under **Sound** in the main menu and 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
 **Sauces:** the ticket shows which one the customer wants. A wrong sauce costs the tip and a star.
+
+**Talking:** customers speak when they order and once more when they get restless. Every answer gives back some patience. The answer their type enjoys gives back more and adds Rs. 10 to the tip.
 
 **Rush hour** is 12:00 to 13:30 and 18:00 to 19:30. A line forms and tips are 50% higher. The first lunch is quiet, so that you can learn.
 
@@ -85,7 +89,7 @@ tools/people/  Sculpts the customers' bodies
 docs/        Testing notes and known issues
 ```
 
-**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, shop prices in `src/data/shop.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
+**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
 
 ## Troubleshooting
 

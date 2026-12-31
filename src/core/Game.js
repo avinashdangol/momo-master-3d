@@ -4,7 +4,8 @@ import { AudioManager } from '../audio/AudioManager.js';
 import { CustomerState, CustomerSystem } from '../customers/CustomerSystem.js';
 import { CUSTOMERS } from '../data/config.js';
 import { DAY } from '../data/day.js';
-import { INGREDIENTS, SAUCES } from '../data/recipes.js';
+import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
+import { REPLIES } from '../data/replies.js';
 import { Business } from '../economy/Business.js';
 import { EconomyManager } from '../economy/EconomyManager.js';
 import { browserStorage, SaveManager } from '../save/SaveManager.js';
@@ -31,6 +32,7 @@ const RECEIPT_SECONDS = 6;
 
 /** How long an order stays in the speech bubble. After that it is only on the ticket. */
 const ORDER_SECONDS = 6;
+const ANSWER_SECONDS = 3;
 
 /** Which objects do the main action in each stage. The first one gets the guide arrow. */
 const TARGETS = {
@@ -79,6 +81,8 @@ export class Game {
       resume: () => this.resume(),
       ingredient: (id) => this.cooking.selectIngredient(id),
       achar: (sauce) => this.cooking.addAchar(sauce),
+      extra: (id) => this.cooking.addExtra(id),
+      reply: (tone) => this.customers.reply(tone),
       openShop: () => this.openShop(),
       closeShop: () => this.closeShop(),
       buy: (id) => this.buy(id),
@@ -171,7 +175,7 @@ export class Game {
       ui.updateProgress(cooking); // At once, or the last plate's temperature shows for a moment.
       this.hover(null);
       // The order is on the ticket, so the bubble no longer needs to cover the steamer.
-      if (stage === Stage.MIXING && this.speaker === this.customers.current) this.#say(null);
+      if (stage === Stage.MIXING && this.line === 'order') this.#say(null);
       if (stage === Stage.STEAMING) stall.loadSteamer();
       if (stage === Stage.PLATING) stall.openSteamer();
       if (stage === Stage.FINISHING) stall.plateMomos();
@@ -199,6 +203,27 @@ export class Game {
       audio.play('achar');
       ui.refreshPrompt(cooking);
     });
+    bus.on(GameEvent.EXTRA_ADDED, ({ id }) => {
+      stall.addExtra(id);
+      audio.play('plate');
+      ui.markExtra();
+      ui.refreshPrompt(cooking);
+    });
+    bus.on(GameEvent.EXTRA_REJECTED, ({ id }) => {
+      audio.play('wrong');
+      ui.showToast(t('feedback.wrong_extra', { extra: t(`extra.${id}`) }));
+    });
+    bus.on(GameEvent.CUSTOMER_TALKED, ({ visit, topic }) => {
+      // The order was already said while walking up to the counter.
+      if (topic !== 'order') this.#say(visit, topic, ORDER_SECONDS);
+      const key = topic === 'order' ? `order.${visit.customer.type.id}` : topic;
+      ui.showReplies(Object.fromEntries(REPLIES.tones.map(({ id }) => [id, t(`reply.${key}.${id}`)])));
+    });
+    bus.on(GameEvent.CUSTOMER_ANSWERED, ({ visit, liked }) => {
+      this.#say(visit, liked ? 'liked' : 'other', ANSWER_SECONDS);
+      audio.play(liked ? 'happy' : 'click');
+      if (liked) ui.showToast(t('reply.liked', { name: visit.customer.name }));
+    });
     bus.on(GameEvent.ORDER_SERVED, (result) => {
       stall.serve(HANDOVER, CUSTOMERS.seconds.receiving * 0.9);
       audio.play('plate');
@@ -206,10 +231,10 @@ export class Game {
     });
     bus.on(GameEvent.CUSTOMER_STATE_CHANGED, (change) => this.#customerChanged(change));
     bus.on(GameEvent.ORDER_PLACED, ({ visit: { customer } }) => {
-      const recipe = this.business.prepare(customer.recipeId);
+      const recipe = this.business.prepare(customer.recipeId, customer.extra);
       stall.prepare(recipe);
       ui.showOrder(recipe, customer);
-      cooking.start(recipe, customer.sauce);
+      cooking.start(recipe, customer.sauce, customer.extra);
     });
     bus.on(GameEvent.ORDER_CANCELLED, ({ visit }) => {
       this.#say(visit, 'left');
@@ -341,6 +366,7 @@ export class Game {
     });
     this.extras.show(Object.fromEntries(['tables', 'stall', 'tea', 'cook', 'waiter'].map((id) => [id, business.level(id)])));
     this.ui.setSauces(business.sauces);
+    this.ui.setExtras(business.extras);
     this.ui.refreshPrompt(this.cooking);
     this.view.refreshShadows();
   }
@@ -371,10 +397,15 @@ export class Game {
     this.ui.setWaitingText(waitingText, this.cooking);
   }
 
-  #say(visit, line) {
+  #say(visit, line, seconds = line === 'order' ? ORDER_SECONDS : Infinity) {
     this.speaker = visit;
-    this.speechTime = line === 'order' ? ORDER_SECONDS : Infinity;
-    this.ui.say(visit ? t(`customer.${visit.customer.type.id}.${line}`, { dish: t(`dish.${visit.customer.recipeId}`) }) : null);
+    this.line = visit ? line : null;
+    this.speechTime = seconds;
+    if (!visit) return this.ui.say(null);
+    const { type, recipeId, extra } = visit.customer;
+    const momo = t(`dish.${recipeId}`);
+    const dish = extra ? t('order.with', { dish: momo, extra: t(`with.${extra}`) }) : momo;
+    this.ui.say(t(`customer.${type.id}.${line}`, { dish }));
   }
 
   #customerChanged({ state, visit }) {
@@ -481,9 +512,13 @@ export class Game {
       return true;
     }
     if (this.screen !== 'playing') return false;
-    // The number keys mean ingredients first, and sauces once the momos are on the plate.
+    // The number keys mean ingredients, then drinks and sides, or sauces once the momos are on the plate.
     const sauce = this.cooking.stage === Stage.FINISHING ? SAUCES[Number(event.key) - 1]?.id : null;
     if (sauce && this.business.sauces.includes(sauce) && !event.repeat) return this.cooking.addAchar(sauce), true;
+    const extra = this.cooking.canAddExtra ? EXTRAS[Number(event.key) - 1]?.id : null;
+    if (extra && this.business.extras.includes(extra) && !event.repeat) return this.cooking.addExtra(extra), true;
+    const tone = REPLIES.tones.find(({ key }) => key === event.key.toLowerCase());
+    if (tone && !event.repeat) return this.customers.reply(tone.id), true;
     const ingredient = INGREDIENTS.find(({ key }) => key === event.key);
     if (ingredient && !event.repeat) return this.cooking.selectIngredient(ingredient.id), true;
     // With several sauces the player has to choose, so A works only while there is one.
@@ -520,6 +555,7 @@ export class Game {
       this.#updateDay(step);
       this.audio.update(step, this.streetLife.traffic.items, this.clock);
       this.#cookingSounds(step);
+      if (!this.customers.current?.topic) this.ui.showReplies(null);
       this.speechTime -= step;
       if (this.speechTime <= 0) this.#say(null);
       this.receiptTime = (this.receiptTime ?? 0) - step;

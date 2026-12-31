@@ -33,6 +33,8 @@ export async function prepareAndSteam(page) {
 }
 
 export async function takeOutWhen(page, state) {
+  // While hidden, the scale still shows the last plate.
+  await expect(page.locator('.steam-state')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.steam-state')).toHaveText(state, { timeout: 60_000 });
   await primary(page).click();
 }

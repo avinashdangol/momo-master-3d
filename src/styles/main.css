@@ -91,9 +91,30 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
 .swatch-sesame { background: #d9a860; }
 .swatch-chilli { background: #8e1a12; }
 .swatch-jhol { background: #e08a2c; }
-.sauce-row { grid-template-columns: repeat(var(--columns), 1fr); }
-.ticket-sauce { display: flex; gap: 7px; align-items: center; font-weight: bold; }
-.ticket-sauce .swatch { width: 18px; height: 18px; border-width: 2px; }
+.sauce-row, .extra-row { grid-template-columns: repeat(var(--columns), 1fr); }
+.ticket-sauce, .ticket-extra { display: flex; gap: 7px; align-items: center; font-weight: bold; }
+.swatch-tea { background: #b87440; }
+.swatch-soda { background: #e6e58a; }
+.swatch-lassi { background: #fff6e2; }
+.swatch-sel_roti { background: radial-gradient(circle, #fffdf7 0 30%, #c98a45 34%); }
+.swatch-potatoes { background: conic-gradient(#e2ad3a 0 80%, #3f8a3a 0); }
+.swatch-jeri { background: repeating-radial-gradient(circle, #f08a1c 0 3px, #ffc27a 3px 5px); }
+/* One line each, so the counter stays visible while the momos cook. */
+.extra-row .ingredient { grid-auto-flow: column; justify-content: center; align-items: center; min-height: 44px; padding: 5px 4px; font-size: 0.88rem; }
+.extra-row .ingredient kbd { display: none; }
+.extra-row .swatch { width: 18px; height: 18px; border-width: 2px; }
+.ticket-extra[hidden] { display: none; }
+.ticket-extra.done { color: var(--green); }
+.ticket-extra.done::after { content: '✓'; }
+.replies { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+.reply {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 7px 14px; background: #fff; color: var(--ink); text-align: left;
+  border: 2px solid var(--gold); border-radius: 18px 18px 4px 18px; box-shadow: var(--shadow); font-weight: bold; font-size: 0.95rem; line-height: 1.2;
+}
+.reply:hover { background: #fff3d6; }
+.reply:active { transform: scale(0.97); }
+.reply kbd { flex: none; padding: 1px 6px; background: #f3e6cb; border-radius: 6px; font-family: inherit; font-size: 0.8rem; }
+.ticket-sauce .swatch, .ticket-extra .swatch { width: 18px; height: 18px; border-width: 2px; }
 
 .bar { width: 100%; height: 22px; overflow: hidden; background: #ead8b7; border-radius: 11px; }
 .bar-fill { width: 0; height: 100%; background: var(--gold); border-radius: 11px; }
@@ -159,12 +180,20 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
   .money { font-size: 0.98rem; padding: 6px 4px; }
   .panel { padding: 12px; }
   .ingredient { font-size: 0.8rem; }
-  .ingredient kbd { display: none; }
+  .ingredient kbd, .reply kbd { display: none; }
+  .extra-row { grid-template-columns: repeat(var(--phone-columns), 1fr); }
+  .extra-row .ingredient { font-size: 0.8rem; }
+  .replies { gap: 6px; }
+  .reply { flex: 1; padding: 7px 9px; font-size: 0.82rem; }
   .menu { place-items: end center; padding-left: 16px; background: linear-gradient(0deg, rgb(45 18 12 / 0.75), transparent 75%); }
   .logo { font-size: 2.5rem; }
 }
 @media (max-height: 480px) {
   .ticket-note, .ticket-title { display: none; }
+  .ticket-list { grid-template-columns: auto auto; font-size: 0.82rem; white-space: nowrap; }
+  .panel:has(.extra-row:not([hidden])):has(.steam-track) .prompt { display: none; }
+  .extra-row .ingredient { min-height: 36px; font-size: 0.8rem; white-space: nowrap; }
+  .reply { min-height: 40px; padding: 4px 10px; font-size: 0.85rem; }
   .panel { gap: 6px; padding: 8px 12px; bottom: 6px; }
   .ingredient { min-height: 52px; padding: 5px; }
   .swatch { width: 18px; height: 18px; }

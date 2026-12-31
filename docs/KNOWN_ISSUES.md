@@ -6,7 +6,7 @@
 | Progress is saved only in one browser on one device | Export or online saves much later, and only with the owner's approval |
 | All sounds, including voices, engines and birds, are calculated and were never judged by ear. They may sound artificial | Feedback from players. Free recordings with a clear license could replace them |
 | Shop prices and wages were calculated, not tested by playing many days | Adjust after feedback |
-| Orders cannot overlap: steaming has several seconds of waiting with nothing else to do | Overlapping orders later |
+| Orders cannot overlap: while the momos cook, only a drink or side and an answer fill the time | Overlapping orders later |
 | A day in progress is not saved. After a reload the same day starts again at 10:00, with the money already earned | Acceptable for five-minute days |
 | Dashain and Tihar are shown with kites, flags, lamps and marigolds only. A native speaker has not reviewed them | Before release |
 | The keyboard browser test failed once and has passed every time since. Cause unknown | Keep the message if it happens again |

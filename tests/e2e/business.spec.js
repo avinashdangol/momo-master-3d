@@ -81,3 +81,39 @@ test('helpers do the routine, the day ends, and the next one starts in Pokhara',
   await shot(page, 'pokhara');
   expect(problems).toEqual([]);
 });
+
+test('the player answers a customer and serves a drink or side with the momo', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = watchConsole(page);
+  await continueWith(page, '/?debug&speed=2', { levels: { extra_tea: 1, extra_lassi: 1, cook: 1, tea: 2 } });
+  await waitForOrder(page);
+  const order = await page.locator('.speech').textContent();
+  await expect(page.locator('.reply')).toHaveCount(3);
+  await page.keyboard.press('q');
+  await expect(page.locator('.speech')).not.toHaveText(order);
+  await expect(page.locator('.replies')).toBeHidden();
+  // Not everybody wants a drink, so serve until somebody does.
+  const extra = page.locator('.ticket-extra');
+  for (let plate = 0; plate < 8; plate++) {
+    await pickFromTicket(page);
+    const wanted = (await extra.isVisible()) ? await extra.textContent() : null;
+    if (wanted) {
+      const [other, key] = wanted === 'Lassi' ? ['Masala tea', '3'] : ['Lassi', '1'];
+      await page.locator('.extra-row').getByRole('button', { name: other }).click({ timeout: 20_000 });
+      await expect(page.locator('.toast')).toHaveText(`${other} is not on the ticket`);
+      await page.keyboard.press(key);
+      await expect(extra).toHaveClass(/done/);
+      await expect(page.locator('.extra-row')).toBeHidden();
+    }
+    await takeOutWhen(page, 'Perfect');
+    await primary(page).click();
+    await page.keyboard.press('a');
+    if (wanted) await shot(page, 'with-drink');
+    await primary(page).click();
+    if (!wanted) continue;
+    await expect(page.locator('.receipt-card')).toContainText(`${wanted}Rs. `, { timeout: 20_000 });
+    expect(problems).toEqual([]);
+    return;
+  }
+  throw new Error('Nobody ordered a drink in 8 plates');
+});

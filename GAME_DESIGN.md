@@ -47,10 +47,24 @@ Short-term goal: get this plate perfect. Medium: afford the next upgrade. Long-t
 | Buff | Rs. 200 | Flour, buffalo, spices | 14 s | Built, Rs. 600 |
 | Jhol | Rs. 240 | Flour, chicken, vegetables, spices | 13 s | Built, Rs. 900 |
 | Fried | Rs. 260 | Flour, buffalo, vegetables, spices | 10 s in a pan | Built, Rs. 1,300 |
+| Mixed | Rs. 280 | Flour, chicken, buffalo, spices | 14 s | Built, Rs. 1,600 |
+| Kothey | Rs. 300 | Flour, chicken, vegetables, spices | 11 s in a pan | Built, Rs. 2,000 |
+| Chilli | Rs. 330 | Flour, buffalo, spices | 10 s in a pan, covered in chilli sauce | Built, Rs. 2,500 |
 
-**Sauces (built):** tomato from the start, sesame with chicken, chilli with buff, and jhol soup only for jhol momo. The other dishes can be ordered with any of the three dips the stall has. Jhol is ordered more often in the rain.
+**Sauces (built):** tomato from the start, sesame with chicken, chilli with buff or chilli momo, and jhol soup only for jhol momo. The other dishes can be ordered with any of the three dips the stall has. Jhol is ordered more often in the rain.
 
-Kothey, chilli, cheese, paneer, mushroom and special momo unlock later. All values are adjustable game-balance numbers, not real market prices.
+**Drinks and sides (built):** about 6 in 10 customers also want one, once the stall sells any. The player adds it while the momos cook, which fills the waiting time. Tea is ordered more often in the rain.
+
+| Item | Price | In the shop |
+|---|---|---|
+| Masala tea | Rs. 40 | 200 |
+| Lemon soda | Rs. 50 | 300 |
+| Lassi | Rs. 70 | 500 |
+| Sel roti | Rs. 50 | 350 |
+| Spicy aloo | Rs. 60 | 450 |
+| Jeri | Rs. 80 | 650 |
+
+Cheese, paneer, mushroom and special momo unlock later. All values are adjustable game-balance numbers, not real market prices.
 
 ### Steaming results (built)
 
@@ -67,24 +81,25 @@ Zones are multiples of the recipe's cook time, so new recipes get sensible zones
 
 The temperature is a game display for the inside of the momo, starting at 0 °C. It is not food-safety advice.
 
-Missing sauce costs Rs. 30. A wrong sauce costs the whole tip and one star. Each wrong ingredient takes Rs. 10 off the tip, and the tip never goes below zero.
+Missing sauce costs Rs. 30. A wrong sauce costs the whole tip and one star. Each wrong ingredient takes Rs. 10 off the tip, and the tip never goes below zero. A forgotten drink or side is not paid for, takes Rs. 20 off the tip and costs the third star.
 
 ## 5. Customers
 
 ### Built
 
-| Type | Patience | Tip |
-|---|---|---|
-| Student | 60 s | 0.8x |
-| Office worker | 48 s | 1.3x |
-| Tourist | 70 s | 1.5x |
-| Regular | 65 s | 1x |
-| Hungry customer | 42 s | 1.2x |
+| Type | Patience | Tip | Likes an answer that is |
+|---|---|---|---|
+| Student | 60 s | 0.8x | Funny |
+| Office worker | 48 s | 1.3x | Quick |
+| Tourist | 70 s | 1.5x | Friendly |
+| Regular | 65 s | 1x | Friendly |
+| Hungry customer | 42 s | 1.2x | Quick |
 
 - **A visit:** arriving, ordering, waiting, receiving the plate, walking to the table, eating, paying, leaving. The customer stands on the far side of the counter, facing the player.
 - **Two seats, up to six with more tables.** The next customer comes to the counter while earlier ones eat. If both seats are taken, a served customer waits with the plate.
 - **Rush hour:** up to three people stand in line. Only the person at the counter loses patience.
 - **Patience** gives 60% extra time for the first two plates. Serving with more than 45% patience left adds Rs. 10 to the tip of a good or perfect plate. Below 15% the tip is lost. At zero the customer leaves without paying.
+- **Talking:** customers speak when they order and once when patience drops below 45%. Three answers show for ten seconds: friendly, quick or funny. The liked one gives back 20% patience and adds Rs. 10 to the tip, the others 6%. Answering never costs anything, and it can be ignored.
 - **Looks** are chosen separately from the type, so no type is tied to one appearance.
 
 ### Planned
@@ -117,7 +132,7 @@ A day runs from 10:00 to 21:00 in about five minutes, and light changes with it.
 | Nicer stall | 350, 1,100 | Tips +15%, then +30% |
 | Free tea | 250, 900 | Patience +20%, then +40% |
 | Cook | 1,000 and 120 a day | Mixes, folds and starts the cooking |
-| Waiter | 1,400 and 140 a day | Plates, adds the sauce and serves |
+| Waiter | 1,400 and 140 a day | Plates, adds the sauce, brings the drink or side and serves |
 | Stall in Pokhara | 6,000 | Prices +40%. The stall you are not at brings Rs. 400 a day |
 
 Helpers never pick the ingredients or take the momos out, so the player always has the two decisions that matter. Wages never push the money below zero.

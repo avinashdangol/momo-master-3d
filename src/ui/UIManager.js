@@ -1,7 +1,8 @@
-import { INGREDIENTS, SAUCES } from '../data/recipes.js';
+import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { COOKING } from '../data/config.js';
 import { CustomerState } from '../customers/CustomerSystem.js';
 import { Stage } from '../cooking/CookingSystem.js';
+import { REPLIES } from '../data/replies.js';
 import { button, h, rupees } from './dom.js';
 import { t } from './i18n.js';
 import { ShopPanel } from './ShopPanel.js';
@@ -34,7 +35,7 @@ export class UIManager {
     this.ticketName = h('strong', { class: 'ticket-name' });
     this.ticketNote = h('span', { class: 'ticket-note' });
     const ticket = h('section', { class: 'ticket', 'aria-label': t('order.title') },
-      (this.ticketTitle = h('span', { class: 'ticket-title' })), this.ticketName, this.ticketList, this.ticketNote, (this.ticketSauce = h('span', { class: 'ticket-sauce' })), this.#createPatience());
+      (this.ticketTitle = h('span', { class: 'ticket-title' })), this.ticketName, this.ticketList, this.ticketNote, (this.ticketSauce = h('span', { class: 'ticket-sauce' })), (this.ticketExtra = h('span', { class: 'ticket-extra' })), this.#createPatience());
     this.ticket = ticket;
 
     this.money = h('output', { class: 'money', 'aria-label': t('hud.money_label') });
@@ -68,8 +69,20 @@ export class UIManager {
       return [id, element];
     }));
     this.sauceRow = h('div', { class: 'ingredient-row sauce-row' }, ...this.sauceButtons.values());
+    this.extraButtons = new Map(EXTRAS.map(({ id }, i) => {
+      const element = h('button', { type: 'button', class: 'ingredient', on: { click: () => this.actions.extra(id) } },
+        h('i', { class: `swatch swatch-${id}` }), h('span', { text: t(`extra.${id}`) }), h('kbd', { text: i + 1 }));
+      return [id, element];
+    }));
+    this.extraRow = h('div', { class: 'ingredient-row extra-row', role: 'group', 'aria-label': t('prompt.extra') }, ...this.extraButtons.values());
+    this.replyButtons = REPLIES.tones.map(({ id, key }) => {
+      const words = h('span');
+      return { id, words, element: h('button', { type: 'button', class: 'reply', on: { click: () => this.actions.reply(id) } }, h('kbd', { text: key.toUpperCase() }), words) };
+    });
+    this.replies = h('div', { class: 'replies', role: 'group', 'aria-label': t('reply.label') }, ...this.replyButtons.map(({ element }) => element));
+    this.replies.hidden = true;
     const buttons = h('div', { class: 'button-row' }, this.achar, this.primary);
-    const panel = h('section', { class: 'panel' }, this.prompt, this.ingredientRow, this.sauceRow, this.mixBar, this.steamBar, buttons);
+    const panel = h('section', { class: 'panel' }, this.replies, this.prompt, this.ingredientRow, this.sauceRow, this.extraRow, this.mixBar, this.steamBar, buttons);
     this.receipt = h('section', { class: 'receipt-card', role: 'status' });
     this.hud = h('div', { class: 'hud' }, ticket, corner, this.receipt, panel);
   }
@@ -111,7 +124,7 @@ export class UIManager {
   #buildMenu() {
     const howText = h('div', { class: 'how' },
       h('h2', { text: t('how.title') }),
-      h('ol', {}, ...[1, 2, 3, 4, 5].map((n) => h('li', { text: t(`how.${n}`) }))),
+      h('ol', {}, ...[1, 2, 3, 4, 5, 6].map((n) => h('li', { text: t(`how.${n}`) }))),
       h('p', { text: t('how.controls') }),
       button(t('how.close'), () => this.#toggleHow(false)));
     const start = h('div', { class: 'menu-main' },
@@ -242,6 +255,9 @@ export class UIManager {
     this.ticketName.textContent = t(`recipe.${recipe.id}`);
     this.ticketNote.textContent = t('order.portion', { count: recipe.portionSize });
     this.ticketSauce.replaceChildren(h('i', { class: `swatch swatch-${customer.sauce}` }), t(`sauce.${customer.sauce}`));
+    this.ticketExtra.hidden = !customer.extra;
+    this.ticketExtra.classList.remove('done');
+    if (customer.extra) this.ticketExtra.replaceChildren(h('i', { class: `swatch swatch-${customer.extra}` }), t(`extra.${customer.extra}`));
     this.ticketItems = new Map(Object.keys(recipe.ingredients).map((id) => [id, h('li', { text: t(`ingredient.${id}`) })]));
     this.ticketList.replaceChildren(...this.ticketItems.values());
     this.ingredientButtons.forEach((element) => { element.disabled = false; });
@@ -263,7 +279,9 @@ export class UIManager {
     this.refreshPrompt(cooking);
   }
 
-  refreshPrompt({ stage, folded, recipe, quality, acharAdded }) {
+  refreshPrompt({ stage, folded, recipe, quality, acharAdded, canAddExtra }) {
+    // Drinks and sides wait until the sauce is chosen, so the number keys mean one thing at a time.
+    this.extraRow.hidden = !canAddExtra || (stage === Stage.FINISHING && !acharAdded);
     if (stage === Stage.IDLE || stage === Stage.SERVED) {
       this.prompt.textContent = this.waitingText ?? '';
       this.achar.hidden = this.sauceRow.hidden = true;
@@ -271,7 +289,7 @@ export class UIManager {
     }
     const many = this.sauces.length > 1;
     const fry = recipe.method === 'fry' && (stage === Stage.LOADING || stage === Stage.STEAMING) ? '_fry' : '';
-    const key = stage !== Stage.FINISHING ? stage + fry : acharAdded ? 'finishing_done' : many ? 'finishing_many' : stage;
+    const key = stage !== Stage.FINISHING ? stage + fry : acharAdded ? (canAddExtra ? 'extra' : 'finishing_done') : many ? 'finishing_many' : stage;
     this.prompt.textContent = t(`prompt.${key}`, {
       done: folded, total: recipe.portionSize, quality: quality ? t(`quality.${quality}`) : '',
     });
@@ -312,6 +330,23 @@ export class UIManager {
     this.sauceRow.style.setProperty('--columns', sauces.length);
   }
 
+  /** The drinks and sides on the menu. */
+  setExtras(extras) {
+    this.extraButtons.forEach((element, id) => { element.hidden = !extras.includes(id); });
+    this.extraRow.style.setProperty('--columns', extras.length);
+    this.extraRow.style.setProperty('--phone-columns', Math.min(3, extras.length));
+  }
+
+  markExtra() {
+    this.ticketExtra.classList.add('done');
+  }
+
+  /** Three answers to what the customer said, or nothing. */
+  showReplies(texts) {
+    this.replies.hidden = !texts;
+    if (texts) this.replyButtons.forEach(({ id, words }) => { words.textContent = texts[id]; });
+  }
+
   showClock(day, time, event) {
     const text = t('hud.day', { day, time });
     if (this.clock.textContent !== text) this.clock.textContent = text;
@@ -331,11 +366,13 @@ export class UIManager {
   }
 
   /** A small receipt that stays until the next order, without interrupting the game. */
-  showReceipt({ stars, quality, food, acharPenalty, wrongSauce, tip, total }) {
+  showReceipt({ stars, quality, food, acharPenalty, wrongSauce, extra, missingExtra, tip, total, visit }) {
     this.resultStars.setAttribute('aria-label', t('result.stars', { count: stars }));
     this.resultStars.replaceChildren(...[1, 2, 3].map((n) => h('span', { class: n <= stars ? 'star on' : 'star', text: n <= stars ? '★' : '☆' })));
     this.resultTitle.textContent = t(`result.title.${stars}`);
     const rows = [[t('result.cooking'), t(`quality.${quality}`)], [t('result.food'), rupees(food)]];
+    if (extra) rows.push([t(`extra.${visit.customer.extra}`), rupees(extra)]);
+    if (missingExtra) rows.push([t('result.no_extra', { extra: t(`extra.${visit.customer.extra}`).toLowerCase() }), t('result.not_paid')]);
     if (acharPenalty > 0) rows.push([t('result.no_achar'), `- ${rupees(acharPenalty)}`]);
     if (wrongSauce) rows.push([t('result.wrong_sauce'), t('result.no_tip')]);
     rows.push([t('result.tip'), rupees(tip)], [t('result.total'), rupees(total)]);
@@ -372,6 +409,8 @@ export class UIManager {
     const left = Math.max(8, Math.min(wanted, window.innerWidth - offsetWidth - 8));
     // On narrow screens it moves inwards, and above the head so it does not cover the customer.
     if (left !== wanted) y -= offsetHeight + 16;
+    // On low screens it stays above the answers.
+    if (!this.replies.hidden) y = Math.max(8, Math.min(y, this.replies.getBoundingClientRect().top - offsetHeight - 8));
     this.speech.classList.toggle('to-left', toTheLeft);
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }

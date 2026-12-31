@@ -1,5 +1,5 @@
 import { CITIES, EFFECTS, OTHER_STALL_INCOME, SHOP } from '../data/shop.js';
-import { RECIPES, SAUCES } from '../data/recipes.js';
+import { EXTRA_CHANCE, EXTRAS, RECIPES, SAUCES } from '../data/recipes.js';
 
 const item = (id) => SHOP.find((entry) => entry.id === id);
 
@@ -44,24 +44,35 @@ export class Business {
   get tips() { return EFFECTS.stall.tips[this.level('stall')]; }
   get patience() { return EFFECTS.tea.patience[this.level('tea')]; }
   get recipes() { return Object.values(RECIPES).filter(({ id }) => id === 'veg_momo' || this.owns(id)); }
-  get sauces() { return SAUCES.filter(({ needs }) => !needs || this.owns(needs)).map(({ id }) => id); }
+  get sauces() { return SAUCES.filter(({ needs }) => !needs.length || needs.some((recipe) => this.owns(recipe))).map(({ id }) => id); }
+
+  /** Drinks and side dishes on the menu. */
+  get extras() { return EXTRAS.filter(({ id }) => this.owns(`extra_${id}`)).map(({ id }) => id); }
+
+  #cityPrice(price) {
+    return Math.round((price * CITIES[this.city].price) / 10) * 10;
+  }
 
   /** The recipe as this stall makes it: faster with a better steamer, dearer in a richer city. */
-  prepare(recipeId) {
+  prepare(recipeId, extraId = null) {
     const recipe = RECIPES[recipeId];
     return {
       ...recipe,
-      price: Math.round((recipe.price * CITIES[this.city].price) / 10) * 10,
+      price: this.#cityPrice(recipe.price),
+      extraPrice: extraId ? this.#cityPrice(EXTRAS.find(({ id }) => id === extraId).price) : 0,
       cookTimeSeconds: recipe.cookTimeSeconds * EFFECTS.steamer.cookTime[this.level('steamer')],
     };
   }
 
-  /** What a customer asks for. In the rain, people like hot soup momo. */
+  /** What a customer asks for. In the rain, people like hot soup momo and hot tea. */
   chooseOrder(random, raining = false) {
     const list = this.recipes.flatMap((recipe) => (raining && recipe.id === 'jhol_momo' ? [recipe, recipe, recipe] : [recipe]));
     const recipe = list[Math.floor(random() * list.length)];
     const sauces = recipe.sauces.filter((id) => this.sauces.includes(id));
-    return { recipeId: recipe.id, sauce: sauces[Math.floor(random() * sauces.length)] };
+    const order = { recipeId: recipe.id, sauce: sauces[Math.floor(random() * sauces.length)] };
+    const extras = this.extras.flatMap((id) => (raining && id === 'tea' ? [id, id, id] : [id]));
+    if (extras.length && random() < EXTRA_CHANCE) order.extra = extras[Math.floor(random() * extras.length)];
+    return order;
   }
 
   travel(city) {

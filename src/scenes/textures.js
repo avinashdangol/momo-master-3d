@@ -190,9 +190,11 @@ export function menuBoardTexture() {
     ctx.font = `bold 62px ${SIGN_FONT}`;
     ctx.fillText('मेनु', w / 2, 82);
     ctx.fillRect(70, 108, w - 140, 4);
+    // The lines move closer together as the menu grows.
+    const line = Math.min(72, 370 / dishes.length), size = Math.min(29, line * 0.6);
     dishes.forEach(([name, price], i) => {
-      const y = 168 + i * 72;
-      ctx.font = `bold 29px ${SIGN_FONT}`;
+      const y = 126 + line * (i + 0.6);
+      ctx.font = `bold ${size}px ${SIGN_FONT}`;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#fff1d8';
       ctx.fillText(name, 22, y);
