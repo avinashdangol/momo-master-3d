@@ -124,19 +124,32 @@ export class Game {
       if (document.hidden) {
         this.pause();
         this.loop.stop();
-      } else this.loop.start();
+      } else if (this.graphicsReady) this.loop.start();
     });
     canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault(); // Allows the browser to restore the graphics.
       this.pause();
       this.loop.stop();
+      this.graphicsReady = false;
+      this.preparation = null;
       this.ui.showToast(t('error.context'));
     });
-    canvas.addEventListener('webglcontextrestored', () => {
-      this.view.restore();
-      this.loop.start();
-    });
-    this.loop.start();
+    canvas.addEventListener('webglcontextrestored', () => this.#prepareGraphics());
+    this.#prepareGraphics();
+  }
+
+  /** The menu works at once. The 3D picture appears when the graphics card is ready. */
+  async #prepareGraphics() {
+    const preparation = this.preparation = this.view.prepare();
+    this.ui.setLoading(true);
+    // If this fails, the shaders are compiled on first use instead: slower to start, but it works.
+    await preparation.catch((error) => console.error(error));
+    // The graphics may have been reset meanwhile. Then a newer preparation takes over.
+    if (this.preparation !== preparation) return;
+    this.graphicsReady = true;
+    this.ui.setLoading(false);
+    this.view.renderer.domElement.classList.add('ready');
+    if (!document.hidden) this.loop.start();
   }
 
   /** What the customers notice of the day and of the player's purchases. */

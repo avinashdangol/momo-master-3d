@@ -22,7 +22,8 @@ export class UIManager {
     this.speech = h('div', { class: 'speech', role: 'status' });
     this.label = h('div', { class: 'object-label', 'aria-hidden': 'true' });
     this.toast = h('div', { class: 'toast', role: 'status' });
-    root.append(this.speech, this.hud, this.label, this.toast, this.menu, this.pause, this.summary.element, this.shop.element, this.settings, this.confirm);
+    this.loading = h('div', { class: 'warming-up', role: 'status' });
+    root.append(this.loading, this.speech, this.hud, this.label, this.toast, this.menu, this.pause, this.summary.element, this.shop.element, this.settings, this.confirm);
     this.showScreen('menu');
   }
 
@@ -297,6 +298,11 @@ export class UIManager {
       this.steamTrack.setAttribute('aria-valuenow', Math.round(cooking.steamProgress * 100));
       this.steamTrack.setAttribute('aria-valuetext', `${this.temperature.textContent}, ${text}`);
     }
+  }
+
+  /** A note while the 3D picture is not ready yet. */
+  setLoading(loading) {
+    this.loading.textContent = loading ? t('loading') : '';
   }
 
   /** The sauces the stall has. With only one there is nothing to choose. */

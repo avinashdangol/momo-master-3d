@@ -161,3 +161,14 @@ The PC was at about 64% load from other programs, so only the difference between
 The keyboard test failed once in the first full run and passed every time after that. The cause was not found, because its message was not kept. The test for impatient customers looked for a message that is very short at high speed, so the test now checks every frame.
 
 Prices were chosen by calculation. Nobody has played several days in a row yet, so expect to adjust them.
+
+## 2026-12-31: Faster start
+
+The project owner reported that the game was slow to open. At that moment the log showed shader errors with empty messages, which fits a graphics reset in the browser while loading.
+
+| Cause | Fix |
+|---|---|
+| 27 shader programs were compiled one after another while the page was frozen | The menu shows first. Then the scene's shaders compile side by side in the background, also after a graphics reset |
+| The page waited for shader messages | They are read only with `?debug` |
+
+Old and new build in turns, five times each, on a busy PC, 1280x720, median: menu after 4.8 s before and 2.5 s now, longest freeze 2.3 s before and 1.2 s now. Rule tests 100 of 100, browser tests 18 of 18 in 9.3 minutes.

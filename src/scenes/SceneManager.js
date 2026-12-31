@@ -14,10 +14,18 @@ const SLOW_FPS = 42;
 const MIN_PIXEL_RATIO = 0.75;
 const CHECK_SECONDS = 2;
 
+/** Lets the browser draw the page and react to the player. A hidden page draws nothing, so a timer helps out. */
+const nextFrame = () => new Promise((resolve) => {
+  requestAnimationFrame(() => setTimeout(resolve));
+  setTimeout(resolve, 100);
+});
+
 /** Owns the renderer, camera and lights. */
 export class SceneManager {
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    // Asking for shader messages makes the page wait for the graphics card, so only do it when testing.
+    this.renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug');
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -31,13 +39,25 @@ export class SceneManager {
     this.scene = new THREE.Scene();
     this.scene.background = skyTexture();
     this.scene.environmentIntensity = 0.26;
-    this.#createReflections();
     this.scene.fog = new THREE.Fog(0xe9a878, 14, 42);
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 80);
     this.resizeListeners = [];
     this.#addLights();
     this.resize();
     window.addEventListener('resize', this.resize);
+  }
+
+  /**
+   * Gets the graphics card ready. Compiling every shader on first use would freeze the page for
+   * seconds, and on a busy computer the browser may then reset the graphics. Here they compile
+   * side by side in the background. Also needed after a reset, because the card forgets everything.
+   */
+  async prepare() {
+    await nextFrame();
+    this.#createReflections();
+    await nextFrame();
+    await this.renderer.compileAsync(this.scene, this.camera);
+    this.refreshShadows();
   }
 
   /** Soft reflections, so steel looks like steel. */
@@ -101,12 +121,6 @@ export class SceneManager {
 
   refreshShadows() {
     this.shadowsSettled = false;
-  }
-
-  /** The graphics card forgets rendered images when its context is lost, so draw them again. */
-  restore() {
-    this.#createReflections();
-    this.refreshShadows();
   }
 
   #keepSmooth(delta) {
