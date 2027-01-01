@@ -332,5 +332,5 @@ The project owner asked for smooth play on phones in landscape mode.
 | Imitated phone, 844x390, processor four times slower, before and after, one round of 5 seconds each | Street 19 and 41 frames per second, Basantapur 17 and 39, a walk 29 and 56. Longest pause between two pictures in the walk 255 and 47 ms |
 | Every cooking step at 844x390 and 667x331 | No button cut off, looked at in pictures |
 | `npm test` | 147 of 147 passed |
-| Browser tests | First full run 20 of 26. The other six ran out of time while a recording program kept the processor at 100 percent. To be repeated before this version goes online |
+| Browser tests | All 26 passed, in two rounds. First round 20 of 26, while a recording program kept the processor at 100 percent. The other six ran out of time then, and passed when repeated on the calm computer, without any change to the game |
 | Real phone | Not tested. The PC's graphics chip did the drawing, so a phone with a weak one can be slower |

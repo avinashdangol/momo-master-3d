@@ -12,6 +12,8 @@
 
 ![The second stall, by the lake in Pokhara](docs/pokhara.png)
 
+![A walk through Basantapur, built from the real map](docs/basantapur.png)
+
 A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. Each day runs from 10:00 to 21:00, about five minutes. Spend what you earn on upgrades, new momo, helpers and a second stall in Pokhara.
 
 **Two ways to play**, chosen on the start screen. Money, upgrades and the menu are shared.
