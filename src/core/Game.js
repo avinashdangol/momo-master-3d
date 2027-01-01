@@ -15,7 +15,7 @@ import { browserStorage, SaveManager } from '../save/SaveManager.js';
 import { Atmosphere } from '../scenes/Atmosphere.js';
 import { CustomerView } from '../scenes/CustomerView.js';
 import { HANDOVER } from '../scenes/places.js';
-import { nextFrame, SceneManager } from '../scenes/SceneManager.js';
+import { SceneManager } from '../scenes/SceneManager.js';
 import { StallExtras } from '../scenes/StallExtras.js';
 import { StallScene } from '../scenes/StallScene.js';
 import { StreetLife } from '../scenes/StreetLife.js';
@@ -187,12 +187,6 @@ export class Game {
     this.ui.setLoading(false);
     this.view.renderer.domElement.classList.add('ready');
     if (!document.hidden) this.loop.start();
-    if (this.phone && !this.warmed) {
-      this.warmed = true;
-      this.view.judging = false; // Slow frames now say nothing about the game itself.
-      await this.customerView.warmUp(nextFrame);
-      this.view.judging = true;
-    }
   }
 
   /** What the customers notice of the day and of the player's purchases. */
@@ -534,6 +528,7 @@ export class Game {
     this.line = visit ? line : null;
     this.speechTime = seconds;
     if (!visit) return this.ui.say(null);
+    this.customerView.speaks(visit);
     const { type, recipeId, extra } = visit.customer;
     const momo = t(`dish.${recipeId}`);
     const dish = extra ? t('order.with', { dish: momo, extra: t(`with.${extra}`) }) : momo;

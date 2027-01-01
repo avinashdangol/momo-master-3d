@@ -1,7 +1,7 @@
 import * as THREE from 'three';
+import { CUSTOMERS } from '../data/config.js';
 import { CustomerState as S } from '../customers/CustomerSystem.js';
-import { CUSTOMER_LOOKS, CUSTOMER_TYPES } from '../data/customers.js';
-import { prepareSimpleBodies } from './people/simpleBody.js';
+import { eating, paying, queueing, waiting } from './people/behaviour.js';
 import { Person } from './Person.js';
 import { COUNTER, PATHS, QUEUE, QUEUE_ENTRANCE } from './places.js';
 
@@ -24,14 +24,16 @@ class Route {
 const ROUTES = {
   arrive: new Route(PATHS.arrive),
   toSeat: PATHS.toSeat.map((points) => new Route(points)),
-  fromSeat: PATHS.fromSeat.map((points) => new Route(points)),
+  toPay: PATHS.toPay.map((points) => new Route(points)),
+  leave: PATHS.leave.map((points) => new Route(points)),
   giveUp: new Route(PATHS.giveUp),
 };
 /** Share of the seating and leaving steps used for sitting down and standing up. */
 const SIT_SHARE = 0.16;
-const BITES = 5;
 /** Here the face matters, so these are always drawn with every detail. */
-const AT_COUNTER = new Set([S.STEPPING_UP, S.ARRIVING, S.ORDERING, S.WAITING, S.RECEIVING]);
+const AT_COUNTER = new Set([S.STEPPING_UP, S.ARRIVING, S.ORDERING, S.WAITING, S.RECEIVING, S.PAYING]);
+/** Somebody who just said something keeps moving their mouth for this long. */
+const SPEAKING = 2.4;
 /** Walking speed to and from the line, in metres per second. */
 const QUEUE_SPEED = 2.1;
 
@@ -46,22 +48,12 @@ export class CustomerView {
     this.simple = false;
   }
 
-  /** Prepares what all simple versions share. Takes a moment, so it is spread over many frames. */
-  async warmUp(nextFrame) {
-    for (const hairStyle of CUSTOMER_LOOKS.hairStyle) {
-      const look = { skin: CUSTOMER_LOOKS.skin[0], hair: CUSTOMER_LOOKS.hair[0], shirt: CUSTOMER_LOOKS.shirt[0], hairStyle };
-      const person = new Person({ type: CUSTOMER_TYPES[0], look });
-      await prepareSimpleBodies(person, nextFrame);
-      person.dispose();
-    }
-  }
-
   change(visit, state) {
     if (state === S.ARRIVING || state === S.QUEUING) {
       const person = new Person(visit.customer);
       this.root.add(person.root);
       if (state === S.QUEUING) person.root.position.copy(QUEUE_ENTRANCE);
-      this.people.set(visit.id, { visit, person, time: Math.random() * 3, stride: 0, turn: -Math.PI / 2 });
+      this.people.set(visit.id, { visit, person, time: Math.random() * 3, speaksUntil: 0, stride: 0, turn: -Math.PI / 2 });
     } else if (state === S.SEATING) {
       this.people.get(visit.id).person.givePlate(this.stall.createServedPlate());
     } else if (state === S.GONE) {
@@ -103,7 +95,7 @@ export class CustomerView {
       const before = position.clone();
       facing = route.at(share, position);
       // Feet follow the distance covered, so they do not slide.
-      entry.stride += before.distanceTo(position) > 1 ? 0 : before.distanceTo(position) * 4.6;
+      entry.stride += before.distanceTo(position) > 1 ? 0 : (before.distanceTo(position) * 4.6) / person.height;
       pose.stride = entry.stride;
       pose.walk = share > 0 && share < 1 ? 1 : 0;
     };
@@ -114,7 +106,7 @@ export class CustomerView {
       if (distance < 0.01) return true;
       facing = Math.atan2(target.x - position.x, target.z - position.z);
       position.lerp(target, step / distance);
-      entry.stride += step * 4.6;
+      entry.stride += (step * 4.6) / person.height;
       pose.stride = entry.stride;
       pose.walk = 1;
       return false;
@@ -125,6 +117,8 @@ export class CustomerView {
         // Everybody in line looks at the counter.
         if (walkTo(QUEUE[visit.place])) facing = -Math.PI / 2 + 0.55;
         entry.inLine = !pose.walk;
+        if (entry.inLine) Object.assign(pose, queueing(visit.id, entry.time, this.#inLineWith(visit)));
+        else pose.mood = 'okay';
         break;
       case S.STEPPING_UP:
         walkTo(COUNTER);
@@ -137,15 +131,14 @@ export class CustomerView {
         break;
       case S.ORDERING:
         position.copy(COUNTER);
-        pose.wave = Math.sin(Math.min(1, progress * 1.15) * Math.PI);
+        pose.wave = Math.sin(Math.min(1, progress * 1.6) * Math.PI);
+        pose.talk = progress > 0.5 ? 1 : 0;
         pose.mood = 'happy';
         break;
-      case S.WAITING: {
-        const { patienceLeft } = customers;
-        pose.mood = patienceLeft > 0.45 ? 'happy' : patienceLeft > 0.15 ? 'okay' : 'unhappy';
-        pose.restless = patienceLeft < 0.45;
+      case S.WAITING:
+        position.copy(COUNTER);
+        Object.assign(pose, waiting(visit.id, entry.time, customers.patienceLeft, entry.time < entry.speaksUntil));
         break;
-      }
       case S.RECEIVING:
         pose.carry = Math.min(1, progress * 1.5);
         pose.mood = 'happy';
@@ -161,28 +154,31 @@ export class CustomerView {
       }
       case S.EATING: {
         ROUTES.toSeat[seat].at(1, position);
-        pose.sit = 1;
-        const bite = progress * BITES;
-        pose.bite = Math.sin(Math.min(1, (bite % 1) * 1.7) * Math.PI) ** 2;
-        pose.chewing = true;
+        Object.assign(pose, eating(progress, CUSTOMERS.seconds.eating, this.#tableMate(visit)));
+        person.showGlass(!pose.drink);
         this.#eat(person, progress);
         break;
       }
-      case S.PAYING:
-        ROUTES.toSeat[seat].at(1, position);
-        pose.sit = 1;
+      case S.SETTLING:
+        // Gets up, and walks back to the counter to pay.
+        person.showGlass(false);
+        if (person.served) person.served.plate.visible = false;
         pose.mood = result.mood;
-        this.#eat(person, 1);
+        pose.sit = 1 - THREE.MathUtils.smoothstep(progress, 0, SIT_SHARE);
+        walk(ROUTES.toPay[seat], Math.max(0, (progress - SIT_SHARE * 0.7) / (1 - SIT_SHARE * 0.7)));
+        if (pose.sit > 0.4 || progress === 1) facing = 0;
+        break;
+      case S.PAYING:
+        ROUTES.toPay[seat].at(1, position);
+        Object.assign(pose, paying(progress, result.mood));
         break;
       case S.LEAVING:
         pose.mood = result?.mood ?? 'unhappy';
         if (visit.place !== null && !result && entry.visitedCounter === undefined) walkTo(QUEUE_ENTRANCE);
         else if (seat === null) walk(ROUTES.giveUp, progress);
         else {
-          if (person.served) person.served.plate.visible = false;
-          pose.sit = 1 - THREE.MathUtils.smoothstep(progress, 0, SIT_SHARE / 2);
-          walk(ROUTES.fromSeat[seat], Math.max(0, (progress - SIT_SHARE / 2) / (1 - SIT_SHARE / 2)));
-          if (pose.sit > 0) facing = 0;
+          walk(ROUTES.leave[seat], progress);
+          pose.wave = pose.mood === 'unhappy' ? 0 : Math.sin(Math.min(1, progress * 3.2) * Math.PI);
         }
         break;
     }
@@ -194,7 +190,30 @@ export class CustomerView {
     person.setSimple(this.simple && !AT_COUNTER.has(state));
     person.pose(pose);
     if (state === S.ORDERING) entry.visitedCounter = true;
-    this.moving ||= state !== S.WAITING && state !== S.PAYING && !(state === S.QUEUING && entry.inLine);
+    this.moving ||= state !== S.WAITING && !(state === S.QUEUING && entry.inLine);
+  }
+
+  /** Called when somebody says something in a speech bubble. */
+  speaks(visit) {
+    const entry = this.people.get(visit.id);
+    if (entry) entry.speaksUntil = entry.time + SPEAKING;
+  }
+
+  /** Direction of the next person in line, seen from somebody who looks at the counter. */
+  #inLineWith({ place }) {
+    if (place === null) return null;
+    for (const { visit, inLine } of this.people.values()) {
+      if (inLine && visit.state === S.QUEUING && Math.abs(visit.place - place) === 1) return visit.place > place ? 1 : -0.55;
+    }
+    return null;
+  }
+
+  /** Direction of somebody who eats at the same table, or null. Everybody at a table faces the stall. */
+  #tableMate({ id, seat }) {
+    for (const { visit } of this.people.values()) {
+      if (visit.id !== id && visit.state === S.EATING && visit.seat !== seat && visit.seat >> 1 === seat >> 1) return seat % 2 ? 0.95 : -0.95;
+    }
+    return null;
   }
 
   /** The momos disappear one by one, in time with the bites. */

@@ -16,14 +16,17 @@ export const HANDOVER = new THREE.Vector3(COUNTER.x, 1.13, COUNTER.z + 0.36);
 const AISLE = -3.48; // Behind the stools, in front of the road.
 const FRONT = -1.95; // Between the counter and the tables.
 const toRight = (x) => x > 0;
+/** Left of the person who is ordering, there is room for two people to pay. */
+const payAt = (seat) => at(seat % 2 ? -1.72 : -1.05, -1.47);
 
 export const PATHS = {
   arrive: [at(7.5, FRONT), at(0.25, FRONT), COUNTER],
   toSeat: SEATS.map(({ x, z }) => [COUNTER, at(toRight(x) ? 0.3 : -0.45, FRONT), at(toRight(x) ? 0.55 : -0.6, AISLE), at(x, AISLE), at(x, z)]),
   // The gap between the first and the third table is just wide enough for one person.
-  fromSeat: SEATS.map(({ x, z }) => (toRight(x)
-    ? [at(x, z), at(x, AISLE), at(3.2, AISLE), at(3.5, -2.2), at(8.5, -2.2)]
-    : [at(x, z), at(x, AISLE), at(-2.93, AISLE), at(-2.93, FRONT), at(-8.5, FRONT)])),
+  toPay: SEATS.map(({ x, z }, seat) => (toRight(x)
+    ? [at(x, z), at(x, AISLE), at(-0.35, AISLE), at(-0.7, FRONT), payAt(seat)]
+    : [at(x, z), at(x, AISLE), at(-2.93, AISLE), at(-2.93, FRONT), payAt(seat)])),
+  leave: SEATS.map((_, seat) => [payAt(seat), at(-3.2, FRONT), at(-8.5, FRONT)]),
   giveUp: [COUNTER, at(-0.25, -1.85), at(-3.2, FRONT), at(-8.5, FRONT)],
 };
 

@@ -47,7 +47,7 @@ describe('a visit', () => {
     const visit = serveNext();
     visitUntil(visit, CustomerState.GONE);
     const states = log.filter(([id]) => id === visit.id).map(([, state]) => state);
-    expect(states).toEqual(['arriving', 'ordering', 'waiting', 'receiving', 'seating', 'eating', 'paying', 'leaving', 'gone']);
+    expect(states).toEqual(['arriving', 'ordering', 'waiting', 'receiving', 'seating', 'eating', 'settling', 'paying', 'leaving', 'gone']);
     expect(customers.visits).not.toContain(visit);
   });
 

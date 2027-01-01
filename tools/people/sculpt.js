@@ -129,12 +129,12 @@ export function reach(shape, x, y, z, far) {
   return near;
 }
 
-/** Spreads `count` steps from `from` to `to`, `extra` times closer together around `focus`. */
-function focused(count, from, to, focus, width, extra) {
-  const N = 600, sums = [0];
+/** Spreads `count` steps from `from` to `to`, closer together around each [place, width, extra]. */
+function focused(count, from, to, places) {
+  const N = 1500, sums = [0];
   for (let i = 0; i < N; i++) {
     const value = from + ((i + 0.5) / N) * (to - from);
-    sums.push(sums[i] + 1 + extra * Math.exp(-(((value - focus) / width) ** 2)));
+    sums.push(sums[i] + 1 + places.reduce((sum, [place, width, extra]) => sum + extra * Math.exp(-(((value - place) / width) ** 2)), 0));
   }
   const result = [];
   for (let step = 0, i = 0; step <= count; step++) {
@@ -146,11 +146,11 @@ function focused(count, from, to, focus, width, extra) {
 }
 
 /** Wraps a sphere around a rounded shape such as a head, with most points on the front. */
-export function wrapShape(shape, { far = 0.3, across = 84, down = 84, creaseSize = 0.012, radius = null, detail = 4 } = {}) {
+export function wrapShape(shape, { far = 0.3, across = 84, down = 84, creaseSize = 0.012, radius = null, detail = 4, heights: places = [[2.05, 0.5, detail * 0.7]] } = {}) {
   const geometry = new THREE.SphereGeometry(1, across, down);
   const p = geometry.attributes.position;
-  const angles = focused(across, -Math.PI, Math.PI, 0, 0.55, detail);
-  const heights = focused(down, 0, Math.PI, 2.05, 0.5, detail * 0.7);
+  const angles = focused(across, -Math.PI, Math.PI, [[0, 0.55, detail]]);
+  const heights = focused(down, 0, Math.PI, places);
   for (let row = 0, i = 0; row <= down; row++) for (let column = 0; column <= across; column++, i++) {
     const ring = Math.sin(heights[row]), y = Math.cos(heights[row]);
     const x = Math.sin(angles[column]) * ring, z = Math.cos(angles[column]) * ring;

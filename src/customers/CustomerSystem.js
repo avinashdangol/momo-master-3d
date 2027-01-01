@@ -2,7 +2,8 @@ import { GameEvent } from '../core/events.js';
 import { addService } from '../cooking/scoring.js';
 import { CUSTOMERS } from '../data/config.js';
 import { REPLIES } from '../data/replies.js';
-import { CUSTOMER_LOOKS, CUSTOMER_NAMES, CUSTOMER_TYPES } from '../data/customers.js';
+import { CHARACTERS, dressUp } from '../data/characters.js';
+import { CUSTOMER_TYPES } from '../data/customers.js';
 
 export const CustomerState = Object.freeze({
   /** Waiting in line during rush hour. */
@@ -15,6 +16,8 @@ export const CustomerState = Object.freeze({
   RECEIVING: 'receiving',
   SEATING: 'seating',
   EATING: 'eating',
+  /** From the table back to the counter. */
+  SETTLING: 'settling',
   PAYING: 'paying',
   LEAVING: 'leaving',
   GONE: 'gone',
@@ -28,7 +31,8 @@ const NEXT = {
   [S.ORDERING]: S.WAITING,
   [S.RECEIVING]: S.SEATING,
   [S.SEATING]: S.EATING,
-  [S.EATING]: S.PAYING,
+  [S.EATING]: S.SETTLING,
+  [S.SETTLING]: S.PAYING,
   [S.PAYING]: S.LEAVING,
   [S.LEAVING]: S.GONE,
 };
@@ -162,9 +166,10 @@ export class CustomerSystem {
     }
   }
 
+  /** A stool is free as soon as somebody gets up to pay. */
   #freeSeat() {
     for (let seat = 0; seat < this.conditions.seats; seat++) {
-      if (!this.visits.some((visit) => visit.seat === seat)) return seat;
+      if (!this.visits.some((visit) => visit.seat === seat && (visit.state === S.SEATING || visit.state === S.EATING))) return seat;
     }
     return null;
   }
@@ -192,15 +197,15 @@ export class CustomerSystem {
   }
 
   #createVisit() {
-    // Never the same type twice in a row, and never a name that is already here.
+    // Never the same type twice in a row, and never a person who is already here.
     const type = this.#pick(CUSTOMER_TYPES.filter((candidate) => candidate !== this.#lastType));
-    const names = CUSTOMER_NAMES.filter((name) => !this.visits.some(({ customer }) => customer.name === name));
+    const character = this.#pick(CHARACTERS.filter(({ name }) => !this.visits.some(({ customer }) => customer.name === name)));
     this.#lastType = type;
     const learning = this.platesServed < this.config.learningPlates ? this.config.learningPatience : 1;
     const customer = {
       type,
-      name: this.#pick(names),
-      look: Object.fromEntries(Object.entries(CUSTOMER_LOOKS).map(([part, options]) => [part, this.#pick(options)])),
+      name: character.name,
+      look: dressUp(character, (list) => this.#pick(list)),
       patienceSeconds: type.patienceSeconds * learning * this.conditions.patience,
       ...this.conditions.chooseOrder(this.random),
     };

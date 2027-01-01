@@ -1,69 +1,89 @@
 import * as THREE from 'three';
 import { COLOR } from './palette.js';
+import { dress, glasses, shawl } from './people/accessories.js';
 import { bodyShapes } from './people/bodyShapes.js';
+import { fit, isShared } from './people/fit.js';
+import { FINGERS, HIP, JOINTS, SIDES, SPREAD } from './people/joints.js';
+import { GRIPS, MOODS } from './people/moods.js';
+import { PROPS, createGlass, createProp } from './people/props.js';
+import { pointHand, reachFor } from './people/reach.js';
 import { wearSimpleBody } from './people/simpleBody.js';
-import { HIP, JOINTS, SIDES, SPREAD } from './people/joints.js';
 
 const SEAT_HIP = 0.56;
-/** Slightly larger than life, so faces stay readable from across the counter. */
-const HEAD_SCALE = 1.1;
+/** Larger than life, as in an animated film, so feelings stay readable from across the counter. */
+const HEAD_SCALE = 1.31;
+const { lerp, damp, clamp, smoothstep } = THREE.MathUtils;
+const EARRING = new THREE.SphereGeometry(0.0062, 12, 10);
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const lit = (color, options) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...options });
 /** The slight glow stands in for light bouncing off the counter, which would be costly to calculate. */
-const shaded = (color, options) => lit(color, { vertexColors: true, emissive: color, emissiveIntensity: 0.2, ...options });
-
-/** Turns an outline of [radius, height] pairs into a round object, such as a hat. */
-function turned(outline, segments = 36) {
-  const curve = new THREE.CatmullRomCurve3(outline.map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal');
-  return new THREE.LatheGeometry(curve.getPoints(28).map((p) => new THREE.Vector2(Math.max(0, p.x), p.y)), segments);
+const shaded = (color, options) => {
+  const material = lit(color, { vertexColors: true, emissive: color, emissiveIntensity: 0.2, ...options });
+  material.onBeforeCompile = keepShade;
+  return material;
+};
+/** Painted shadows, such as the inside of a mouth, should not glow. */
+function keepShade(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
 }
 
-let small = null;
-const smallShapes = () => (small ??= {
-  eye: new THREE.SphereGeometry(0.0128, 18, 14),
-  iris: new THREE.CircleGeometry(0.0062, 20),
-  pupil: new THREE.CircleGeometry(0.0029, 14),
-  upperLid: new THREE.SphereGeometry(0.0141, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-  lowerLid: new THREE.SphereGeometry(0.0138, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-});
+/** Where hands go, measured from the waist. */
+const ELBOW_OUT = v(0.75, -0.65, -0.1), ELBOW_DOWN = v(0.4, -1, 0.05);
+const target = new THREE.Vector3(), direction = new THREE.Vector3(), pole = new THREE.Vector3();
 
 /** One person: smooth skin and clothes over a skeleton. Poses are set from outside, every frame. */
 export class Person {
   constructor({ type, look }) {
     this.root = new THREE.Group();
-    const skin = new THREE.Color(look.skin);
+    const skin = new THREE.Color(look.skin), top = new THREE.Color(look.shirt);
     this.mat = {
-      skin: shaded(skin, { roughness: 0.58 }),
-      lid: lit(skin.clone().multiplyScalar(0.86), { roughness: 0.6 }),
-      hair: shaded(look.hair, { roughness: 0.62 }),
-      brow: lit(look.hair, { roughness: 0.7 }),
-      shirt: shaded(look.shirt, { roughness: 0.92 }),
-      trousers: shaded(0x3a4152, { roughness: 0.96 }),
+      skin: shaded(skin, { roughness: 0.52 }),
+      hair: shaded(look.hair, { roughness: 0.5 }),
+      brow: lit(new THREE.Color(look.hair).multiplyScalar(0.85), { roughness: 0.7, vertexColors: true }),
+      shirt: shaded(top, { roughness: 0.92 }),
+      trim: shaded(look.trim ?? top.clone().lerp(new THREE.Color(0xfff3dc), 0.22), { roughness: 0.9 }),
+      trousers: shaded(look.trousers ?? 0x3a4152, { roughness: 0.96 }),
       shoes: shaded(0x3d271d, { roughness: 0.42 }),
-      white: lit(0xe9e2d8, { roughness: 0.22 }),
-      iris: lit(0x3d2415, { roughness: 0.25 }),
-      dark: lit(0x120a08, { roughness: 0.15 }),
+      eye: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16 }),
+      teeth: lit(0xfffaf0, { vertexColors: true, roughness: 0.3, side: THREE.DoubleSide }),
+      frame: lit(0x2a1d18, { roughness: 0.35 }),
+      shawl: lit(look.trim ?? 0xd9b98a, { roughness: 0.95 }),
+      gold: lit(0xe0ad3c, { roughness: 0.25, metalness: 0.6 }),
       red: lit(COLOR.red), cream: lit(COLOR.cream), straw: lit(0xd9bd84), teal: lit(0x2c6e73),
     };
-    this.kind = `${type.accessory}:${look.hairStyle}`;
-    this.#build(bodyShapes(), smallShapes(), type.accessory, look.hairStyle);
+    const { hairStyle, top: garment = 'shirt', build = 'average' } = look;
+    this.look = look;
+    this.kind = [type.accessory, hairStyle, garment, build, look.moustache, look.glasses, look.shawl].join(':');
+    this.#build(bodyShapes(), garment, build);
+    dress(this, type.accessory, build, this.#add.bind(this));
     /** Everything that is drawn with full detail. */
     this.parts = [];
     this.root.traverse((object) => { if (object.isMesh) this.parts.push(object); });
     // The skeleton still stands as it was sculpted, which the simple version needs.
     this.isSimple = false;
+    this.root.scale.setScalar(this.height);
+    this.feeling = { ...MOODS.okay };
+    this.props = {};
+    this.clock = 0;
+    this.grip = [0, 0].map(() => GRIPS.relaxed.map((joints) => [...joints]));
   }
+
+  /** The height of an average grown-up is 1. */
+  get height() { return this.look.height ?? 1; }
 
   #add(parent, geometry, material, x = 0, y = 0, z = 0, castShadow = false) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.castShadow = castShadow;
     parent.add(mesh);
+    const name = bodyShapes().names.get(geometry);
+    if (name) mesh.userData.simple = bodyShapes()[`simple_${name}`];
     return mesh;
   }
 
-  #build(shape, tiny, accessory, hairStyle) {
-    const { mat } = this;
+  #build(shape, garment, build) {
+    const { mat, look } = this;
     const add = this.#add.bind(this);
 
     // The skeleton, in the position in which the body was sculpted.
@@ -80,105 +100,72 @@ export class Person {
     SIDES.forEach((side, i) => {
       bones[`shoulder${i}`].rotation.z = side * SPREAD;
       for (const name of [`elbow${i}`, `hand${i}`]) bones[name].position.set(0, -bones[name].position.length(), 0);
+      FINGERS.forEach(([base, middle], f) => {
+        bones[`finger${f}a${i}`].position.set(base.x * side, base.y, base.z);
+        bones[`finger${f}b${i}`].position.set((middle.x - base.x) * side, middle.y - base.y, middle.z - base.z);
+      });
     });
     this.root.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(Object.values(bones));
     this.skeleton = skeleton;
     this.sculpted = new Map(Object.values(bones).map((bone) => [bone, { rotation: bone.rotation.clone(), position: bone.position.clone() }]));
     this.bones = bones;
-    for (const part of ['shirt', 'trousers', 'shoes', 'skin', 'collar']) {
-      const mesh = new THREE.SkinnedMesh(shape[part], mat[part === 'collar' ? 'shirt' : part]);
+    const clothes = [[`top_${garment}`, 'shirt'], ['trousers', 'trousers'], ['shoes', 'shoes'], ['skin', 'skin']];
+    if (shape[`trim_${garment}`]) clothes.push([`trim_${garment}`, garment === 'hoodie' ? 'shirt' : 'trim']);
+    if (garment === 'tee') clothes.push(['arms', 'skin']);
+    for (const [part, material] of clothes) {
+      const shapeOf = (name) => (['skin', 'shoes'].includes(part) ? shape[name] : fit(name, build));
+      const mesh = new THREE.SkinnedMesh(shapeOf(part), mat[material]);
+      mesh.userData.simple = shapeOf(`simple_${part}`);
       mesh.bind(skeleton, new THREE.Matrix4());
-      mesh.castShadow = part !== 'collar';
+      mesh.castShadow = !part.startsWith('trim');
       mesh.receiveShadow = true;
-      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.85, 0), 1.2);
+      mesh.boundingSphere = new THREE.Sphere(v(0, 0.85, 0), 1.2);
       this.root.add(mesh);
     }
     this.body = bones.body;
     this.spine = bones.spine;
     this.head = bones.head;
     this.legs = SIDES.map((_, i) => ({ hip: bones[`hip${i}`], knee: bones[`knee${i}`], ankle: bones[`ankle${i}`] }));
-    this.arms = SIDES.map((_, i) => ({ shoulder: bones[`shoulder${i}`], elbow: bones[`elbow${i}`], hand: bones[`hand${i}`] }));
+    this.arms = SIDES.map((_, i) => ({
+      shoulder: bones[`shoulder${i}`], elbow: bones[`elbow${i}`], hand: bones[`hand${i}`],
+      fingers: FINGERS.map((_, f) => [bones[`finger${f}a${i}`], bones[`finger${f}b${i}`]]),
+    }));
 
     const face = (this.face = new THREE.Group());
-    face.scale.setScalar(HEAD_SCALE);
+    this.faceWidth = { slim: 0.96, stout: 1.07, curvy: 0.97 }[build] ?? 1;
+    face.scale.set(HEAD_SCALE * this.faceWidth, HEAD_SCALE, HEAD_SCALE);
+    face.position.y = 0.01;
     this.head.add(face);
     this.faceMesh = add(face, shape.head, mat.skin, 0, 0, 0, true);
     this.faceMesh.receiveShadow = true;
-    this.lids = SIDES.map((side) => {
-      const eye = new THREE.Group();
-      eye.position.set(side * 0.0325, 0.004, shape.eyeZ - 0.0082);
-      face.add(eye);
-      add(eye, tiny.eye, mat.white);
-      add(eye, tiny.iris, mat.iris, 0, 0, 0.0124);
-      add(eye, tiny.pupil, mat.dark, 0, 0, 0.0127);
-      add(eye, tiny.lowerLid, mat.lid).rotation.x = 0.5;
-      return add(eye, tiny.upperLid, mat.lid);
+    this.teeth = add(face, shape.teeth, mat.teeth);
+    this.eyes = SIDES.map((side) => {
+      const place = new THREE.Group();
+      place.position.set(side * shape.eyeX, shape.eyeY, shape.eyeZ);
+      face.add(place);
+      const ball = add(place, shape.eye, mat.eye), upper = add(place, shape.upperLid, mat.skin);
+      const lower = add(place, shape.lowerLid, mat.skin);
+      upper.rotation.x = MOODS.okay.upper;
+      lower.rotation.x = MOODS.okay.lower;
+      if (look.lashes) add(upper, shape.lashes, mat.brow).scale.x = side;
+      return { ball, upper, lower };
     });
     this.brows = SIDES.map((side) => {
-      const brow = add(face, shape.brow, mat.brow, side * 0.034, 0.0285, shape.browZ);
-      brow.scale.x = side;
+      const brow = add(face, shape.brow, mat.brow, side * 0.038, 0.045, shape.browZ);
+      brow.scale.set(side, look.lashes ? 0.72 : 1, 1);
       brow.rotation.y = side * 0.3;
       return brow;
     });
-    this.openMouth = add(face, new THREE.SphereGeometry(0.011, 14, 10), mat.dark, 0, -0.069, 0.0815);
-    this.openMouth.scale.set(1.1, 0.9, 0.7);
-    add(face, shape[`hair${hairStyle[0].toUpperCase()}${hairStyle.slice(1)}`], mat.hair, 0, 0, 0, true);
-    this.#dress(accessory);
-  }
-
-  #dress(accessory) {
-    const { red, cream, straw, teal } = this.mat;
-    const { face } = this;
-    const add = this.#add.bind(this);
-    // Clothes accessories hang on the spine, whose origin is at waist height.
-    if (accessory === 'sunhat') {
-      const hat = new THREE.Group();
-      hat.position.set(0, 0.062, -0.014);
-      hat.rotation.x = -0.09;
-      face.add(hat);
-      add(hat, turned([[0.09, 0], [0.093, -0.002], [0.13, -0.006], [0.165, -0.016], [0.166, -0.013], [0.13, -0.002], [0.098, 0.004]], 44), straw, 0, 0, 0, true).scale.z = 1.08;
-      add(hat, turned([[0.098, 0], [0.094, 0.035], [0.083, 0.07], [0.06, 0.082], [0, 0.079]]), straw, 0, 0, 0, true).scale.z = 1.12;
-      add(hat, turned([[0.0985, 0.003], [0.0975, 0.022]]), red).scale.z = 1.12;
-    } else if (accessory === 'topi') {
-      // Everyday Nepali cap with a simple woven pattern.
-      const cap = new THREE.Group();
-      cap.position.set(0, 0.058, -0.016);
-      cap.rotation.set(-0.12, 0, 0.05);
-      cap.scale.z = 1.14;
-      face.add(cap);
-      add(cap, turned([[0.0925, 0], [0.092, 0.035], [0.086, 0.07], [0.074, 0.083], [0.04, 0.081], [0, 0.077]]), cream, 0, 0, 0, true);
-      const patches = [0, 1].map((odd) => {
-        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0135, 0.0135, 0.0022), odd ? red : teal, 11);
-        const place = new THREE.Object3D();
-        for (let i = 0; i < 11; i++) {
-          const angle = ((i * 2 + odd) / 22) * Math.PI * 2;
-          place.position.set(Math.sin(angle) * 0.0922, 0.026, Math.cos(angle) * 0.0922);
-          place.rotation.set(0, angle, Math.PI / 4);
-          place.updateMatrix();
-          mesh.setMatrixAt(i, place.matrix);
-        }
-        return mesh;
-      });
-      cap.add(...patches);
-    } else if (accessory === 'beanie') {
-      add(face, turned([[0.0935, 0.05], [0.0945, 0.08], [0.082, 0.118], [0.045, 0.14], [0, 0.144]]), teal, 0, 0, -0.018, true).scale.z = 1.15;
-      add(face, turned([[0.093, 0.04], [0.099, 0.043], [0.1, 0.055], [0.098, 0.068], [0.092, 0.07]]), teal, 0, 0, -0.018).scale.z = 1.14;
-    } else if (accessory === 'backpack') {
-      add(this.spine, new THREE.CapsuleGeometry(0.135, 0.17, 8, 20), red, 0, 0.27, -0.17, true).scale.z = 0.6;
-      for (const side of SIDES) {
-        const strap = new THREE.CatmullRomCurve3([[0.1, 0.5, -0.06], [0.098, 0.515, 0.0], [0.102, 0.46, 0.082], [0.108, 0.36, 0.112], [0.12, 0.24, 0.1], [0.14, 0.17, 0.02]].map(([x, y, z]) => new THREE.Vector3(x * side, y, z)));
-        add(this.spine, new THREE.TubeGeometry(strap, 26, 0.0125, 8), red);
-      }
-    } else if (accessory === 'tie') {
-      const cloth = new THREE.Shape([[-0.012, 0], [0.012, 0], [0.026, -0.25], [0, -0.285], [-0.026, -0.25]].map(([x, y]) => new THREE.Vector2(x, y)));
-      add(this.spine, new THREE.ExtrudeGeometry(cloth, { depth: 0.004, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 2 }), red, 0, 0.485, 0.09).rotation.x = -0.12;
-      add(this.spine, new THREE.SphereGeometry(0.0165, 12, 10), red, 0, 0.492, 0.088).scale.set(1, 0.95, 0.7);
-    }
+    if (look.moustache) add(face, shape.moustache, mat.hair);
+    if (look.glasses) glasses(face, add, mat.frame);
+    if (look.shawl) shawl(this.spine, add, mat.shawl, build);
+    if (look.earrings) SIDES.forEach((side) => add(face, EARRING, mat.gold, side * 0.089, -0.036, 0.004));
+    add(face, shape[`hair_${look.hairStyle}`], mat.hair, 0, 0, 0, true);
   }
 
   /** Switches between the detailed person and a single simple mesh. Both follow the same skeleton. */
-  setSimple(simple) {
+  setSimple(simple, material) {
     if (simple === this.isSimple) return;
     this.isSimple = simple;
     if (simple && !this.plain) {
@@ -189,10 +176,11 @@ export class Person {
         bone.rotation.copy(this.sculpted.get(bone).rotation);
         bone.position.copy(this.sculpted.get(bone).position);
       }
+      this.root.scale.setScalar(1);
       this.root.position.set(0, 0, 0);
       this.root.rotation.set(0, 0, 0);
       this.root.updateMatrixWorld(true);
-      this.plain = wearSimpleBody(this, this.kind);
+      this.plain = wearSimpleBody(this, material);
       this.plain.mesh.bind(this.skeleton, new THREE.Matrix4());
       for (const [bone, rotation, position] of poses) {
         bone.rotation.copy(rotation);
@@ -200,6 +188,7 @@ export class Person {
       }
       this.root.position.copy(place[0]);
       this.root.rotation.copy(place[1]);
+      this.root.scale.setScalar(this.height);
       this.root.add(this.plain.mesh);
     }
     if (this.plain) this.plain.mesh.visible = simple;
@@ -212,63 +201,172 @@ export class Person {
     this.root.add(served.plate);
   }
 
+  /** Puts something in a hand, or takes it away. Each thing is made when it is first needed. */
+  #hold(name, shown) {
+    if (!shown && !this.props[name]) return null;
+    const prop = (this.props[name] ??= createProp(name, this.arms));
+    prop.visible = shown;
+    return prop;
+  }
+
+  /** A glass of water on the table, while it is not in the hand. */
+  showGlass(shown) {
+    if (!shown && !this.waterGlass) return;
+    this.waterGlass ??= createGlass(this.root);
+    this.waterGlass.visible = shown;
+    this.waterGlass.position.set(0.27, 0.79, 0.44).divideScalar(this.height);
+  }
+
   /**
-   * walk: 0 to 1 strength of steps, sit: 0 to 1, carry: 0 to 1, bite: 0 to 1, wave: 0 to 1
+   * Everything is a strength from 0 to 1, unless it says otherwise.
+   * walk, sit, carry (a plate), bite, wave, talk, phone, drink, hot (too hot to eat), pay.
+   * look: [left or right, up or down] in radians. mood: a name from moods.js.
    */
-  pose({ time, walk = 0, stride = 0, sit = 0, carry = 0, bite = 0, wave = 0, mood = 'okay', chewing = false, restless = false }) {
-    const breathe = Math.sin(time * 1.9) * 0.008;
-    this.body.position.y = THREE.MathUtils.lerp(HIP + Math.abs(Math.cos(stride)) * 0.018 * walk, SEAT_HIP, sit);
-    this.spine.rotation.set(sit * 0.12 + bite * 0.06 + breathe, Math.sin(stride) * 0.07 * walk, 0);
+  pose({ time, walk = 0, stride = 0, sit = 0, carry = 0, bite = 0, wave = 0, talk = 0, phone = 0, drink = 0, hot = 0, pay = 0, look = null, mood = 'okay', chewing = false, restless = false }) {
+    const delta = clamp(time - this.clock, 0, 0.1);
+    this.clock = time;
+    const stand = (1 - walk) * (1 - sit);
+    const breathe = Math.sin(time * 1.9) * 0.008, sway = Math.sin(time * 0.55) * stand;
+    const elder = this.look.age === 'elder' ? 1 : 0;
+
+    // Weight moves from leg to leg, and the hips and shoulders turn against each other.
+    this.body.position.set(sway * 0.014 + Math.sin(stride) * 0.014 * walk, lerp(HIP + (Math.abs(Math.cos(stride)) * 0.022 - 0.012) * walk, SEAT_HIP / this.height, sit), 0);
+    this.body.rotation.set(0, Math.sin(stride) * -0.1 * walk, Math.sin(stride) * 0.035 * walk - sway * 0.012);
+    this.spine.rotation.set(sit * 0.1 + bite * 0.1 + breathe + elder * 0.1 + walk * 0.035 + phone * 0.05, Math.sin(stride) * 0.19 * walk, sway * 0.02 - Math.sin(stride) * 0.03 * walk);
 
     this.legs.forEach(({ hip, knee, ankle }, i) => {
-      const phase = stride + i * Math.PI;
-      const swing = Math.sin(phase) * 0.48 * walk;
-      const bend = Math.max(0, Math.cos(phase)) * 0.85 * walk;
-      hip.rotation.x = THREE.MathUtils.lerp(-swing, -Math.PI / 2 + 0.08, sit);
-      knee.rotation.x = THREE.MathUtils.lerp(bend, Math.PI / 2 - 0.05, sit);
-      ankle.rotation.x = THREE.MathUtils.lerp(swing * 0.4 - bend * 0.35, 0, sit);
+      const side = i ? 1 : -1, phase = stride + i * Math.PI;
+      const swing = Math.sin(phase) * 0.5 * walk;
+      const bend = (Math.max(0, Math.cos(phase)) ** 1.3 * 0.95 + 0.06) * walk + Math.max(0, sway * side) * 0.14;
+      hip.rotation.set(lerp(-swing - Math.max(0, sway * side) * 0.07, -Math.PI / 2 + 0.06, sit), 0, side * (stand * 0.035 + sit * 0.09) - sway * 0.014);
+      knee.rotation.x = lerp(bend, Math.PI / 2 - 0.05 + (i ? 0.12 : -0.08), sit);
+      ankle.rotation.x = lerp(swing * 0.45 - bend * 0.35 + Math.max(0, Math.sin(phase)) * 0.22 * walk, i ? -0.12 : 0.08, sit);
     });
 
-    this.arms.forEach(({ shoulder, elbow }, i) => {
-      const side = i ? 1 : -1;
-      const swing = Math.sin(stride + i * Math.PI) * 0.4 * walk;
-      let upper = swing, lower = -0.16 - Math.max(0, -swing) * 0.7, out = side * 0.07;
-      upper = THREE.MathUtils.lerp(upper, -0.42, carry);
-      lower = THREE.MathUtils.lerp(lower, -1.3, carry);
-      out = THREE.MathUtils.lerp(out, -side * 0.12, carry);
-      const rest = sit * (1 - carry);
-      upper = THREE.MathUtils.lerp(upper, -0.6, rest);
-      lower = THREE.MathUtils.lerp(lower, -0.95, rest);
-      if (i) {
-        upper = THREE.MathUtils.lerp(upper, -0.95, bite);
-        lower = THREE.MathUtils.lerp(lower, -2.05, bite);
-        out = THREE.MathUtils.lerp(out, -0.3, bite);
-        upper = THREE.MathUtils.lerp(upper, -0.5, wave);
-        lower = THREE.MathUtils.lerp(lower, -2.1 + Math.sin(time * 9) * 0.12, wave);
-        out = THREE.MathUtils.lerp(out, 0.45, wave);
-      }
-      shoulder.rotation.set(upper, 0, out);
-      elbow.rotation.set(lower, 0, 0);
-    });
+    this.#moveArms({ time, walk, stride, sit, carry, bite, wave, talk, phone, drink, hot, pay, delta });
 
     if (this.served) {
-      const { plate } = this.served;
-      plate.position.set(0, THREE.MathUtils.lerp(1.1, 0.75, sit), THREE.MathUtils.lerp(0.36, 0.5, sit));
+      this.served.plate.position.set(0, lerp(1.1, 0.75, sit) / this.height, lerp(0.36, 0.5, sit) / this.height);
     }
+    this.#moveHead({ time, sit, bite, talk, phone, drink, hot, look, mood, chewing, restless, delta, elder });
+  }
 
-    this.head.rotation.set(sit * (1 - bite) * 0.16 + (restless ? 0.06 : 0), restless ? Math.sin(time * 2.2) * 0.4 : Math.sin(time * 0.7) * 0.06, 0);
-    const blink = time % 3.7 < 0.13;
-    this.lids.forEach((lid) => { lid.rotation.x = blink ? 1.15 : mood === 'unhappy' ? 0.12 : -0.12; });
+  #moveArms({ time, walk, stride, sit, carry, bite, wave, talk, phone, drink, hot, pay, delta }) {
+    this.arms.forEach((arm, i) => {
+      const side = i ? 1 : -1, { shoulder, elbow, hand, fingers } = arm;
+      const swing = Math.sin(stride + i * Math.PI) * 0.46 * walk;
+      shoulder.rotation.set(swing + 0.03, 0, side * (0.1 + Math.abs(swing) * 0.06));
+      elbow.rotation.set(-0.2 - Math.max(0, -swing) * 0.9 - walk * 0.12, 0, 0);
+      hand.rotation.set(0, 0, 0);
+      let grip = 'relaxed';
+      const go = (x, y, z, amount, elbows = ELBOW_OUT) => {
+        pole.set(elbows.x * side, elbows.y, elbows.z);
+        reachFor(arm, target.set(x * side, y, z), pole, amount);
+      };
+      const point = (along, thumb, amount) => pointHand(arm, direction.set(along[0] * side, along[1], along[2]), pole.set(thumb[0] * side, thumb[1], thumb[2]), amount);
+      const rest = sit * (1 - carry);
+      // Resting on the table, one hand on each side of the plate.
+      go(0.2, 0.2, 0.33, rest);
+      point([-0.45, -0.12, 0.9], [-1, 0.1, -0.4], rest);
+      if (rest > 0.5) grip = 'flat';
+      if (carry > 0) {
+        go(0.185, lerp(0.16, 0.17, sit), lerp(0.28, 0.36, sit), carry);
+        point([-0.3, -0.05, 1], [-0.5, 0.9, 0.1], carry);
+        if (carry > 0.4) grip = 'hold';
+      }
+      if (talk > 0 && !carry) {
+        // Hands help to tell the story, one more than the other.
+        const beat = Math.sin(time * 4.2 + i * 1.9), strength = talk * (i ? 1 : 0.55);
+        go(0.21 + beat * 0.035, 0.29 + beat * 0.05, 0.25, strength);
+        point([-0.3, 0.55 + beat * 0.35, 0.75], [0.15, 0.9, -0.3], strength);
+        if (strength > 0.4) grip = beat > 0 ? 'open' : 'relaxed';
+      }
+      if (i) {
+        if (bite > 0) {
+          go(0.115, 0.525, 0.235, bite, ELBOW_DOWN);
+          point([-0.72, 0.62, -0.42], [-0.45, 0.35, 0.8], bite);
+          grip = 'pinch';
+        }
+        if (drink > 0) {
+          go(0.1, 0.59, 0.232, drink, ELBOW_DOWN);
+          point([-1, 0.12, -0.05], [0, 0.88, -0.47], drink);
+          grip = 'hold';
+        }
+        if (phone > 0) {
+          go(0.07, 0.36, 0.27, phone, ELBOW_DOWN);
+          point([-0.15, 0.94, 0.35], [1, 0.1, 0], phone);
+          if (phone > 0.3) grip = 'flat';
+        }
+        if (pay > 0) {
+          go(0.1, 0.26, 0.42, pay);
+          point([-0.1, 0.1, 1], [-0.3, 1, 0], pay);
+          grip = 'pinch';
+        }
+        if (wave > 0) {
+          const beat = Math.sin(time * 9) * 0.35;
+          go(0.34, 0.56, 0.14, wave, ELBOW_DOWN);
+          point([beat, 1, 0.1], [-1, beat, 0], wave);
+          if (wave > 0.3) grip = 'open';
+        }
+      } else if (hot > 0) {
+        // Fans the mouth after a momo straight from the steamer.
+        const beat = Math.sin(time * 19) * 0.4;
+        go(0.17, 0.53, 0.27, hot, ELBOW_DOWN);
+        point([-0.85, 0.42, 0.1 + beat], [0.35, 0.9, 0], hot);
+        grip = 'open';
+      } else if (phone > 0) {
+        go(0.075, 0.37 + Math.abs(Math.sin(time * 1.7)) * 0.012, 0.25, phone, ELBOW_DOWN);
+        point([-0.55, 0.6, 0.45], [-0.3, 0.5, -0.8], phone);
+        if (phone > 0.3) grip = 'pinch';
+      }
+
+      fingers.forEach((joints, f) => joints.forEach((joint, j) => {
+        const now = (this.grip[i][f][j] = damp(this.grip[i][f][j], GRIPS[grip][f][j] + Math.sin(time * 1.1 + f + i * 2) * 0.03, 14, delta));
+        joint.rotation.set(0, 0, -side * now);
+      }));
+    });
+    this.#hold('momo', bite > 0.15);
+    this.#hold('glass', drink > 0.05);
+    this.#hold('phone', phone > 0.25);
+    this.#hold('note', pay > 0.25);
+  }
+
+  #moveHead({ time, sit, bite, talk, phone, drink, hot, look, mood, chewing, restless, delta, elder }) {
+    const [yaw, pitch] = look ?? (restless ? [Math.sin(time * 1.6) * 0.5, 0.02] : [Math.sin(time * 0.7) * 0.1, 0]);
+    this.turned ??= [0, 0];
+    this.turned = [damp(this.turned[0], yaw, 6, delta), damp(this.turned[1], pitch, 6, delta)];
+    const eating = sit * (chewing ? 1 - bite : 0);
+    this.head.rotation.set(
+      this.turned[1] + eating * 0.14 + phone * 0.34 - drink * 0.28 - hot * 0.12 - elder * 0.06 + Math.sin(time * 5.3) * 0.035 * talk,
+      this.turned[0], Math.sin(time * 0.9) * 0.025 + Math.sin(time * 2.9) * 0.05 * talk,
+    );
+
+    const feeling = this.feeling, wanted = MOODS[mood];
+    for (const key of Object.keys(wanted)) feeling[key] = damp(feeling[key], wanted[key], 7, delta);
+    const cycle = time % 3.9, blink = cycle < 0.16 || (cycle > 1.6 && cycle < 1.74) ? 1 : 0;
+    const squeeze = Math.max(hot * 0.3, bite > 0.8 ? 0.35 : 0);
+    this.eyes.forEach(({ ball, upper, lower }, i) => {
+      const side = i ? 1 : -1;
+      upper.rotation.set(blink ? 0.34 : lerp(feeling.upper + phone * 0.3, 0.2, squeeze), 0, -side * feeling.slant);
+      lower.rotation.set(blink ? 0.3 : lerp(feeling.lower, 0.22, squeeze), 0, 0);
+      // Eyes lead, and the head follows.
+      ball.rotation.set(clamp((pitch - this.turned[1]) * 0.8 + phone * 0.3 + eating * 0.22, -0.3, 0.35), clamp((yaw - this.turned[0]) * 0.9, -0.45, 0.45), 0);
+    });
     this.brows.forEach((brow, i) => {
       const side = i ? 1 : -1;
-      brow.rotation.z = mood === 'unhappy' ? side * 0.32 : -side * 0.04;
-      brow.position.y = mood === 'happy' ? 0.031 : mood === 'unhappy' ? 0.0255 : 0.0285;
+      brow.rotation.z = side * (feeling.tilt - hot * 0.35);
+      brow.position.y = 0.045 + feeling.lift + hot * 0.005 + Math.max(0, Math.sin(time * 2.9)) * 0.003 * talk;
     });
-    this.openMouth.visible = bite > 0.55 && !this.isSimple;
-    const [smile, frown] = { happy: [1, 0], okay: [0.15, 0], unhappy: [0, 1] }[mood];
-    this.faceMesh.morphTargetInfluences[0] = smile;
-    this.faceMesh.morphTargetInfluences[1] = frown;
-    this.face.scale.y = HEAD_SCALE * (chewing ? 1 + Math.sin(time * 13) * 0.006 : 1);
+    const words = talk * clamp(Math.abs(Math.sin(time * 8.3)) * 0.75 + Math.sin(time * 13.7) * 0.25, 0.05, 0.9);
+    const chew = chewing && bite < 0.3 ? 0.06 + Math.sin(time * 9) * 0.06 : 0;
+    const open = Math.max(words, chew, smoothstep(bite, 0.55, 0.95) * 0.9, hot * (0.55 + Math.sin(time * 15) * 0.15), drink * 0.2, smoothstep(feeling.smile, 0.5, 0.95) * 0.34);
+    const mix = this.faceMesh.morphTargetInfluences;
+    mix[0] = feeling.smile * (1 - hot);
+    mix[1] = Math.max(feeling.frown, hot * 0.4);
+    mix[2] = open;
+    mix[3] = drink * 0.8;
+    this.teeth.position.y = open * 0.0035;
+    this.face.scale.set(HEAD_SCALE * this.faceWidth * (chewing ? 1 + Math.sin(time * 9) * 0.008 : 1), HEAD_SCALE, HEAD_SCALE);
   }
 
   dispose() {
@@ -278,11 +376,11 @@ export class Person {
     this.plain?.giveBack();
     this.skeleton.dispose();
     Object.values(this.mat).forEach((material) => material.dispose());
-    const reused = new Set([...Object.values(bodyShapes()), ...Object.values(smallShapes())]);
+    const reused = new Set([...bodyShapes().names.keys(), ...Object.values(PROPS), EARRING]);
     const plate = this.served?.plate;
     const clean = (object) => {
       if (object === plate) return; // The plate shares its shapes with the stall.
-      if (object.geometry && !reused.has(object.geometry)) object.geometry.dispose();
+      if (object.geometry && !reused.has(object.geometry) && !isShared(object.geometry)) object.geometry.dispose();
       if (object.isInstancedMesh) object.dispose();
       object.children.forEach(clean);
     };

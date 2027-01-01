@@ -27,12 +27,12 @@ export const VEHICLES = [
   { type: 'bicycle', engine: null, length: 1.7, speed: 2.3, paint: 0x24343f, shirt: 0xb98a3a },
 ];
 
-/** People who walk past without ordering. Their looks come from CUSTOMER_LOOKS. */
+/** People who walk past without ordering. `who` is a name from characters.js, `shirt` one of their shirts. */
 export const PASSERSBY = [
-  { accessory: 'topi', skin: 2, hair: 0, shirt: 5, hairStyle: 'short', speed: 0.95 },
-  { accessory: null, skin: 1, hair: 0, shirt: 3, hairStyle: 'long', speed: 1.15 },
-  { accessory: 'backpack', skin: 0, hair: 1, shirt: 4, hairStyle: 'short', speed: 1.4 },
-  { accessory: null, skin: 3, hair: 0, shirt: 1, hairStyle: 'bun', speed: 1.05 },
-  { accessory: 'beanie', skin: 1, hair: 2, shirt: 2, hairStyle: 'long', speed: 1.25 },
-  { accessory: 'tie', skin: 2, hair: 0, shirt: 0, hairStyle: 'short', speed: 1.5 },
+  { who: 'Nabin', accessory: 'topi', shirt: 1, speed: 0.95 },
+  { who: 'Anisha', accessory: null, shirt: 1, speed: 1.15 },
+  { who: 'Sujal', accessory: 'backpack', shirt: 1, speed: 1.4 },
+  { who: 'Kabita', accessory: null, shirt: 2, speed: 1.05 },
+  { who: 'Dipak', accessory: 'beanie', shirt: 1, speed: 1.25 },
+  { who: 'Rohan', accessory: 'tie', shirt: 1, speed: 1.5 },
 ];
