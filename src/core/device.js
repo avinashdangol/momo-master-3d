@@ -33,3 +33,12 @@ export class ScreenLock {
     }
   }
 }
+
+/** On a phone held sideways the buttons stand in a column at the right, under the thumb. This is its width with margins, otherwise 0. The same rule is in main.css. */
+const sideways = window.matchMedia('(max-height: 480px) and (orientation: landscape)');
+export const sideColumn = () => (sideways.matches ? 268 : 0);
+
+/** A phone held sideways has little height, and the bars of the browser take a part of it. iPhones do not offer this. */
+export function fillScreen() {
+  if (sideColumn() && isPhone() && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}

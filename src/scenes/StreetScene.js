@@ -28,11 +28,24 @@ export function createStreet(city = 'kathmandu') {
     street.userData.wet.push(material);
     return material;
   };
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 30), stone(pavingTexture([14, 8.4]), 'paving', { depth: 0.8, roughness: [0.78, 1] }));
+  const open = city === 'basantapur', [width, depth] = open ? [700, 700] : [50, 30];
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), stone(pavingTexture([width * 0.28, depth * 0.28]), 'paving', { depth: 0.8, roughness: [0.78, 1] }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   street.add(ground);
 
+  // The houses of Basantapur come from the map. They are added when they are ready.
+  if (!open) buildRoad(street, stone);
+  if (city === 'pokhara') buildLakeside(street);
+  if (city === 'kathmandu') buildOldTown(street);
+
+  street.add(createStringLights([[-7.5, 4.3, -2.2], [-2.6, 3.95, -1.6], [2.8, 4, -1.6], [8, 4.4, -2.2]]));
+  street.add(createSeating(), createDiningTable(0));
+  street.add(createPlant(-5.7, -3.3, 5), createPlant(3.9, -3.2, 8));
+  return mergeStatic(street);
+}
+
+function buildRoad(street, stone) {
   const road = new THREE.Mesh(new THREE.PlaneGeometry(50, ROAD.near - ROAD.far), stone(asphaltTexture([12, 1]), 'asphalt', { depth: 0.5, roughness: [0.8, 1] }));
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0.02, (ROAD.near + ROAD.far) / 2);
@@ -43,14 +56,6 @@ export function createStreet(city = 'kathmandu') {
     for (let x = -24.5; x < 25; x += 1) street.add(box(0.97, 0.09, 0.15, kerb, x, 0.045, z));
   }
   for (let x = -24; x < 25; x += 1.9) street.add(box(0.95, 0.004, 0.09, paint, x, 0.024, (ROAD.near + ROAD.far) / 2));
-
-  if (city === 'pokhara') buildLakeside(street);
-  else buildOldTown(street);
-
-  street.add(createStringLights([[-7.5, 4.3, -2.2], [-2.6, 3.95, -1.6], [2.8, 4, -1.6], [8, 4.4, -2.2]]));
-  street.add(createSeating(), createDiningTable(0));
-  street.add(createPlant(-5.7, -3.3, 5), createPlant(3.9, -3.2, 8));
-  return mergeStatic(street);
 }
 
 /** Kathmandu: brick houses with carved windows, and small shops. */

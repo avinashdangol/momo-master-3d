@@ -161,6 +161,8 @@ Progression: street stall, popular corner, small restaurant, Kathmandu Momo Hous
 - The street is alive: people walk past, and scooters, cars, a tempo, a microbus and a bicycle drive on the left. **(built)**
 - There is no background music. The player hears the street: talking, engines, horns and birds, each engine from where it is on screen. **(built, wish of the project owner)**
 - Setting: a brick street with carved lattice windows inspired by Newah woodwork, tiled eaves and string lights.
+- **Two places to play (built, wish of the project owner):** the street stall, and the same stall in Basantapur. There the outlines of houses, temples and lanes come from OpenStreetMap, and their look is our own design in brick, carved wood and tiled roofs. Temples are buildings that one walks around, never a target, a shop or a joke.
+- **Taking a break (built):** in Basantapur the owner leaves the stall and explores on foot, seen from behind. The day, the cooking and the patience of customers stand still, so a walk never costs anything.
 - No religious or sacred symbols as decoration.
 - Interface: warm paper cards on top of the 3D world, large text, and never colour alone to carry meaning.
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { restWhileHidden } from './people/rest.js';
 import { COLOR } from './palette.js';
 import { dress, glasses, shawl } from './people/accessories.js';
 import { bodyShapes } from './people/bodyShapes.js';
@@ -36,9 +37,12 @@ const target = new THREE.Vector3(), direction = new THREE.Vector3(), pole = new 
 export class Person {
   constructor({ type, look }) {
     this.root = new THREE.Group();
+    restWhileHidden(this.root);
     const skin = new THREE.Color(look.skin), top = new THREE.Color(look.shirt);
     this.mat = {
-      skin: shaded(skin, { roughness: 0.52 }),
+      // The same skin three times: body, face and eyelids are drawn by different programs. One material
+      // for all would make the graphics library look up its program again for every part, in every frame.
+      skin: shaded(skin, { roughness: 0.52 }), face: shaded(skin, { roughness: 0.52 }), lid: shaded(skin, { roughness: 0.52 }),
       hair: shaded(look.hair, { roughness: 0.5 }),
       brow: lit(new THREE.Color(look.hair).multiplyScalar(0.85), { roughness: 0.7, vertexColors: true }),
       shirt: shaded(top, { roughness: 0.92 }),
@@ -137,15 +141,15 @@ export class Person {
     face.scale.set(HEAD_SCALE * this.faceWidth, HEAD_SCALE, HEAD_SCALE);
     face.position.y = 0.01;
     this.head.add(face);
-    this.faceMesh = add(face, shape.head, mat.skin, 0, 0, 0, true);
+    this.faceMesh = add(face, shape.head, mat.face, 0, 0, 0, true);
     this.faceMesh.receiveShadow = true;
     this.teeth = add(face, shape.teeth, mat.teeth);
     this.eyes = SIDES.map((side) => {
       const place = new THREE.Group();
       place.position.set(side * shape.eyeX, shape.eyeY, shape.eyeZ);
       face.add(place);
-      const ball = add(place, shape.eye, mat.eye), upper = add(place, shape.upperLid, mat.skin);
-      const lower = add(place, shape.lowerLid, mat.skin);
+      const ball = add(place, shape.eye, mat.eye), upper = add(place, shape.upperLid, mat.lid);
+      const lower = add(place, shape.lowerLid, mat.lid);
       upper.rotation.x = MOODS.okay.upper;
       lower.rotation.x = MOODS.okay.lower;
       if (look.lashes) add(upper, shape.lashes, mat.brow).scale.x = side;

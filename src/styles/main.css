@@ -396,3 +396,114 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
   .card:has(.setting) > h2, .card:has(.setting) > .setting-note, .card:has(.setting) > .button { grid-column: 1 / -1; }
   .how ol { gap: 3px; font-size: 0.9rem; }
 }
+
+/* The two ways to play */
+.places { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.place {
+  display: grid; align-content: start; gap: 4px; padding: 12px 10px; text-align: left; border: 2px solid var(--paper-edge); border-radius: 14px; background: #fffaf0;
+}
+.place strong { font-size: 1.05rem; }
+.place span { font-size: 0.84rem; line-height: 1.25; color: var(--ink-soft); }
+.place[aria-pressed='true'] { border-color: var(--brick); background: #ffe9cf; box-shadow: inset 0 0 0 1px var(--brick); }
+.map-credit { grid-column: 1 / -1; font-size: 0.78rem; color: var(--ink-soft); pointer-events: auto; }
+
+/* A walk through Basantapur */
+.break-button { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: var(--gold); border-color: #c98c1a; }
+.walk { position: fixed; inset: 0; pointer-events: none; }
+.walk-top {
+  position: absolute; inset: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) auto calc(12px + env(safe-area-inset-left));
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px;
+}
+.walk-top .button-row { margin-left: auto; }
+.walk-place { padding: 10px 16px; color: #fff; background: rgb(45 18 12 / 0.72); border-radius: 12px; }
+.walk-hint {
+  position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 92vw;
+  padding: 7px 14px; font-size: 0.92rem; color: #fff; background: rgb(45 18 12 / 0.6); border-radius: 10px;
+}
+.walk-hint { transition: opacity 0.6s; }
+.knows-how .walk-hint { opacity: 0; }
+.walk-touch { display: none; }
+.walk-enter { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); }
+.walk-stick { position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; border-radius: 50%; border: 3px solid rgb(255 255 255 / 0.6); background: rgb(45 18 12 / 0.25); visibility: hidden; }
+.walk-stick.visible { visibility: visible; }
+.walk-stick i { position: absolute; left: 28px; top: 28px; width: 42px; height: 42px; border-radius: 50%; background: rgb(255 255 255 / 0.8); }
+@media (hover: none) {
+  .walk-hint { display: none; }
+  .walk-touch { display: block; }
+}
+@media (max-width: 640px) { .break-button { top: calc(66px + env(safe-area-inset-top)); left: auto; right: 10px; transform: none; } }
+
+/* Phones held sideways: facts in one row, buttons in a column under the right thumb, and the stall in the free space.
+   The width of the column is also in core/device.js. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .corner {
+    top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    grid-template-columns: auto auto auto 44px 44px 44px; gap: 5px;
+  }
+  .corner > *, .corner .button { min-height: 44px; height: 44px; box-shadow: var(--shadow); }
+  .money { order: 1; padding: 4px 12px; font-size: 1rem; }
+  .today { order: 2; padding: 2px 10px; font-size: 0.85rem; line-height: 1.15; }
+  .event { font-size: 0.7rem; }
+  .goals { order: 3; padding: 4px 10px !important; font-size: 0.92rem; }
+  .icon-menu { order: 4; } .icon-shop { order: 5; } .icon-pause { order: 6; }
+  .corner .icon-button { padding: 0; background-size: 24px; }
+  .icon-button .word, .goals .word { display: none; }
+  .corner .icon-pause { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233a1d16' d='M6 4h4v16H6zM14 4h4v16h-4z'/%3E%3C/svg%3E"); }
+  .corner .icon-menu { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='4' y='2' width='16' height='20' rx='2' fill='%2326352c'/%3E%3Cpath stroke='%23ffd766' stroke-width='2' d='M7 7h10M7 12h10M7 17h7'/%3E%3C/svg%3E"); }
+  .corner .icon-shop { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23a83222' d='M3 9l2-5h14l2 5z'/%3E%3Cpath fill='%233a1d16' d='M4 10h16v10H4zm3 3v7h4v-7zm6 0v4h5v-4z' fill-rule='evenodd'/%3E%3C/svg%3E"); }
+  .ticket { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: 186px; padding: 7px 11px 9px; gap: 2px; border-top-width: 5px; font-size: 0.9rem; }
+  .ticket-name { font-size: 1rem; line-height: 1.15; }
+  .ticket-list { gap: 1px 8px; margin: 2px 0; }
+  .ticket-list li::before { width: 1.2em; }
+  .panel {
+    left: auto; right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); transform: none;
+    width: 252px; max-height: calc(100vh - 68px); padding: 10px; gap: 8px; border-radius: 16px;
+  }
+  .prompt { font-size: 0.95rem; line-height: 1.2; }
+  .ingredient-row { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .ingredient { min-height: 62px; align-content: center; font-size: 0.82rem; }
+  .ingredient .swatch { width: 24px; height: 24px; }
+  .sauce-row { grid-template-columns: 1fr 1fr; }
+  .extra-row { grid-template-columns: 1fr 1fr; gap: 5px; }
+  .extra-row .ingredient { min-height: 38px; }
+  .extra-row .ingredient .swatch { width: 16px; height: 16px; }
+  .steam { gap: 5px; }
+  .steam-reading { gap: 8px; }
+  .steam-scale { font-size: 0.72rem; }
+  .zone { font-size: 0.64rem; }
+  /* Only the ends and the green zone: there is no room for more numbers. */
+  .steam-scale span:nth-child(2), .steam-scale span:nth-child(5) { display: none; }
+  .fold-track { height: 30px; }
+  .button-row, .panel .primary { width: 100%; }
+  .panel .primary { min-width: 0; min-height: 60px; }
+  .panel:has(.extra-row:not([hidden])) .primary { min-height: 48px; }
+  /* Seven drinks and sides together with the temperature: everything must fit, also on a small phone. */
+  .panel:has(.extra-row:not([hidden])):has(.steam-track) { padding: 8px; gap: 5px; }
+  .panel:has(.extra-row:not([hidden])):has(.steam-track) .extra-row { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .panel:has(.extra-row:not([hidden])):has(.steam-track) .extra-row .ingredient { grid-auto-flow: row; gap: 1px; min-height: 42px; padding: 2px; font-size: 0.74rem; }
+  .panel:has(.extra-row:not([hidden])):has(.steam-track) .steam-scale { display: none; }
+  .speech { max-width: min(270px, calc(100vw - 484px)); padding: 8px 12px; font-size: 0.92rem; }
+  .replies {
+    position: fixed; left: calc(8px + env(safe-area-inset-left)); right: calc(268px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .reply { flex: 0 1 auto; min-height: 46px; }
+  .goal-card, .receipt-card { top: calc(60px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 252px; }
+  .toast { top: 62px; left: calc((100vw - 268px) / 2); max-width: 340px; white-space: normal; text-align: center; }
+  .break-button { top: calc(60px + env(safe-area-inset-top)); left: auto; right: calc(268px + env(safe-area-inset-right)); transform: none; }
+
+  /* The start screen: name and places on the left, buttons on the right of the card. */
+  .menu { padding: 10px calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left)); }
+  .menu-card { width: min(430px, 100%); padding: 12px 18px; }
+  .menu-main { gap: 8px; }
+  .logo { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.9rem; }
+  .logo em { margin: 0; padding: 3px 10px; font-size: 1rem; }
+  .tagline { font-size: 0.9rem; }
+  .place { padding: 8px 10px; gap: 2px; }
+  .place span { font-size: 0.78rem; }
+  .places { gap: 6px 8px; }
+  .menu-main .button { min-height: 44px; }
+  .menu-main .button.large { min-height: 50px; font-size: 1.15rem; }
+
+  /* A walk: the way back is at the right thumb. */
+  .walk-enter { left: auto; right: calc(20px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); transform: none; }
+}

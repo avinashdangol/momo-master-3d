@@ -1,3 +1,4 @@
+import { sideColumn } from '../core/device.js';
 import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { COOKING } from '../data/config.js';
 import { CustomerState } from '../customers/CustomerSystem.js';
@@ -8,10 +9,14 @@ import { t } from './i18n.js';
 import { MenuPanel } from './MenuPanel.js';
 import { ShopPanel } from './ShopPanel.js';
 import { SummaryPanel } from './SummaryPanel.js';
+import { WalkPanel } from './WalkPanel.js';
 
 /** A word on large screens, a picture on phones. */
 const iconButton = (name, action) => h('button', { type: 'button', class: `button small icon-button icon-${name}`, 'aria-label': t(`hud.${name}`), on: { click: action } },
   h('span', { class: 'word', text: t(`hud.${name}`) }));
+
+/** Milliseconds between two measurements of the speech bubble and the answers. */
+const MEASURE_EVERY = 250;
 
 /** All HTML on top of the 3D scene. Shows state and reports clicks. Contains no game rules. */
 export class UIManager {
@@ -26,12 +31,13 @@ export class UIManager {
     this.shop = new ShopPanel({ buy: actions.buy, close: actions.closeShop });
     this.board = new MenuPanel({ close: actions.closeBoard, shop: actions.openShop });
     this.summary = new SummaryPanel({ nextDay: actions.nextDay, shop: actions.openShop, travel: actions.travel });
+    this.walk = new WalkPanel({ back: actions.backToWork, pause: actions.pause, look: actions.look });
     this.speech = h('div', { class: 'speech', role: 'status' });
     this.label = h('div', { class: 'object-label', 'aria-hidden': 'true' });
     this.toast = h('div', { class: 'toast', role: 'status' });
     this.pops = h('div', { class: 'pops', 'aria-hidden': 'true' });
     this.loading = h('div', { class: 'warming-up', role: 'status' });
-    root.append(this.loading, this.speech, this.hud, this.label, this.pops, this.toast, this.menu, this.pause, this.summary.element, this.shop.element, this.board.element, this.settings, this.confirm);
+    root.append(this.loading, this.speech, this.hud, this.label, this.pops, this.walk.element, this.toast, this.menu, this.pause, this.summary.element, this.shop.element, this.board.element, this.settings, this.confirm);
     this.showScreen('menu');
   }
 
@@ -97,7 +103,8 @@ export class UIManager {
     const buttons = h('div', { class: 'button-row' }, this.achar, this.primary);
     const panel = h('section', { class: 'panel' }, this.replies, this.prompt, this.ingredientRow, this.sauceRow, this.extraRow, this.mixBar, this.foldBar, this.steamBar, buttons);
     this.receipt = h('section', { class: 'receipt-card', role: 'status' });
-    this.hud = h('div', { class: 'hud' }, ticket, corner, this.goalCard, this.receipt, panel);
+    this.breakButton = button(t('hud.break'), this.actions.walk, 'button small break-button');
+    this.hud = h('div', { class: 'hud' }, ticket, corner, this.breakButton, this.goalCard, this.receipt, panel);
   }
 
   #createGoals() {
@@ -154,6 +161,7 @@ export class UIManager {
     const start = h('div', { class: 'menu-main' },
       h('h1', { class: 'logo' }, h('span', { text: t('game.title') }), h('em', { text: t('game.title_suffix') })),
       h('p', { class: 'tagline', text: t('game.tagline') }),
+      this.#createPlaces(),
       (this.continueButton = button('', this.actions.continueGame, 'button primary large')),
       (this.savedNote = h('p', { class: 'saved-note' })),
       (this.newButton = button(t('menu.start'), this.actions.start, 'button primary large')),
@@ -162,6 +170,19 @@ export class UIManager {
     this.menu = h('main', { class: 'overlay menu' }, h('div', { class: 'card menu-card' }, start, howText));
     this.howParts = { start, howText };
     howText.hidden = true;
+  }
+
+  /** The two ways to play. */
+  #createPlaces() {
+    this.placeButtons = ['street', 'basantapur'].map((id) => ({ id, element: h('button', { type: 'button', class: `place place-${id}`, 'aria-pressed': 'false', on: { click: () => this.actions.place(id) } },
+      h('strong', { text: t(`place.${id}`) }), h('span', { text: t(`place.${id}.text`) })) }));
+    this.mapCredit = h('a', { class: 'map-credit', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener', text: t('place.credit') });
+    return h('div', { class: 'places', role: 'group', 'aria-label': t('place.title') }, ...this.placeButtons.map(({ element }) => element), this.mapCredit);
+  }
+
+  showPlace(place) {
+    this.placeButtons.forEach(({ id, element }) => element.setAttribute('aria-pressed', String(id === place)));
+    this.breakButton.hidden = this.mapCredit.hidden = place !== 'basantapur';
   }
 
   #toggleHow(open) {
@@ -252,7 +273,7 @@ export class UIManager {
 
   // ---------- Showing state ----------
 
-  /** name: 'menu', 'playing', 'paused', 'shop', 'board' or 'summary' */
+  /** name: 'menu', 'playing', 'walking', 'paused', 'shop', 'board' or 'summary' */
   showScreen(name) {
     this.menu.hidden = name !== 'menu';
     this.pause.hidden = name !== 'paused';
@@ -260,8 +281,8 @@ export class UIManager {
     this.board.element.hidden = name !== 'board';
     this.summary.element.hidden = name !== 'summary';
     this.closeDialog();
-    this.speech.hidden = name === 'menu';
-    this.hud.hidden = name === 'menu';
+    this.walk.element.hidden = name !== 'walking';
+    this.speech.hidden = this.hud.hidden = name === 'menu' || name === 'walking';
     this.hud.inert = name !== 'playing';
     this.setLabel(null);
     const open = { menu: this.menu, paused: this.pause, shop: this.shop.element, board: this.board.element, summary: this.summary.element }[name];
@@ -450,16 +471,20 @@ export class UIManager {
   }
 
   moveSpeech(x, y, toTheLeft) {
-    // Measuring makes the browser lay out the page again, so it is done once for each text.
-    this.speechSize ??= { offsetWidth: this.speech.offsetWidth, offsetHeight: this.speech.offsetHeight, screen: window.innerWidth };
-    if (this.speechSize.screen !== window.innerWidth) this.speechSize = null;
-    const { offsetWidth, offsetHeight } = this.speechSize ?? this.speech;
+    if (!this.speech.classList.contains('visible')) return;
+    // Measuring makes the browser lay out the page again. Once in every frame would take a third of the time of a slow phone.
+    const now = performance.now();
+    if (!this.speechSize || now - this.speechSize.at > MEASURE_EVERY) {
+      this.speechSize = { at: now, width: this.speech.offsetWidth, height: this.speech.offsetHeight, answers: this.replies.hidden ? Infinity : this.replies.getBoundingClientRect().top };
+    }
+    const { width: offsetWidth, height: offsetHeight, answers } = this.speechSize;
     const wanted = toTheLeft ? x - offsetWidth : x;
-    const left = Math.max(8, Math.min(wanted, window.innerWidth - offsetWidth - 8));
+    // On a phone held sideways the ticket takes the left side.
+    const column = sideColumn(), left = Math.max(column ? 206 : 8, Math.min(wanted, window.innerWidth - column - offsetWidth - 8));
     // On narrow screens it moves inwards, and above the head so it does not cover the customer.
     if (left !== wanted) y -= offsetHeight + 16;
     // On low screens it stays above the answers.
-    if (!this.replies.hidden) y = Math.max(8, Math.min(y, this.replies.getBoundingClientRect().top - offsetHeight - 8));
+    y = Math.max(8, Math.min(y, answers - offsetHeight - 8));
     this.speech.classList.toggle('to-left', toTheLeft);
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }
@@ -467,7 +492,7 @@ export class UIManager {
   showSettings({ street, effects, ...switches }) {
     this.settingInputs.street.value = street * 100;
     this.settingInputs.effects.value = effects * 100;
-    Object.entries(switches).forEach(([name, on]) => { this.settingInputs[name].checked = on; });
+    Object.entries(switches).forEach(([name, on]) => { if (this.settingInputs[name]) this.settingInputs[name].checked = on; });
   }
 
   /** The goals of the day: how many are reached, and the list behind the button. */
@@ -489,7 +514,7 @@ export class UIManager {
   /** Praise that jumps out of the picture and floats away. */
   pop(text, x, y, kind = '') {
     const element = h('span', { class: `pop ${kind}`, text });
-    element.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, x))}px`;
+    element.style.left = `${Math.max(90, Math.min(window.innerWidth - sideColumn() - 90, x))}px`;
     element.style.top = `${Math.max(90, y)}px`;
     element.addEventListener('animationend', () => element.remove());
     setTimeout(() => element.remove(), 1600);

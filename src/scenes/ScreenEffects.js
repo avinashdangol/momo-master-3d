@@ -88,10 +88,10 @@ const fragmentShader = /* glsl */`
     float shine = 0.0;
     if (!sky && place.y < 0.06) {
       float puddles = smoothstep(0.38, 0.62, noise(vec3(place.xz * 0.75, 3.0)) * 0.7 + noise(vec3(place.xz * 2.6, 9.0)) * 0.3);
-      shine = place.z < -11.2 ? lake : wet * mix(0.35, 1.0, puddles);
+      shine = lake > 0.0 && place.z < -11.2 ? lake : wet * mix(0.35, 1.0, puddles);
     }
     if (shine > 0.01) {
-      float ripple = place.z < -11.2 ? 0.035 : 0.012 + 0.012 * wet;
+      float ripple = lake > 0.0 && place.z < -11.2 ? 0.035 : 0.012 + 0.012 * wet;
       vec2 wave = vec2(noise(vec3(place.xz * 7.0, time * 1.6)), noise(vec3(place.zx * 7.0, time * 1.6 + 40.0))) - 0.5;
       vec3 normal = normalize(vec3(wave.x * ripple, 1.0, wave.y * ripple));
       vec4 seen = reflection(place, reflect(sight, normal), grain);

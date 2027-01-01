@@ -2,7 +2,6 @@
 
 | Issue | Plan |
 |---|---|
-| Customers all share one body shape. Only skin, hair, clothes colour and accessories differ | More body types in Phase 8 |
 | Progress is saved only in one browser on one device | Export or online saves much later, and only with the owner's approval |
 | All sounds, including voices, engines and birds, are calculated and were never judged by ear. They may sound artificial | Feedback from players. Free recordings with a clear license could replace them |
 | Shop prices and wages were calculated, not tested by playing many days | Adjust after feedback |
@@ -16,4 +15,7 @@
 | Fog and reflections are mostly tested on one laptop with Intel UHD graphics | They switch off by themselves when the frame rate stays low |
 | Phones were only imitated on a laptop, never tested for real. Firefox and Safari were not tested | Feedback from players |
 | iPhones do not vibrate, because their browser does not offer it | None |
-| On a phone held sideways the panels leave less room for the stall than upright | Later |
+| Basantapur: outlines and places are real, but only 38 of 394 buildings have a height or floors on the map. The other heights, and how temples and the palace look, are our own simplified design | A person who knows the square should review it |
+| Basantapur: temple steps cannot be climbed, and courtyards and houses cannot be entered | Later phase |
+| Basantapur: walkers, scooters and the owner walk through each other | Later phase |
+| Basantapur: the owner cannot talk to anybody on the walk yet | Later phase |

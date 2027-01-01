@@ -118,7 +118,7 @@ test('sound settings work and are remembered', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-for (const [name, width, height] of [['phone', 390, 844], ['phone-landscape', 844, 390], ['tablet', 820, 1180], ['wide', 1920, 1080]]) {
+for (const [name, width, height] of [['phone', 390, 844], ['phone-landscape', 844, 390], ['small-phone-landscape', 667, 331], ['tablet', 820, 1180], ['wide', 1920, 1080]]) {
   test(`layout fits on ${name}`, async ({ page }) => {
     const problems = watchConsole(page);
     await page.setViewportSize({ width, height });
@@ -134,6 +134,13 @@ for (const [name, width, height] of [['phone', 390, 844], ['phone-landscape', 84
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
+    if (height < 480) {
+      // Held sideways, the buttons stand beside the counter and never on it.
+      const panel = await page.locator('.panel').boundingBox(), ticket = await page.locator('.ticket').boundingBox(), facts = await page.locator('.corner').boundingBox();
+      expect(panel.x).toBeGreaterThan(width * 0.55);
+      expect(ticket.x + ticket.width).toBeLessThan(facts.x);
+      expect(facts.y + facts.height).toBeLessThanOrEqual(panel.y);
     }
     expect(problems).toEqual([]);
   });

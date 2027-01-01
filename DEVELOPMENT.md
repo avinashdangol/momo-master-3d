@@ -3,9 +3,9 @@
 ## Current state
 
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
-- **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
+- **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara, at the roadside or in Basantapur with walks through the town. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** balancing after real play, then stock keeping and surprise events.
+- **Next milestone:** life in Basantapur (benches, lights, plants, people to talk to), then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -276,3 +276,61 @@ The project owner asked for a rating, smooth play on phones, buff momo with soup
 | First order after pressing Start on that phone | About 10 seconds in both versions |
 | Memory | About 40 MB, not growing over two orders. Two pages at once crashed when the PC had under 600 MB free |
 | Real phone | Not tested |
+
+## 2027-01-01: Cartoon people and Basantapur
+
+The project owner asked for one cartoon style for all people, and for a second way to play: the stall on the real Basantapur square, with breaks to walk around. Only free services may be used.
+
+### Added
+
+- **People:** new faces with moods, fingers, different ages, bodies, hair and clothes, and more things to do, such as eating, drinking, using a phone and paying.
+- **Two ways to play** on the start screen, remembered in the settings. The street stall is unchanged.
+- **Basantapur** from OpenStreetMap: `tools/map/build-map.mjs` makes a small file of outlines and lanes, and `src/scenes/basantapur/` builds houses, temples, the palace, its towers, shops and market stalls from it. It is loaded only when it is chosen.
+- **Walking:** `Walker.js` and `Obstacles.js` (rules, no 3D), `Explorer.js` (owner and camera), `WalkPanel.js` (keys, mouse, thumbs).
+- **Street life there:** walkers, bicycles and slow scooters follow the real lanes. No cars or buses.
+
+### How it stays fast
+
+All surfaces share one material with one layered texture, and houses are merged into blocks of about 46 metres, so each block in view is one draw call.
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The stall looked at a plain wall | It faced the nearest palace wall | Turned to the white hall and the temples, and the camera stands lower |
+| The square was grey with mist | Mist was made for a narrow street | Thinner on the square |
+| Two browser tests for loading failed | They waited for the old name of the file with the bodies | New name in the tests |
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 147 of 147 passed |
+| Browser tests | 25 of 25 passed, in groups. Two for loading failed first, see above |
+| Frame rate at 1280x720 on Intel UHD graphics, both places one after the other, one round, with other programs running | Street 31, Basantapur 43 frames per second. The goal of 45 was not reached in this round |
+| Real phone | Not tested |
+
+## 2027-01-01: Phones held sideways
+
+The project owner asked for smooth play on phones in landscape mode.
+
+- **Layout:** facts in one row at the top, the ticket at the left, all buttons in a column at the right, answers at the bottom. The camera moves the stall into the free space (`sideColumn` in `core/device.js`, `setViewOffset` in `SceneManager.js`).
+- **Full screen** when Start or Continue is pressed on a phone held sideways.
+
+### What made it slow
+
+| Cause | Fix |
+|---|---|
+| The speech bubble asked the page for its size in every frame, and the browser laid out the page again each time. This was over a third of the processor time | Measured four times a second, and the size of the picture is remembered |
+| Skin and the cloth of passers-by used one material for shapes with and without a skeleton, so the program was looked up again for every part | One material for each kind |
+| Hidden people and people out of sight were still moved | They rest until they are seen |
+
+### Test results
+
+| Check | Result |
+|---|---|
+| Imitated phone, 844x390, processor four times slower, before and after, one round of 5 seconds each | Street 19 and 41 frames per second, Basantapur 17 and 39, a walk 29 and 56. Longest pause between two pictures in the walk 255 and 47 ms |
+| Every cooking step at 844x390 and 667x331 | No button cut off, looked at in pictures |
+| `npm test` | 147 of 147 passed |
+| Browser tests | First full run 20 of 26. The other six ran out of time while a recording program kept the processor at 100 percent. To be repeated before this version goes online |
+| Real phone | Not tested. The PC's graphics chip did the drawing, so a phone with a weak one can be slower |

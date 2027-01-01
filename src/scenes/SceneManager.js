@@ -1,14 +1,19 @@
+import { sideColumn } from '../core/device.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ScreenEffects } from './ScreenEffects.js';
 import { finishReliefs, skyTexture } from './textures.js';
 
 const FOV = 34;
+/** During a walk the view is wider. */
+const WALKING_FOV = 52;
 /** World width that must stay visible, so the whole counter fits on any screen shape. */
 const VISIBLE_WIDTH = 6.1;
 const MIN_DISTANCE = 8.1;
 const TARGET = new THREE.Vector3(0, 1.62, 0);
+/** From where the camera looks at the stall. On a square it stands lower, so that the roofs behind the stall can be seen. */
 const DIRECTION = new THREE.Vector3(0.1, 0.25, 1).normalize();
+const LOW_DIRECTION = new THREE.Vector3(0.1, 0.155, 1).normalize();
 
 /** On upright phones the camera stands closer, and follows the work along the counter. */
 const CLOSE_WIDTH = 3.3;
@@ -36,8 +41,13 @@ export class SceneManager {
     this.quality = { ...QUALITY[phone ? 'phone' : 'computer'] };
     /** How much has been simplified so far. Listeners hear about every step. */
     this.level = 0;
-    this.judging = true;
     this.focus = this.focusTarget = 0;
+    /** Somebody else moves the camera, as during a walk. */
+    this.free = false;
+    /** How far one can see: in a wide square much further than in a street. */
+    this.sight = { from: 7, to: 36 };
+    this.direction = DIRECTION;
+    this.menu = true;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     // Asking for shader messages makes the page wait for the graphics card, so only do it when testing.
     this.renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug');
@@ -113,19 +123,28 @@ export class SceneManager {
   resize = () => {
     const width = window.innerWidth, height = window.innerHeight;
     if (width === 0 || height === 0) return;
+    /** In pixels of the page. Kept here, because asking the page for it in every frame makes it lay itself out again. */
+    this.size = { width, height };
     this.renderer.setSize(width, height, false);
     this.effects.setSize();
+    // On a phone held sideways a column of buttons, or the card of the start screen, covers one side. The stall moves to the other.
+    const covered = this.free ? 0 : sideColumn(), aspect = (width - covered) / height;
     this.camera.aspect = width / height;
+    if (covered) this.camera.setViewOffset(width, height, (covered / 2) * (this.menu ? -1.35 : 1), 0, width, height);
+    else this.camera.clearViewOffset();
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    const wide = THREE.MathUtils.smoothstep(this.camera.aspect, 0.55, 1);
+    const wide = THREE.MathUtils.smoothstep(aspect, 0.55, 1);
     const visible = THREE.MathUtils.lerp(CLOSE_WIDTH, VISIBLE_WIDTH, wide);
-    const distance = this.distance = Math.max(MIN_DISTANCE, visible / (2 * halfHeight * this.camera.aspect) + 0.8);
+    const distance = this.distance = Math.max(MIN_DISTANCE, visible / (2 * halfHeight * aspect) + 0.8);
     /** How far the camera may follow: not at all when the whole counter fits. */
     this.follow = 1 - wide;
     this.#placeCamera();
     // Haze belongs to the far end of the street, however far away the camera stands.
-    this.scene.fog.near = distance + 7;
-    this.scene.fog.far = distance + 36;
+    this.scene.fog.near = distance + this.sight.from;
+    this.scene.fog.far = distance + this.sight.to;
+    this.camera.fov = this.free ? WALKING_FOV : FOV;
+    this.camera.near = this.free ? 0.15 : 0.5;
+    this.camera.far = this.sight.to * 2.2 + 10;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.resizeListeners.forEach((listener) => listener(this.renderer.domElement.height));
@@ -136,8 +155,38 @@ export class SceneManager {
     this.focusTarget = x;
   }
 
+  /** A wide square or a narrow street. */
+  setSight({ from, to, low }) {
+    this.sight = { from, to };
+    this.direction = low ? LOW_DIRECTION : DIRECTION;
+    this.resize();
+  }
+
+  /** The start screen has its card on the left. */
+  setMenu(menu) {
+    if (this.menu === menu) return;
+    this.menu = menu;
+    this.resize();
+  }
+
+  /** Hands the camera over for a walk, or takes it back. */
+  setFree(free) {
+    this.free = free;
+    this.shineOn(0, 0);
+    this.resize();
+  }
+
+  /** The sun throws clear shadows only around one place. */
+  shineOn(x, z) {
+    const { sun } = this.lights;
+    sun.position.set(x - 4.5, 7.5, z + 6.5);
+    sun.target.position.set(x, 0.8, z);
+    sun.target.updateMatrixWorld();
+  }
+
   #placeCamera() {
-    this.camera.position.copy(DIRECTION).multiplyScalar(this.distance).add(TARGET);
+    if (this.free) return;
+    this.camera.position.copy(this.direction).multiplyScalar(this.distance).add(TARGET);
     this.camera.position.x += this.focus * this.follow;
     this.camera.lookAt(TARGET.x + this.focus * this.follow, TARGET.y, TARGET.z);
     this.camera.updateMatrixWorld();
@@ -145,7 +194,7 @@ export class SceneManager {
 
   /** `moving` tells whether shadows need to be redrawn. They share a few frames. One extra redraw follows after it stops. */
   render(delta, moving) {
-    if (this.follow > 0 && Math.abs(this.focus - this.focusTarget) > 0.001) {
+    if (!this.free && this.follow > 0 && Math.abs(this.focus - this.focusTarget) > 0.001) {
       this.focus = THREE.MathUtils.damp(this.focus, this.focusTarget, 4.5, delta);
       this.#placeCamera();
     }
@@ -166,11 +215,6 @@ export class SceneManager {
   }
 
   #keepSmooth(delta) {
-    if (!this.judging) {
-      this.sample = { time: 0, frames: 0 };
-      this.slowSamples = 0;
-      return;
-    }
     this.sample.time += delta;
     this.sample.frames += 1;
     if (this.sample.time < CHECK_SECONDS) return;

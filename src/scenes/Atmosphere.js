@@ -10,6 +10,8 @@ const HOURS = [
   { hour: 20, sun: [0x93a6dc, 0.75], sky: [0x7f8cc4, 0x4a3a40, 0.85], colors: [0x0a0f26, 0x141b3c, 0x232a52, 0x3a3a62], fog: 0x2f3152, lamp: 24 },
 ];
 /** Mist at certain hours: a little left from the morning, and more towards the evening. */
+/** On a wide square there is much more air between the stall and the houses. The mist is thinner there. */
+const OPEN_SQUARE = 0.3;
 const MIST = [[10, 0.5], [12.5, 0.15], [16, 0.2], [18.5, 0.6], [21, 0.7]];
 const SPLASHES = 110;
 const RAIN = { x: 9, top: 6.5, from: -9.5, to: 3.2, drops: 620, speed: 9 };
@@ -32,7 +34,8 @@ export class Atmosphere {
   }
 
   /** Tells which street gets wet and lights up. */
-  setStreet(street, stall) {
+  setStreet(street, stall, hills = null) {
+    this.hills = hills;
     this.street = street;
     this.stall = stall;
     this.view.effects.lake = street.userData.city === 'pokhara' ? 0.75 : 0;
@@ -73,10 +76,11 @@ export class Atmosphere {
     const cloudy = (a, b) => mix(a, b, share, color).lerp(grey, raining ? 0.75 : 0);
     scene.background.paint(from.colors.map((value, i) => cloudy(value, to.colors[i]).getStyle()));
     scene.fog.color.copy(cloudy(from.fog, to.fog));
+    this.hills?.color.copy(scene.fog.color).multiplyScalar(0.8).lerp(color.set(0x6f8fb0), 0.35 * Math.min(1, sun.intensity / 2.5));
     scene.environmentIntensity = 0.12 + 0.05 * sun.intensity;
 
     const after = Math.max(1, MIST.findIndex(([at]) => at >= hour)), [h1, m1] = MIST[after - 1], [h2, m2] = MIST[after];
-    this.view.effects.mist = Math.max(raining ? 0.9 : 0, THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(hour, h1, h2), h1, h2, m1, m2));
+    this.view.effects.mist = Math.max(raining ? 0.9 : 0, THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(hour, h1, h2), h1, h2, m1, m2)) * (this.hills ? OPEN_SQUARE : 1);
     // Windows and the sign light up as it gets dark.
     const dark = THREE.MathUtils.smoothstep(hour, 16.5, 19) + (raining ? 0.3 : 0);
     this.stall.signMaterial.emissiveIntensity = Math.min(1, dark) * 0.75;

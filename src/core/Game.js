@@ -15,10 +15,11 @@ import { browserStorage, SaveManager } from '../save/SaveManager.js';
 import { Atmosphere } from '../scenes/Atmosphere.js';
 import { CustomerView } from '../scenes/CustomerView.js';
 import { HANDOVER } from '../scenes/places.js';
-import { SceneManager } from '../scenes/SceneManager.js';
+import { nextFrame, SceneManager } from '../scenes/SceneManager.js';
 import { StallExtras } from '../scenes/StallExtras.js';
 import { StallScene } from '../scenes/StallScene.js';
 import { StreetLife } from '../scenes/StreetLife.js';
+import { Explorer } from '../scenes/Explorer.js';
 import { createStreet } from '../scenes/StreetScene.js';
 import { Helpers } from '../staff/Helpers.js';
 import { t } from '../ui/i18n.js';
@@ -26,7 +27,7 @@ import { UIManager } from '../ui/UIManager.js';
 import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
-import { isPhone, ScreenLock, vibrate } from './device.js';
+import { fillScreen, isPhone, ScreenLock, vibrate } from './device.js';
 import { InputManager } from './InputManager.js';
 import { Loop } from './Loop.js';
 import { PerformanceReadout } from './PerformanceReadout.js';
@@ -83,31 +84,35 @@ export class Game {
 
     this.view = new SceneManager(canvas, { phone: this.phone });
     this.stall = new StallScene();
-    this.streetLife = new StreetLife();
+    this.streetLife = this.roadside = new StreetLife();
     this.extras = new StallExtras();
     this.atmosphere = new Atmosphere(this.view);
     this.view.scene.add(this.streetLife.root, this.stall.root, this.extras.root, this.atmosphere.root);
     const { fog, reflections } = this.audio.settings;
     Object.assign(this.view.effects, { fog, reflections });
-    this.#showCity();
     this.customerView = new CustomerView(this.stall);
     this.customerView.simple = this.phone;
     this.view.scene.add(this.customerView.root);
     this.view.onSimplify((level) => {
       if (level >= 2) this.customerView.simple = true;
-      if (level >= 3) this.streetLife.traffic.limit = this.streetLife.walking.limit = 2;
+      this.sparse = level >= 3;
+      if (this.sparse) this.#thinOut(this.streetLife);
     });
     this.view.onResize((height) => this.stall.steam.setViewportHeight(height));
 
     this.ui = new UIManager(uiRoot, {
-      start: () => this.startNewGame(),
-      continueGame: () => this.play(this.save.loadProgress() ?? {}),
+      start: () => { fillScreen(); this.startNewGame(); },
+      continueGame: () => { fillScreen(); this.play(this.save.loadProgress() ?? {}); },
       confirmNew: () => this.play({}),
       settings: (change) => this.changeSettings(change),
       fullScreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}),
       menu: () => this.openMenu(),
       pause: () => this.pause(),
       resume: () => this.resume(),
+      place: (place) => this.choosePlace(place),
+      walk: () => this.takeBreak(),
+      backToWork: () => this.backToWork(),
+      look: (dx, dy) => this.explorer?.look(dx, dy),
       ingredient: (id) => this.cooking.selectIngredient(id),
       achar: (sauce) => this.cooking.addAchar(sauce),
       extra: (id) => this.cooking.addExtra(id),
@@ -129,6 +134,8 @@ export class Game {
     this.#showBusiness();
     this.ui.setMoney(this.economy.money);
     this.ui.showSettings(this.audio.settings);
+    this.ui.showPlace(this.place);
+    this.ui.walk.listen(canvas, () => this.screen === 'walking');
     this.ui.showSave(this.save.loadProgress());
     this.ui.showScreen('menu'); // After showSave, so the keyboard focus lands on a visible button.
     // Browsers allow sound only after the player does something.
@@ -148,6 +155,7 @@ export class Game {
     });
 
     this.#connectEvents();
+    this.#showCity();
     const query = new URLSearchParams(location.search);
     /** Testing aids: ?debug shows performance and opens the game to the console as `game`, and ?debug&speed=4 runs the game four times as fast. */
     this.speed = 1;
@@ -330,7 +338,8 @@ export class Game {
 
   play(progress) {
     this.economy.load(progress);
-    this.business.load(progress);
+    // Basantapur is in Kathmandu. Whoever stood in Pokhara comes back for it.
+    this.business.load(this.place === 'basantapur' ? { ...progress, city: 'kathmandu' } : progress);
     this.streak.load(progress);
     this.goals.load(progress);
     this.#showCity();
@@ -387,9 +396,9 @@ export class Game {
 
   #showSummary() {
     const { business, economy } = this;
-    const other = business.owns('pokhara') ? (business.city === 'pokhara' ? 'kathmandu' : 'pokhara') : null;
+    const other = business.owns('pokhara') && this.place === 'street' ? (business.city === 'pokhara' ? 'kathmandu' : 'pokhara') : null;
     this.ui.summary.show(this.summary, {
-      money: economy.money, city: business.city, otherCity: other,
+      money: economy.money, city: this.scene, otherCity: other,
       rankText: this.#rankText(),
       tomorrow: festivalOn(business.day) ?? (rainsOn(business.day) ? 'rain' : null),
     });
@@ -413,8 +422,8 @@ export class Game {
   /** From a place in the scene to pixels. */
   #onScreen(point) {
     point.project(this.view.camera);
-    const { clientWidth, clientHeight } = this.view.renderer.domElement;
-    return { x: ((point.x + 1) / 2) * clientWidth, y: ((1 - point.y) / 2) * clientHeight };
+    const { width, height } = this.view.size;
+    return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height };
   }
 
   #pop(text, id, kind) {
@@ -496,9 +505,68 @@ export class Game {
     this.view.refreshShadows();
   }
 
+  /** Where one plays: 'street' is the stall at the roadside, 'basantapur' the one on the square. */
+  get place() {
+    return this.audio.settings.place;
+  }
+
+  /** What is around the stall: kathmandu, pokhara or basantapur. */
+  get scene() {
+    return this.place === 'basantapur' ? 'basantapur' : this.business.city;
+  }
+
+  choosePlace(place) {
+    if (this.screen !== 'menu' || place === this.place) return;
+    this.audio.apply({ ...this.audio.settings, place });
+    this.save.saveSettings(this.audio.settings);
+    this.ui.showPlace(place);
+    this.#showCity();
+  }
+
+  /** Slow devices get by with fewer people and vehicles. */
+  #thinOut(life) {
+    life.traffic.limit = life.walking.limit = this.scene === 'basantapur' ? 5 : 2;
+  }
+
+  /** The houses of Basantapur are built the first time somebody goes there. */
+  async #openDistrict() {
+    this.ui.setLoading(true);
+    try {
+      this.districtLoading ??= import('../scenes/basantapur/district.js')
+        .then(({ createDistrict }) => createDistrict({ size: this.phone ? 256 : 512, pause: nextFrame }));
+      this.district = await this.districtLoading;
+      this.explorer ??= new Explorer(this.view.camera, this.district.obstacles);
+      if (this.scene !== 'basantapur') return;
+      this.view.scene.add(this.district.root, this.district.life.root, this.explorer.root);
+      this.street.userData.glowing.push(this.district.town.userData.material);
+      this.#useLife(this.district.life);
+      this.atmosphere.setStreet(this.street, this.stall, this.district.hills);
+      if (this.graphicsReady) await this.view.effects.compile();
+    } catch (error) {
+      // Without the town there is still the stall on an empty square.
+      console.error(error);
+      this.districtLoading = null;
+      this.ui.showToast(t('error.place'));
+    } finally {
+      this.ui.setLoading(!this.graphicsReady);
+      this.view.refreshShadows();
+    }
+  }
+
+  #useLife(life) {
+    if (this.streetLife !== life) this.streetLife.root.removeFromParent();
+    this.streetLife = life;
+    this.view.scene.add(life.root);
+    if (this.sparse) this.#thinOut(life);
+  }
+
   #showCity() {
-    const { city } = this.business;
+    const city = this.scene;
     if (this.street?.userData.city === city) return;
+    const open = city === 'basantapur';
+    this.view.setSight(open ? { from: 45, to: 190, low: true } : { from: 7, to: 36 });
+    this.district?.root.removeFromParent();
+    this.explorer?.root.removeFromParent();
     if (this.street) {
       this.view.scene.remove(this.street);
       this.street.traverse((object) => {
@@ -511,6 +579,9 @@ export class Game {
     this.street.userData.city = city;
     this.view.scene.add(this.street);
     this.atmosphere.setStreet(this.street, this.stall);
+    this.streetLife.root.visible = !open || this.streetLife !== this.roadside;
+    if (open) this.#openDistrict();
+    else this.#useLife(this.roadside);
     this.view.refreshShadows();
   }
 
@@ -577,6 +648,7 @@ export class Game {
   }
 
   openMenu() {
+    this.#endWalk();
     this.customers.stop();
     this.customerView.clear();
     this.#say(null);
@@ -585,21 +657,53 @@ export class Game {
     this.setScreen('menu');
   }
 
+  /** Leaves the stall for a walk. The day stands still, so no customer waits in vain. */
+  takeBreak() {
+    if (this.screen !== 'playing' || this.scene !== 'basantapur') return;
+    // The town could not be loaded before. Perhaps the connection is back.
+    if (!this.district?.root.parent) {
+      if (!this.districtLoading) this.#openDistrict();
+      return;
+    }
+    this.cooking.setMixing(false);
+    this.view.setFree(true);
+    this.explorer.start();
+    this.setScreen('walking');
+  }
+
+  backToWork() {
+    if (this.screen !== 'walking') return;
+    this.#endWalk();
+    this.setScreen('playing');
+  }
+
+  #endWalk() {
+    if (!this.view.free) return;
+    this.ui.walk.release();
+    this.explorer.stop();
+    this.view.setFree(false);
+    this.view.refreshShadows();
+  }
+
   pause() {
-    if (this.screen !== 'playing') return;
+    if (!['playing', 'walking'].includes(this.screen)) return;
+    this.pausedFrom = this.screen;
+    this.ui.walk.release();
     this.cooking.setMixing(false);
     this.setScreen('paused');
   }
 
   resume() {
-    if (this.screen === 'paused') this.setScreen('playing');
+    if (this.screen === 'paused') this.setScreen(this.pausedFrom);
   }
 
   setScreen(name) {
     this.screen = name;
-    this.audio.setPlaying(name === 'playing');
-    this.screenLock.set(name === 'playing');
+    const active = name === 'playing' || name === 'walking';
+    this.audio.setPlaying(active);
+    this.screenLock.set(active);
     this.hover(null);
+    this.view.setMenu(name === 'menu');
     this.ui.showScreen(name);
   }
 
@@ -646,12 +750,17 @@ export class Game {
       if (event.repeat || this.ui.closeDialog()) return true;
       if (this.screen === 'shop') this.closeShop();
       else if (this.screen === 'board') this.setScreen('playing');
-      else if (this.screen === 'playing') this.pause();
+      else if (this.screen === 'playing' || this.screen === 'walking') this.pause();
       else if (this.screen === 'paused') this.resume();
       else return false;
       return true;
     }
+    if (this.screen === 'walking') {
+      if (event.code === 'KeyB' || (event.code === 'KeyE' && this.explorer.nearStall)) return event.repeat || this.backToWork(), true;
+      return this.ui.walk.key(event.code, true);
+    }
     if (this.screen !== 'playing') return false;
+    if (event.code === 'KeyB' && !event.repeat && this.scene === 'basantapur') return this.takeBreak(), true;
     // The number keys mean ingredients, then drinks and sides, or sauces once the momos are on the plate.
     const sauce = this.cooking.stage === Stage.FINISHING ? SAUCES[Number(event.key) - 1]?.id : null;
     if (sauce && this.business.sauces.includes(sauce) && !event.repeat) return this.cooking.addAchar(sauce), true;
@@ -671,6 +780,7 @@ export class Game {
   }
 
   keyUp(event) {
+    if (this.screen === 'walking') return this.ui.walk.key(event.code, false);
     if (!this.#isMainKey(event)) return false;
     this.cooking.setMixing(false);
     return this.screen === 'playing';
@@ -693,7 +803,7 @@ export class Game {
       this.cooking.update(step);
       this.customers.update(step);
       this.#updateDay(step);
-      this.audio.update(step, this.streetLife.traffic.items, this.clock);
+      this.#streetSounds(step);
       this.#cookingSounds(step);
       if (!this.customers.current?.topic) this.ui.showReplies(null);
       if (this.goalTime > 0 && (this.goalTime -= step) <= 0) this.ui.showGoalCard(false);
@@ -702,10 +812,11 @@ export class Game {
       this.receiptTime = (this.receiptTime ?? 0) - step;
       if (this.receiptTime <= 0) this.ui.hideReceipt();
     }
+    if (this.screen === 'walking') this.#walk(step);
     this.stall.arrowTarget = this.#guideTarget();
     this.stall.update(step, this.cooking, this.streetLife.wind);
     this.customerView.update(step, this.customers);
-    this.streetLife.update(step);
+    this.streetLife.update(step, this.view.camera);
     this.extras.update(step, this.screen === 'playing' ? this.helpers.busy : null);
     this.atmosphere.update(step, this.clock);
     this.ui.showClock(this.clock.day, this.clock.text, this.#news());
@@ -713,8 +824,29 @@ export class Game {
     this.ui.updatePatience(this.customers);
     this.#updateSpeech();
     this.#updateLabel();
-    this.view.render(delta, step > 0 && (this.stall.isMoving || this.customerView.moving || this.extras.isMoving));
+    this.view.render(delta, step > 0 && (this.view.free || this.stall.isMoving || this.customerView.moving || this.extras.isMoving));
     this.readout?.frame();
+  }
+
+  #walk(step) {
+    const { explorer, view, ui } = this, { x, z } = explorer.walker;
+    explorer.update(step, ui.walk.wish);
+    view.shineOn(x, z);
+    this.#streetSounds(step);
+    const far = ({ at, reach }) => Math.hypot(at[0] - x, at[1] - z) - reach;
+    const sight = this.district.sights.filter((each) => far(each) < 0).sort((a, b) => far(a) - far(b))[0];
+    if (explorer.walker.speed > 1) this.walked = (this.walked ?? 0) + step;
+    ui.walk.show(explorer.nearStall, sight?.name, this.walked ?? 0);
+  }
+
+  /** On the square, vehicles can also be far away in front. Then only their distance counts. */
+  #streetSounds(step) {
+    let { items } = this.streetLife.traffic;
+    if (this.scene === 'basantapur') {
+      const { x, z } = this.view.free ? this.explorer.walker : { x: 0, z: 0 };
+      items = items.map((item) => ({ ...item, x: Math.hypot(item.x - x, item.z - z) * (item.x < x ? -1 : 1), z: 0 }));
+    }
+    this.audio.update(step, items, this.clock);
   }
 
   /** The most important thing about this moment, for the line under the clock. */
@@ -741,10 +873,10 @@ export class Game {
   }
 
   #updateSpeech() {
-    if (!this.speaker) return;
+    if (!this.speaker || this.screen === 'walking') return;
     const point = this.customerView.speechAnchor(this.speaker, this.speechPoint).project(this.view.camera);
-    const { clientWidth, clientHeight } = this.view.renderer.domElement;
-    this.ui.moveSpeech(((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight, this.speaker.seat !== null);
+    const { width, height } = this.view.size;
+    this.ui.moveSpeech(((point.x + 1) / 2) * width, ((1 - point.y) / 2) * height, this.speaker.seat !== null);
   }
 
   #guideTarget() {
@@ -763,8 +895,8 @@ export class Game {
     const id = this.stall.hovered;
     if (!id) return this.ui.setLabel(null);
     const point = this.stall.anchor(id, this.labelPoint).project(this.view.camera);
-    const { clientWidth, clientHeight } = this.view.renderer.domElement;
+    const { width, height } = this.view.size;
     const text = id.includes(':') ? t(id.replace(':', '.')) : t(id === 'steamer' && this.stall.frying ? 'object.pan' : `object.${id}`);
-    this.ui.setLabel(text, ((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight);
+    this.ui.setLabel(text, ((point.x + 1) / 2) * width, ((1 - point.y) / 2) * height);
   }
 }

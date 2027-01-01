@@ -15,7 +15,7 @@ const MIGRATIONS = {
 /** Newer counts. Saves from before they existed start at zero. */
 const LATER_COUNTS = ['streak', 'bestStreak', 'goalsReached'];
 const COUNTS = ['money', 'platesServed', 'perfectPlates', 'customersLost'];
-export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, muted: false, vibration: true, fog: true, reflections: true });
+export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, muted: false, vibration: true, fog: true, reflections: true, place: 'street' });
 
 /** Saves in the browser. A full, blocked or damaged storage must never stop the game. */
 export class SaveManager {
@@ -55,7 +55,7 @@ export class SaveManager {
     const saved = this.#read(SETTINGS_KEY) ?? {};
     const volume = (name) => (saved[name] >= 0 && saved[name] <= 1 ? Number(saved[name]) : DEFAULT_SETTINGS[name]);
     const choice = (name) => (typeof saved[name] === 'boolean' ? saved[name] : heavy);
-    return { street: volume('street'), effects: volume('effects'), muted: saved.muted === true, vibration: saved.vibration !== false, fog: choice('fog'), reflections: choice('reflections') };
+    return { street: volume('street'), effects: volume('effects'), muted: saved.muted === true, vibration: saved.vibration !== false, fog: choice('fog'), reflections: choice('reflections'), place: saved.place === 'basantapur' ? 'basantapur' : 'street' };
   }
 
   saveSettings(settings) {

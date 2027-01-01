@@ -12,7 +12,14 @@
 
 ![The second stall, by the lake in Pokhara](docs/pokhara.png)
 
-A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. Each day runs from 10:00 to 21:00, about five minutes. Spend what you earn on upgrades, new momo, helpers and a second stall in Pokhara. See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
+A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. Each day runs from 10:00 to 21:00, about five minutes. Spend what you earn on upgrades, new momo, helpers and a second stall in Pokhara.
+
+**Two ways to play**, chosen on the start screen. Money, upgrades and the menu are shared.
+
+- **Street stall:** the stall at a busy road with cars, buses and scooters.
+- **Basantapur:** the same stall on the old square of Kathmandu, built from the OpenStreetMap map. Take a break from cooking, walk through the lanes between the temples, and come back to work. The day stands still while you walk.
+
+See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ## Requirements
 
@@ -57,10 +64,13 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Goals of the day | Goals button | `Tab` and `Enter` |
 | Shop | Shop button | `Tab` and `Enter` |
 | Pause and resume | Pause button | `Esc` |
+| Basantapur: take a break, go back to work | "Take a break", "Back to the stall" | `B`. Near the stall also `E` |
+| Basantapur: walk | On a touch screen: left thumb | `W` `A` `S` `D` or arrow keys, `Shift` to run |
+| Basantapur: look around | Drag with the mouse or the right thumb | |
 
 **Settings**, in the main menu and the pause menu, has the volume, vibration, full screen, and the switches for fog and reflections, which start switched off on phones. Turn those two off first if the game is slow.
 
-**On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app.
+**On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app. Upright and sideways both work. Sideways you see the whole counter, with the buttons under your right thumb, and pressing Start fills the screen (not on iPhones, where the home-screen icon does that).
 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
@@ -95,10 +105,11 @@ tests/
   unit/      Rule tests (Vitest)
   e2e/       Browser tests (Playwright)
 tools/people/  Sculpts the customers' bodies
+tools/map/     Turns OpenStreetMap data into src/assets/basantapur.json, and shows the town without the game
 docs/        Testing notes and known issues
 ```
 
-**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, daily goals and titles in `src/data/goals.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
+**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, daily goals and titles in `src/data/goals.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, temples, towers and shop signs of Basantapur in `src/data/basantapur.js`, and texts in `src/data/locales/en.json`.
 
 ## Troubleshooting
 

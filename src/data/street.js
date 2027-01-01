@@ -36,3 +36,37 @@ export const PASSERSBY = [
   { who: 'Dipak', accessory: 'beanie', shirt: 1, speed: 1.25 },
   { who: 'Rohan', accessory: 'tie', shirt: 1, speed: 1.5 },
 ];
+
+/** What moves through Basantapur. Cars and buses do not drive here, because the real lanes around the square are for people on foot. */
+export const BASANTAPUR_VEHICLES = VEHICLES.filter(({ type }) => type === 'scooter' || type === 'bicycle').map((vehicle) => ({ ...vehicle, speed: vehicle.speed * 0.72 }));
+export const BASANTAPUR_PASSERSBY = [
+  ...PASSERSBY,
+  { who: 'Mina', accessory: null, shirt: 2, speed: 0.8 },
+  { who: 'Asmita', accessory: 'backpack', shirt: 1, speed: 1.3 },
+  { who: 'Bikash', accessory: null, shirt: 2, speed: 1.35 },
+  { who: 'Sarita', accessory: null, shirt: 1, speed: 1.1 },
+  { who: 'Pema', accessory: null, shirt: 0, speed: 1.2 },
+  { who: 'Prakash', accessory: 'topi', shirt: 0, speed: 1 },
+];
+
+/** Ways through Basantapur, in metres from the middle of the map: x to the east, y to the south. */
+const GANGA_PATH = [[128, 63], [88, 63], [60, 63.5], [33, 58.5], [-8, 54], [-40, 46.5], [-50, 43]];
+const TO_THE_PALACE_GATE = [[-50, 43], [-50, 22], [-45, 5], [-39, -8], [-22, -28.5], [2, -52.5], [22, -72.5], [36, -83], [47, -93], [58, -103]];
+const beside = (points, by) => points.map(([x, y], i) => {
+  const [ax, ay] = points[Math.max(0, i - 1)], [bx, by2] = points[Math.min(points.length - 1, i + 1)], length = Math.hypot(bx - ax, by2 - ay);
+  return [x - ((by2 - ay) / length) * by, y + ((bx - ax) / length) * by];
+});
+const whole = [...GANGA_PATH, ...TO_THE_PALACE_GATE.slice(1)];
+export const BASANTAPUR_ROUTES = {
+  walking: [
+    { points: beside(whole, 1.1), gap: 0.8, pause: [3, 9] },
+    { points: beside(whole, -1.1).reverse(), gap: 0.8, pause: [3, 9] },
+    { points: [[52, 104], [51, 84], [48, 66], [30, 60], [2, 56]], gap: 0.8, pause: [5, 14] },
+    { points: [[-36, 66], [-10, 69], [18, 70], [34, 64], [50, 61], [90, 62]], gap: 0.8, pause: [5, 14] },
+  ],
+  // On the left, as everywhere in Nepal.
+  riding: [
+    { points: beside(whole, -0.1), gap: 1.4, pause: [5, 16] },
+    { points: [[50.6, 104], [50, 84], [47, 65.5], [30, 59.5], [-8, 53], [-40, 45.5], [-49, 42], [-49, 24]], gap: 1.4, pause: [9, 24] },
+  ],
+};
