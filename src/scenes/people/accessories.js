@@ -27,6 +27,7 @@ export function dress(person, accessory, build, add) {
   } else if (accessory === 'topi') {
     // Everyday Nepali cap with a simple woven pattern.
     const cap = new THREE.Group();
+    cap.name = 'cap';
     cap.position.set(0, 0.058, -0.016);
     cap.rotation.set(-0.12, 0, 0.05);
     cap.scale.set(1.13, 1.13, 1.26);

@@ -61,15 +61,12 @@ export class StreetSounds {
     const seen = new Set();
     for (const vehicle of vehicles) {
       seen.add(vehicle.id);
+      // The street and the square both count their vehicles from the start, so the same number can mean another one.
+      if (this.running.has(vehicle.id) && this.running.get(vehicle.id).engine !== vehicle.variant.engine) this.#silence(vehicle.id);
       if (!this.running.has(vehicle.id)) this.running.set(vehicle.id, this.#start(vehicle));
       this.#follow(this.running.get(vehicle.id), vehicle, delta, now);
     }
-    for (const [id, { loop }] of this.running) {
-      if (seen.has(id)) continue;
-      loop?.source.stop();
-      loop?.side.disconnect();
-      this.running.delete(id);
-    }
+    for (const id of this.running.keys()) if (!seen.has(id)) this.#silence(id);
     this.nextBird -= delta;
     if (this.nextBird <= 0) {
       if (!night && !raining) this.#bird();
@@ -77,10 +74,17 @@ export class StreetSounds {
     }
   }
 
+  #silence(id) {
+    const { loop } = this.running.get(id);
+    loop?.source.stop();
+    loop?.side.disconnect();
+    this.running.delete(id);
+  }
+
   #start({ variant, x }) {
     const loop = variant.engine && this.#loop(this.engines.get(variant.engine), 0, 1400, Math.max(-1, Math.min(1, x / 9)), Math.random());
     // Some drivers use the horn once, somewhere along the way. Cyclists ring a bell.
-    return { loop, hornAt: Math.random() < 0.3 ? (Math.random() - 0.5) * 14 : null };
+    return { loop, engine: variant.engine, hornAt: Math.random() < 0.3 ? (Math.random() - 0.5) * 14 : null };
   }
 
   #follow(sound, { variant, x, z, direction, speed }, delta, now) {
@@ -88,7 +92,7 @@ export class StreetSounds {
     const near = 1 / (1 + (x / 4.5) ** 2) * (z > -6 ? 1 : 0.75);
     if (sound.loop) {
       const { source, gain, side } = sound.loop;
-      gain.gain.setTargetAtTime(ENGINE_VOLUME[variant.engine] * near, now, 0.08);
+      gain.gain.setTargetAtTime(ENGINE_VOLUME[variant.engine] * near * (variant.quiet ?? 1), now, 0.08);
       side.pan.setTargetAtTime(pan, now, 0.08);
       // Slower means lower. Going away also sounds slightly lower than coming closer.
       const away = Math.max(-1, Math.min(1, (x * direction) / 3));

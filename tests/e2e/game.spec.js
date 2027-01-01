@@ -172,6 +172,7 @@ test.describe('on a phone, with touch only', () => {
   test('a whole plate can be made, with neat folds', async ({ page }) => {
     const problems = watchConsole(page);
     await page.goto('/?debug');
+    await page.getByRole('button', { name: 'Play upright' }).tap();
     await page.getByRole('button', { name: 'Start game' }).tap();
     await waitForOrder(page);
     // Everything that can be pressed is large enough for a fingertip.

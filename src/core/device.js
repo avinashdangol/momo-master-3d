@@ -38,7 +38,21 @@ export class ScreenLock {
 const sideways = window.matchMedia('(max-height: 480px) and (orientation: landscape)');
 export const sideColumn = () => (sideways.matches ? 268 : 0);
 
-/** A phone held sideways has little height, and the bars of the browser take a part of it. iPhones do not offer this. */
-export function fillScreen() {
-  if (sideColumn() && isPhone() && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+const upright = window.matchMedia('(orientation: portrait)');
+/** The game is made for a phone held sideways. */
+export const isUpright = () => isPhone() && upright.matches;
+export const onTurn = (listener) => upright.addEventListener('change', listener);
+
+/** Android can turn the picture by itself, but only on the full screen. iPhones do not offer this. */
+export const canTurn = () => Boolean(document.fullscreenEnabled && screen.orientation?.lock);
+
+/** Fills the screen of a phone, because the bars of the browser take a part of its little height, and keeps it in landscape. Only works right after a touch. */
+export async function fillScreen() {
+  if (!isPhone() || !document.fullscreenEnabled) return;
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await screen.orientation?.lock?.('landscape');
+  } catch {
+    // Not every browser allows it. Then the player turns the phone.
+  }
 }

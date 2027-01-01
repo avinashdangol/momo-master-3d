@@ -11,6 +11,8 @@ const WALKING_FOV = 52;
 const VISIBLE_WIDTH = 6.1;
 const MIN_DISTANCE = 8.1;
 const TARGET = new THREE.Vector3(0, 1.62, 0);
+/** The lamp under the roof of the stall. */
+const LAMP = [0, 2.55, 0.35];
 /** From where the camera looks at the stall. On a square it stands lower, so that the roofs behind the stall can be seen. */
 const DIRECTION = new THREE.Vector3(0.1, 0.25, 1).normalize();
 const LOW_DIRECTION = new THREE.Vector3(0.1, 0.155, 1).normalize();
@@ -109,7 +111,7 @@ export class SceneManager {
     this.scene.add(sun, sun.target);
 
     const lamp = new THREE.PointLight(0xffb45e, 9, 7, 1.8);
-    lamp.position.set(0, 2.55, 0.35);
+    lamp.position.set(...LAMP);
     this.scene.add(lamp);
     /** Their colour and strength follow the time of day. */
     this.lights = { sky, sun, lamp };
@@ -173,6 +175,7 @@ export class SceneManager {
   setFree(free) {
     this.free = free;
     this.shineOn(0, 0);
+    this.lights.lamp.position.set(...LAMP);
     this.resize();
   }
 

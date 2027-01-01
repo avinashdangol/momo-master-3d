@@ -176,9 +176,16 @@ export class ScreenEffects {
   async compile() {
     // Shaders are different when they draw into a texture, so prepare the kind that will be used.
     this.renderer.setRenderTarget(this.active ? this.target : null);
-    const scene = this.renderer.compileAsync(this.scene, this.camera);
+    const materials = this.renderer.compile(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
-    await Promise.all([scene, this.active && this.renderer.compileAsync(this.pass, this.camera)]);
+    if (this.active) this.renderer.compile(this.pass, this.camera).forEach((material) => materials.add(material));
+    // The ready-made compileAsync asks forever about a program that was thrown away meanwhile,
+    // which happens when the player changes the place while it is still being prepared.
+    const waits = (material) => {
+      const program = this.renderer.properties.get(material).currentProgram;
+      return program?.program !== undefined && !program.isReady();
+    };
+    while ([...materials].some(waits)) await new Promise((done) => setTimeout(done, 10));
   }
 
   render(delta) {

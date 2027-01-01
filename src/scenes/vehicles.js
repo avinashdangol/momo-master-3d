@@ -6,7 +6,7 @@ const LIGHT = 0xffe9b0, TAIL = 0xa81c12;
 const v = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 
 /** Collects coloured shapes and joins them into one mesh, so every vehicle costs one draw call. All face +x. */
-class Builder {
+export class Builder {
   parts = [];
 
   add(geometry, color, x = 0, y = 0, z = 0) {
@@ -71,6 +71,8 @@ class Builder {
 
   /** A person sitting on a two-wheeler. Points are the hip, the hands and the feet, seen from the side. */
   rider({ hip, hands, feet, knee, lean = 0.12, shirt, helmet }) {
+    // The owner's own vehicle stands there without anybody on it.
+    if (shirt === undefined) return this;
     const neck = v(hip[0] + lean, hip[1] + 0.52);
     this.bar(v(hip[0], hip[1] + 0.06), v(neck.x, neck.y - 0.1), 0.145, shirt, 14);
     this.bar(neck.clone().setY(neck.y - 0.04), v(neck.x + 0.01, neck.y + 0.08), 0.052, SKIN);
@@ -117,6 +119,26 @@ const MODELS = {
     b.ball(0.2, paint, 0.62, 0.34, 0, [1, 0.72, 0.45]);
     for (const side of [-1, 1]) b.bar(v(0.42, 1.02, side * 0.2), v(0.36, 1.18, side * 0.26), 0.01, DARK).ball(0.05, GLASS, 0.36, 1.2, side * 0.26, [0.4, 1, 1]);
     b.rider({ hip: [-0.32, 0.86], hands: [0.38, 1.05], knee: [[0.12, 0.84]], feet: [[0.14, 0.38]], shirt, helmet });
+  },
+
+  /** Smooth, with a flat floor and a strip of light instead of a round lamp. */
+  electric(b, { paint }) {
+    const trim = 0x1f8f7a;
+    for (const x of [-0.6, 0.62]) {
+      tyre(b, 0.22, x, 0.05);
+      b.add(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 18).rotateX(Math.PI / 2), DARK, x, 0.22, 0);
+      b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 12).rotateX(Math.PI / 2), trim, x, 0.22, 0);
+    }
+    b.profile([[-0.84, 0.56], [-0.78, 0.7], [-0.08, 0.68], [-0.06, 0.3], [-0.3, 0.26], [-0.5, 0.46]], 0.3, paint, 0.06);
+    b.profile([[-0.1, 0.22], [-0.1, 0.29], [0.32, 0.29], [0.44, 0.24]], 0.36, DARK, 0.02);
+    b.profile([[0.28, 0.27], [0.42, 0.62], [0.38, 0.98], [0.47, 1], [0.58, 0.62], [0.46, 0.25]], 0.34, paint, 0.05);
+    b.profile([[-0.8, 0.68], [-0.74, 0.77], [-0.06, 0.75], [-0.04, 0.68]], 0.27, 0x6b3a22, 0.03);
+    b.bar(v(0.62, 0.24), v(0.45, 0.98), 0.032, DARK);
+    b.bar(v(0.38, 1.03, -0.28), v(0.38, 1.03, 0.28), 0.021, DARK);
+    b.box(0.03, 0.03, 0.26, LIGHT, 0.555, 0.8).box(0.03, 0.035, 0.24, TAIL, -0.855, 0.63);
+    b.box(0.34, 0.03, 0.36, trim, -0.44, 0.5).box(0.06, 0.09, 0.13, GLASS, 0.4, 1.07);
+    b.ball(0.18, paint, 0.62, 0.34, 0, [1, 0.5, 0.42]);
+    for (const side of [-1, 1]) b.bar(v(0.4, 1.03, side * 0.19), v(0.36, 1.17, side * 0.25), 0.009, DARK).ball(0.046, GLASS, 0.36, 1.19, side * 0.25, [0.4, 1, 1]);
   },
 
   bicycle(b, { paint, shirt }) {

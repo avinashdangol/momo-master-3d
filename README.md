@@ -19,7 +19,9 @@ A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, J
 **Two ways to play**, chosen on the start screen. Money, upgrades and the menu are shared.
 
 - **Street stall:** the stall at a busy road with cars, buses and scooters.
-- **Basantapur:** the same stall on the old square of Kathmandu, built from the OpenStreetMap map. Take a break from cooking, walk through the lanes between the temples, and come back to work. The day stands still while you walk.
+- **Basantapur:** the same stall on the old square of Kathmandu, built from the OpenStreetMap map. Take a break from cooking, walk through the lanes between the temples, and come back to work. Go on foot, or take your own bicycle, scooter or electric scooter, and rest on one of the benches. The day stands still while you are out.
+
+**After work** you can go out and relax too: press "Go out and relax" when a day at either Kathmandu stall is done.
 
 See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
@@ -67,12 +69,16 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Shop | Shop button | `Tab` and `Enter` |
 | Pause and resume | Pause button | `Esc` |
 | Basantapur: take a break, go back to work | "Take a break", "Back to the stall" | `B`. Near the stall also `E` |
-| Basantapur: walk | On a touch screen: left thumb | `W` `A` `S` `D` or arrow keys, `Shift` to run |
-| Basantapur: look around | Drag with the mouse or the right thumb | |
+| Choose how to go | Tap a picture | `1` bicycle, `2` scooter, `3` electric scooter, `4` on foot |
+| Walk | On a touch screen: the arrow buttons, or the left thumb on the picture. Hold the up arrow to run | `W` `A` `S` `D` or arrow keys, `Shift` to run |
+| Ride | Left and right arrows steer, up goes, down brakes and then reverses | `W` goes, `S` brakes, `A` and `D` steer |
+| Get on or off | "Get off", or "Ride" next to your vehicle | `R` |
+| Rest on a bench | "Sit down and relax", in the gold ring | `E` |
+| Look around | Drag with the mouse or the right thumb | |
 
 **Settings**, in the main menu and the pause menu, has the volume, vibration, full screen, and the switches for fog and reflections, which start switched off on phones. Turn those two off first if the game is slow.
 
-**On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app. Upright and sideways both work. Sideways you see the whole counter, with the buttons under your right thumb, and pressing Start fills the screen (not on iPhones, where the home-screen icon does that).
+**On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app. Hold the phone sideways: you see the whole counter, with the buttons under your right thumb. When it is upright, the game asks you to turn it, and "Turn and play" turns the picture by itself on Android. iPhones do not let a page do that, so turn the phone by hand, or choose "Play upright".
 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
@@ -93,8 +99,8 @@ src/
   customers/ Who comes, what they order, patience and seats (no 3D code)
   economy/   Money, purchases and the end of the day
   staff/     What the cook and the waiter do
-  world/     Clock, rush hour, weather and festivals (no 3D code)
-  progress/  Goals of the day, titles and perfect plates in a row
+  world/     Clock, rush hour, weather, festivals, walking and riding (no 3D code)
+  progress/  Goals of the day, titles, perfect plates in a row, and rest
   save/      Saved progress and settings
   audio/     Sound effects and street sounds, made by code
   street/    How traffic and passers-by move (no 3D code)
@@ -111,7 +117,7 @@ tools/map/     Turns OpenStreetMap data into src/assets/basantapur.json, and sho
 docs/        Testing notes and known issues
 ```
 
-**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, daily goals and titles in `src/data/goals.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, temples, towers and shop signs of Basantapur in `src/data/basantapur.js`, and texts in `src/data/locales/en.json`.
+**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, daily goals and titles in `src/data/goals.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, temples, towers and shop signs of Basantapur in `src/data/basantapur.js`, speeds of the vehicles, the benches and what a rest is worth in `src/data/rides.js`, and texts in `src/data/locales/en.json`.
 
 ## Troubleshooting
 

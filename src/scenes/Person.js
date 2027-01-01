@@ -4,7 +4,7 @@ import { COLOR } from './palette.js';
 import { dress, glasses, shawl } from './people/accessories.js';
 import { bodyShapes } from './people/bodyShapes.js';
 import { fit, isShared } from './people/fit.js';
-import { FINGERS, HIP, JOINTS, SIDES, SPREAD } from './people/joints.js';
+import { ANKLE_Y, FINGERS, HIP, HIP_Y, JOINTS, KNEE_Y, SIDES, SPINE_Y, SPREAD } from './people/joints.js';
 import { GRIPS, MOODS } from './people/moods.js';
 import { PROPS, createGlass, createProp } from './people/props.js';
 import { pointHand, reachFor } from './people/reach.js';
@@ -29,6 +29,7 @@ function keepShade(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
 }
 
+const THIGH = HIP_Y - KNEE_Y, SHIN = KNEE_Y - ANKLE_Y;
 /** Where hands go, measured from the waist. */
 const ELBOW_OUT = v(0.75, -0.65, -0.1), ELBOW_DOWN = v(0.4, -1, 0.05);
 const target = new THREE.Vector3(), direction = new THREE.Vector3(), pole = new THREE.Vector3();
@@ -226,7 +227,7 @@ export class Person {
    * walk, sit, carry (a plate), bite, wave, talk, phone, drink, hot (too hot to eat), pay.
    * look: [left or right, up or down] in radians. mood: a name from moods.js.
    */
-  pose({ time, walk = 0, stride = 0, sit = 0, carry = 0, bite = 0, wave = 0, talk = 0, phone = 0, drink = 0, hot = 0, pay = 0, look = null, mood = 'okay', chewing = false, restless = false }) {
+  pose({ time, walk = 0, stride = 0, sit = 0, carry = 0, bite = 0, wave = 0, talk = 0, phone = 0, drink = 0, hot = 0, pay = 0, look = null, mood = 'okay', chewing = false, restless = false, ride = null }) {
     const delta = clamp(time - this.clock, 0, 0.1);
     this.clock = time;
     const stand = (1 - walk) * (1 - sit);
@@ -247,15 +248,35 @@ export class Person {
       ankle.rotation.x = lerp(swing * 0.45 - bend * 0.35 + Math.max(0, Math.sin(phase)) * 0.22 * walk, i ? -0.12 : 0.08, sit);
     });
 
-    this.#moveArms({ time, walk, stride, sit, carry, bite, wave, talk, phone, drink, hot, pay, delta });
+    if (ride) this.#sitOn(ride);
+    this.#moveArms({ time, walk, stride, sit, carry, bite, wave, talk, phone, drink, hot, pay, delta, ride });
 
     if (this.served) {
       this.served.plate.position.set(0, lerp(1.1, 0.75, sit) / this.height, lerp(0.36, 0.5, sit) / this.height);
     }
     this.#moveHead({ time, sit, bite, talk, phone, drink, hot, look, mood, chewing, restless, delta, elder });
+    // The eyes stay on the road, however far the back leans forward.
+    if (ride) this.head.rotation.x -= ride.lean * 0.85;
   }
 
-  #moveArms({ time, walk, stride, sit, carry, bite, wave, talk, phone, drink, hot, pay, delta }) {
+  /** On a bicycle or a scooter. `hip` and `feet` are [forward, up] in metres from where the vehicle stands. */
+  #sitOn({ hip: [forward, up], feet, lean }) {
+    const size = this.height;
+    this.body.position.set(0, up / size, forward / size);
+    this.body.rotation.set(0, 0, 0);
+    this.spine.rotation.set(lean, 0, 0);
+    this.legs.forEach(({ hip, knee, ankle }, i) => {
+      const ahead = (feet[i][0] - forward) / size, down = (up - feet[i][1]) / size - (HIP - HIP_Y);
+      const far = clamp(Math.hypot(ahead, down), 0.2, (THIGH + SHIN) * 0.999);
+      const bend = Math.PI - Math.acos(clamp((THIGH ** 2 + SHIN ** 2 - far ** 2) / (2 * THIGH * SHIN), -1, 1));
+      const thigh = Math.atan2(ahead, down) + Math.acos(clamp((THIGH ** 2 + far ** 2 - SHIN ** 2) / (2 * THIGH * far), -1, 1));
+      hip.rotation.set(-thigh, 0, (i ? 1 : -1) * 0.1);
+      knee.rotation.x = bend;
+      ankle.rotation.x = thigh - bend;
+    });
+  }
+
+  #moveArms({ time, walk, stride, sit, carry, bite, wave, talk, phone, drink, hot, pay, delta, ride }) {
     this.arms.forEach((arm, i) => {
       const side = i ? 1 : -1, { shoulder, elbow, hand, fingers } = arm;
       const swing = Math.sin(stride + i * Math.PI) * 0.46 * walk;
@@ -268,6 +289,14 @@ export class Person {
         reachFor(arm, target.set(x * side, y, z), pole, amount);
       };
       const point = (along, thumb, amount) => pointHand(arm, direction.set(along[0] * side, along[1], along[2]), pole.set(thumb[0] * side, thumb[1], thumb[2]), amount);
+      if (ride) {
+        // From the vehicle to the waist, which leans forward.
+        const size = this.height, y = (ride.hands[1] - ride.hip[1]) / size - (SPINE_Y - HIP), z = (ride.hands[2] - ride.hip[0]) / size;
+        const cos = Math.cos(ride.lean), sin = Math.sin(ride.lean);
+        go(ride.hands[0] / size, y * cos + z * sin, z * cos - y * sin, 1, ELBOW_OUT);
+        point([-0.12, -0.35, 1], [-1, 0.1, 0], 1);
+        grip = 'hold';
+      }
       const rest = sit * (1 - carry);
       // Resting on the table, one hand on each side of the plate.
       go(0.2, 0.2, 0.33, rest);

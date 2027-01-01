@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 /** Joint positions in metres. The arms are sculpted slightly spread, so they do not stick to the body. */
 export const HIP = 0.9, HIP_X = 0.086, HIP_Y = 0.87, KNEE_Y = 0.46, ANKLE_Y = 0.075;
-const SHOULDER_X = 0.168, SHOULDER_Y = 1.4, UPPER_ARM = 0.27, FOREARM = 0.25, HEAD_Y = 1.665, SPINE_Y = 0.95;
+const SHOULDER_X = 0.168, SHOULDER_Y = 1.4, UPPER_ARM = 0.27, FOREARM = 0.25, HEAD_Y = 1.665;
+export const SPINE_Y = 0.95;
 export const SPREAD = 0.62;
 export const SIDES = [-1, 1];
 

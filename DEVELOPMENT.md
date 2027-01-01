@@ -3,9 +3,9 @@
 ## Current state
 
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
-- **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara, at the roadside or in Basantapur with walks through the town. Everything is saved.
+- **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara, at the roadside or in Basantapur with walks, rides and rests in the town. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** life in Basantapur (benches, lights, plants, people to talk to), then balancing after real play.
+- **Next milestone:** own characters and traditional dress, customers who speak Nepali, open shops in Basantapur, then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 

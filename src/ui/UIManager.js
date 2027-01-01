@@ -1,4 +1,4 @@
-import { sideColumn } from '../core/device.js';
+import { canTurn, sideColumn } from '../core/device.js';
 import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { COOKING } from '../data/config.js';
 import { CustomerState } from '../customers/CustomerSystem.js';
@@ -30,14 +30,15 @@ export class UIManager {
     this.#buildConfirm();
     this.shop = new ShopPanel({ buy: actions.buy, close: actions.closeShop });
     this.board = new MenuPanel({ close: actions.closeBoard, shop: actions.openShop });
-    this.summary = new SummaryPanel({ nextDay: actions.nextDay, shop: actions.openShop, travel: actions.travel });
-    this.walk = new WalkPanel({ back: actions.backToWork, pause: actions.pause, look: actions.look });
+    this.summary = new SummaryPanel({ nextDay: actions.nextDay, shop: actions.openShop, travel: actions.travel, goOut: actions.goOut });
+    this.walk = new WalkPanel({ back: actions.backToWork, pause: actions.pause, look: actions.look, act: actions.act, ride: actions.ride, guide: actions.nextGoal });
     this.speech = h('div', { class: 'speech', role: 'status' });
     this.label = h('div', { class: 'object-label', 'aria-hidden': 'true' });
     this.toast = h('div', { class: 'toast', role: 'status' });
     this.pops = h('div', { class: 'pops', 'aria-hidden': 'true' });
     this.loading = h('div', { class: 'warming-up', role: 'status' });
     root.append(this.loading, this.speech, this.hud, this.label, this.pops, this.walk.element, this.toast, this.menu, this.pause, this.summary.element, this.shop.element, this.board.element, this.settings, this.confirm);
+    this.#buildTurn(root);
     this.showScreen('menu');
   }
 
@@ -155,7 +156,7 @@ export class UIManager {
   #buildMenu() {
     const howText = h('div', { class: 'how' },
       h('h2', { text: t('how.title') }),
-      h('ol', {}, ...[1, 2, 3, 4, 5, 6, 7].map((n) => h('li', { text: t(`how.${n}`) }))),
+      h('ol', {}, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('li', { text: t(`how.${n}`) }))),
       h('p', { text: t('how.controls') }),
       button(t('how.close'), () => this.#toggleHow(false)));
     const start = h('div', { class: 'menu-main' },
@@ -237,6 +238,20 @@ export class UIManager {
     this.confirm = this.#dialog(t('confirm.title'), h('p', { text: t('confirm.text') }),
       button(t('confirm.no'), () => this.closeDialog(), 'button primary'),
       button(t('confirm.yes'), this.actions.confirmNew));
+  }
+
+  /** Asks to hold the phone sideways. Nobody is locked out, for example with a phone that is fixed upright. */
+  #buildTurn(root) {
+    const turn = button(t('turn.go'), this.actions.turn, 'button primary');
+    turn.hidden = !canTurn();
+    this.turn = h('div', { class: 'overlay turn', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('turn.title') },
+      h('div', { class: 'card' }, h('i', { class: 'turn-phone', 'aria-hidden': 'true' }), h('h2', { text: t('turn.title') }), h('p', { text: t('turn.text') }), turn, button(t('turn.anyway'), this.actions.stayUpright)));
+    this.turn.hidden = true;
+    root.append(this.turn);
+  }
+
+  askTurn(ask) {
+    this.turn.hidden = !ask;
   }
 
   #dialog(title, ...content) {

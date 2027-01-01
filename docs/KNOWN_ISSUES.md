@@ -14,8 +14,10 @@
 | Reflections show only what is in the picture, so the lower parts of some mirror images are missing | Normal for this technique |
 | Fog and reflections are mostly tested on one laptop with Intel UHD graphics | They switch off by themselves when the frame rate stays low |
 | Phones were only imitated on a laptop, never tested for real. Firefox and Safari were not tested | Feedback from players |
+| iPhones cannot be turned to landscape by a page. The game asks the player to turn the phone | None, their browser does not offer it |
+| The evening trip starts only from the two Kathmandu stalls, not from Pokhara | Later, with a lakeside of its own |
 | iPhones do not vibrate, because their browser does not offer it | None |
 | Basantapur: outlines and places are real, but only 38 of 394 buildings have a height or floors on the map. The other heights, and how temples and the palace look, are our own simplified design | A person who knows the square should review it |
 | Basantapur: temple steps cannot be climbed, and courtyards and houses cannot be entered | Later phase |
-| Basantapur: walkers, scooters and the owner walk through each other | Later phase |
+| Basantapur: walkers and the owner walk through each other. The owner's vehicle slows down near people, but does not stop | Later phase |
 | Basantapur: the owner cannot talk to anybody on the walk yet | Later phase |

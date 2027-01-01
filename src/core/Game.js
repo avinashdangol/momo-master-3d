@@ -6,9 +6,11 @@ import { CUSTOMERS } from '../data/config.js';
 import { DAY } from '../data/day.js';
 import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { REPLIES } from '../data/replies.js';
+import { RIDES } from '../data/rides.js';
 import { Business } from '../economy/Business.js';
 import { EconomyManager } from '../economy/EconomyManager.js';
 import { Goals } from '../progress/Goals.js';
+import { Rest } from '../progress/Rest.js';
 import { Streak } from '../progress/Streak.js';
 import { RANK_TIPS, RANKS } from '../data/goals.js';
 import { browserStorage, SaveManager } from '../save/SaveManager.js';
@@ -27,7 +29,7 @@ import { UIManager } from '../ui/UIManager.js';
 import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
-import { fillScreen, isPhone, ScreenLock, vibrate } from './device.js';
+import { fillScreen, isPhone, isUpright, onTurn, ScreenLock, vibrate } from './device.js';
 import { InputManager } from './InputManager.js';
 import { Loop } from './Loop.js';
 import { PerformanceReadout } from './PerformanceReadout.js';
@@ -68,6 +70,7 @@ export class Game {
     // Before everything else that listens, so the row already counts the plate that is being served.
     this.streak = new Streak(this.bus);
     this.goals = new Goals(this.bus, this.streak);
+    this.rest = new Rest(this.bus);
     this.phone = isPhone();
     this.screenLock = new ScreenLock();
     this.screen = 'menu';
@@ -113,6 +116,12 @@ export class Game {
       walk: () => this.takeBreak(),
       backToWork: () => this.backToWork(),
       look: (dx, dy) => this.explorer?.look(dx, dy),
+      act: () => this.act(),
+      ride: (id) => this.ride(id),
+      nextGoal: () => { this.goal = (this.goal + 1) % this.district.spots.length; },
+      goOut: () => this.goOut(),
+      turn: () => fillScreen(),
+      stayUpright: () => { this.upright = true; this.#checkTurn(); },
       ingredient: (id) => this.cooking.selectIngredient(id),
       achar: (sauce) => this.cooking.addAchar(sauce),
       extra: (id) => this.cooking.addExtra(id),
@@ -156,6 +165,8 @@ export class Game {
 
     this.#connectEvents();
     this.#showCity();
+    onTurn(() => this.#checkTurn());
+    this.#checkTurn();
     const query = new URLSearchParams(location.search);
     /** Testing aids: ?debug shows performance and opens the game to the console as `game`, and ?debug&speed=4 runs the game four times as fast. */
     this.speed = 1;
@@ -197,13 +208,20 @@ export class Game {
     if (!document.hidden) this.loop.start();
   }
 
+  /** The game is made for landscape. A phone held upright is asked to turn, and the game waits. */
+  #checkTurn() {
+    const ask = isUpright() && !this.upright;
+    if (ask) this.pause();
+    this.ui.askTurn(ask);
+  }
+
   /** What the customers notice of the day and of the player's purchases. */
   #conditions() {
-    const { business, clock, goals, streak } = this;
+    const { business, clock, goals, streak, rest } = this;
     return {
       get seats() { return business.seats; },
       get patience() { return business.patience; },
-      get tips() { return business.tips * clock.tips * goals.tips; },
+      get tips() { return business.tips * clock.tips * goals.tips * rest.tips; },
       get streakTip() { return streak.tip; },
       get queue() { return clock.rush ? DAY.rushQueue : 0; },
       chooseOrder: (random) => business.chooseOrder(random, clock.raining),
@@ -337,11 +355,13 @@ export class Game {
   }
 
   play(progress) {
+    this.#endWalk();
     this.economy.load(progress);
     // Basantapur is in Kathmandu. Whoever stood in Pokhara comes back for it.
     this.business.load(this.place === 'basantapur' ? { ...progress, city: 'kathmandu' } : progress);
     this.streak.load(progress);
     this.goals.load(progress);
+    this.rest.load(progress);
     this.#showCity();
     this.#showBusiness();
     this.startDay();
@@ -350,6 +370,7 @@ export class Game {
   startDay() {
     this.economy.startDay();
     this.clock.start(this.business.day);
+    this.rest.startDay();
     this.closing = this.wasRush = false;
     this.servedStreaks = new WeakMap();
     const prices = this.business.recipes.map(({ id }) => this.business.prepare(id).price);
@@ -400,6 +421,8 @@ export class Game {
     this.ui.summary.show(this.summary, {
       money: economy.money, city: this.scene, otherCity: other,
       rankText: this.#rankText(),
+      // Basantapur is in Kathmandu.
+      canGoOut: this.scene !== 'pokhara',
       tomorrow: festivalOn(business.day) ?? (rainsOn(business.day) ? 'rain' : null),
     });
     this.setScreen('summary');
@@ -512,7 +535,7 @@ export class Game {
 
   /** What is around the stall: kathmandu, pokhara or basantapur. */
   get scene() {
-    return this.place === 'basantapur' ? 'basantapur' : this.business.city;
+    return this.outing || this.place === 'basantapur' ? 'basantapur' : this.business.city;
   }
 
   choosePlace(place) {
@@ -535,7 +558,7 @@ export class Game {
       this.districtLoading ??= import('../scenes/basantapur/district.js')
         .then(({ createDistrict }) => createDistrict({ size: this.phone ? 256 : 512, pause: nextFrame }));
       this.district = await this.districtLoading;
-      this.explorer ??= new Explorer(this.view.camera, this.district.obstacles);
+      this.explorer ??= new Explorer(this.view.camera, this.district.obstacles, this.district.spots);
       if (this.scene !== 'basantapur') return;
       this.view.scene.add(this.district.root, this.district.life.root, this.explorer.root);
       this.street.userData.glowing.push(this.district.town.userData.material);
@@ -556,6 +579,7 @@ export class Game {
   #useLife(life) {
     if (this.streetLife !== life) this.streetLife.root.removeFromParent();
     this.streetLife = life;
+    life.root.visible = true;
     this.view.scene.add(life.root);
     if (this.sparse) this.#thinOut(life);
   }
@@ -626,7 +650,7 @@ export class Game {
 
   #saveProgress() {
     // Say so once, so the player is not surprised later.
-    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress, ...this.streak.progress, ...this.goals.progress }) && !this.saveWarned) {
+    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress, ...this.streak.progress, ...this.goals.progress, ...this.rest.progress }) && !this.saveWarned) {
       this.saveWarned = true;
       this.ui.showToast(t('error.save'));
     }
@@ -666,20 +690,88 @@ export class Game {
       return;
     }
     this.cooking.setMixing(false);
+    this.#startWalk();
+  }
+
+  /** After work, from both stalls in Kathmandu: an evening in Basantapur. */
+  async goOut() {
+    if (this.screen !== 'summary' || this.outing || this.scene === 'pokhara') return;
+    this.outing = true;
+    this.#showCity();
+    await this.districtLoading?.catch(() => {});
+    // The people of the district move in a moment after it has loaded.
+    while (this.districtLoading && !this.district?.root.parent && this.screen === 'summary') await nextFrame();
+    if (this.screen !== 'summary' || !this.district?.root.parent) return this.#endOuting();
+    this.#startWalk();
+  }
+
+  #startWalk() {
+    this.goal = 0;
+    this.walked = 0;
     this.view.setFree(true);
-    this.explorer.start();
+    this.explorer.start(this.audio.settings.ride);
     this.setScreen('walking');
+    this.ui.walk.choose(true, this.audio.settings.ride);
+  }
+
+  /** Gets on one of the own vehicles, or off with null. 'foot' leaves them at the stall. */
+  ride(id) {
+    if (this.screen !== 'walking') return;
+    const { explorer } = this;
+    if (id === null || id === 'foot') {
+      if (explorer.mode === 'ride' && !explorer.dismount()) this.ui.showToast(t('walk.too_fast'));
+      return;
+    }
+    explorer.mount(id);
+    this.walked = 0;
+    this.audio.play(RIDES[id].engine ? 'click' : 'bell');
+    if (id === this.audio.settings.ride) return;
+    this.audio.apply({ ...this.audio.settings, ride: id });
+    this.save.saveSettings(this.audio.settings);
+  }
+
+  /** What the large button offers at this place: a text and what happens. */
+  get offer() {
+    const { explorer } = this;
+    if (explorer.mode === 'sit') return ['walk.stand', () => explorer.stand()];
+    // Not right at the start, when one has only just left.
+    if (explorer.nearStall && this.walked > 2) return [this.outing ? 'walk.home' : 'walk.enter', () => this.backToWork()];
+    const spot = explorer.nearSpot;
+    if (spot) return ['walk.sit', () => this.#relax(spot)];
+    if (explorer.nearRide) return ['walk.get_on', () => this.ride(explorer.ride)];
+    return null;
+  }
+
+  act() {
+    if (this.screen === 'walking' && !this.ui.walk.choosing) this.offer?.[1]();
+  }
+
+  #relax(spot) {
+    if (!this.explorer.sit(spot)) return;
+    this.relaxed = false;
+    this.ui.walk.release();
+    this.audio.play('plate');
   }
 
   backToWork() {
     if (this.screen !== 'walking') return;
+    const { outing } = this;
     this.#endWalk();
-    this.setScreen('playing');
+    if (!outing) return this.setScreen('playing');
+    this.#saveProgress();
+    this.#showSummary();
+  }
+
+  #endOuting() {
+    if (!this.outing) return;
+    this.outing = false;
+    this.#showCity();
   }
 
   #endWalk() {
+    this.#endOuting();
     if (!this.view.free) return;
-    this.ui.walk.release();
+    this.ui.walk.choose(false);
     this.explorer.stop();
     this.view.setFree(false);
     this.view.refreshShadows();
@@ -748,6 +840,7 @@ export class Game {
   keyDown(event) {
     if (event.key === 'Escape') {
       if (event.repeat || this.ui.closeDialog()) return true;
+      if (this.screen === 'walking' && this.ui.walk.choosing) return this.ui.walk.choose(false), true;
       if (this.screen === 'shop') this.closeShop();
       else if (this.screen === 'board') this.setScreen('playing');
       else if (this.screen === 'playing' || this.screen === 'walking') this.pause();
@@ -756,7 +849,15 @@ export class Game {
       return true;
     }
     if (this.screen === 'walking') {
-      if (event.code === 'KeyB' || (event.code === 'KeyE' && this.explorer.nearStall)) return event.repeat || this.backToWork(), true;
+      const { walk } = this.ui;
+      if (walk.choosing) {
+        const choice = walk.choices[Number(event.key) - 1];
+        if (choice && !event.repeat) choice.click();
+        return Boolean(choice);
+      }
+      if (event.code === 'KeyB') return event.repeat || this.backToWork(), true;
+      if (event.code === 'KeyE') return event.repeat || this.act(), true;
+      if (event.code === 'KeyR') return event.repeat || walk.rideButton.click(), true;
       return this.ui.walk.key(event.code, true);
     }
     if (this.screen !== 'playing') return false;
@@ -829,22 +930,54 @@ export class Game {
   }
 
   #walk(step) {
-    const { explorer, view, ui } = this, { x, z } = explorer.walker;
-    explorer.update(step, ui.walk.wish);
+    const { explorer, view, ui, outing } = this, people = this.streetLife.walking.items;
+    explorer.update(step, ui.walk.wish, people);
+    const { mover } = explorer, { x, z } = mover;
     view.shineOn(x, z);
+    // The lamp of the stall goes along, so that nobody is in the dark in the evening.
+    const lit = explorer.mode === 'sit' ? explorer.spot : mover;
+    view.lights.lamp.position.set(lit.x + Math.sin(lit.turn) * 1.9, 2.3, lit.z + Math.cos(lit.turn) * 1.9);
     this.#streetSounds(step);
     const far = ({ at, reach }) => Math.hypot(at[0] - x, at[1] - z) - reach;
     const sight = this.district.sights.filter((each) => far(each) < 0).sort((a, b) => far(a) - far(b))[0];
-    if (explorer.walker.speed > 1) this.walked = (this.walked ?? 0) + step;
-    ui.walk.show(explorer.nearStall, sight?.name, this.walked ?? 0);
+    if (Math.abs(mover.speed) > 1) this.walked += step;
+    // A bell for people in the way.
+    if (mover.careful && !this.wasCareful) this.audio.play('bell');
+    this.wasCareful = mover.careful;
+    if (explorer.rested && !this.relaxed) this.#refreshed(explorer.spot);
+    const goal = this.district.spots[this.goal], wide = Math.atan2(goal.x - x, goal.z - z);
+    ui.walk.show({
+      mode: explorer.mode, evening: outing, moved: this.walked, place: sight?.name, action: this.#offerText(),
+      goal: { name: t(`spot.${goal.id}`), metres: Math.round(Math.hypot(goal.x - x, goal.z - z) / 5) * 5, direction: explorer.yaw - wide },
+    });
+  }
+
+  #offerText() {
+    const { offer } = this;
+    return offer && (this.phone ? t(offer[0]) : t('walk.key', { action: t(offer[0]) }));
+  }
+
+  #refreshed({ id }) {
+    this.relaxed = true;
+    const fresh = this.rest.relax(id);
+    this.ui.showToast(fresh ? t('walk.rested', { count: this.rest.guests }) : t('walk.calm'), 3600);
+    this.audio.play(fresh ? 'goal' : 'happy');
+    if (!fresh) return;
+    this.#saveProgress();
+    // The arrow goes on to a place that is still new today.
+    const next = this.district.spots.findIndex((spot) => !this.rest.visited.has(spot.id));
+    if (next >= 0) this.goal = next;
   }
 
   /** On the square, vehicles can also be far away in front. Then only their distance counts. */
   #streetSounds(step) {
     let { items } = this.streetLife.traffic;
     if (this.scene === 'basantapur') {
-      const { x, z } = this.view.free ? this.explorer.walker : { x: 0, z: 0 };
+      const { x, z } = this.view.free ? this.explorer.mover : { x: 0, z: 0 };
       items = items.map((item) => ({ ...item, x: Math.hypot(item.x - x, item.z - z) * (item.x < x ? -1 : 1), z: 0 }));
+      // The own engine is always close.
+      const own = this.view.free && this.explorer.mode === 'ride' && RIDES[this.explorer.ride];
+      if (own) items.push({ id: `own ${this.explorer.ride}`, variant: { engine: own.engine, speed: own.top, quiet: 0.5 }, x: 0, z: 0, direction: 1, speed: Math.abs(this.explorer.rider.speed) });
     }
     this.audio.update(step, items, this.clock);
   }

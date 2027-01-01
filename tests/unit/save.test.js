@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SaveManager } from '../../src/save/SaveManager.js';
 
 const KEY = 'momo-master-3d/progress';
-const progress = { money: 450, platesServed: 5, perfectPlates: 2, customersLost: 1, day: 4, city: 'kathmandu', levels: { tables: 2, cook: 1 }, streak: 2, bestStreak: 6, goalsReached: 9 };
+const progress = { money: 450, platesServed: 5, perfectPlates: 2, customersLost: 1, day: 4, city: 'kathmandu', levels: { tables: 2, cook: 1 }, streak: 2, bestStreak: 6, goalsReached: 9, restedGuests: 3 };
 function memory(initial = {}) {
   const data = { ...initial };
   return { data, getItem: (key) => data[key] ?? null, setItem: (key, value) => { data[key] = value; } };
@@ -37,7 +37,7 @@ describe('progress', () => {
 
 it('replaces invalid sound settings with the defaults', () => {
   const save = new SaveManager(memory({ 'momo-master-3d/settings': '{"music":0.3,"street":7,"effects":0.2,"muted":"yes","fog":"maybe"}' }));
-  expect(save.loadSettings()).toEqual({ street: DEFAULT_SETTINGS.street, effects: 0.2, muted: false, vibration: true, fog: true, reflections: true, place: 'street' });
+  expect(save.loadSettings()).toEqual({ street: DEFAULT_SETTINGS.street, effects: 0.2, muted: false, vibration: true, fog: true, reflections: true, place: 'street', ride: 'bicycle' });
 });
 
 it('leaves heavy effects off on phones until the player chooses', () => {

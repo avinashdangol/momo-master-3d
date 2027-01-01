@@ -4,6 +4,7 @@
   "description": "Cook, serve and grow a momo stall in Kathmandu.",
   "start_url": "./",
   "display": "fullscreen",
+  "orientation": "landscape",
   "background_color": "#3a1d16",
   "theme_color": "#3a1d16",
   "icons": [

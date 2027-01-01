@@ -422,15 +422,54 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
 }
 .walk-hint { transition: opacity 0.6s; }
 .knows-how .walk-hint { opacity: 0; }
-.walk-touch { display: none; }
-.walk-enter { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); }
+.by-touch { display: none; }
+.walk-where { display: grid; gap: 8px; justify-items: start; }
+.walk-guide { display: flex; align-items: center; gap: 10px; background: var(--gold); border-color: #c98c1a; font-variant-numeric: tabular-nums; }
+.walk-guide svg { width: 24px; height: 24px; fill: var(--brick-dark); }
+.walk-enter { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
 .walk-stick { position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; border-radius: 50%; border: 3px solid rgb(255 255 255 / 0.6); background: rgb(45 18 12 / 0.25); visibility: hidden; }
 .walk-stick.visible { visibility: visible; }
 .walk-stick i { position: absolute; left: 28px; top: 28px; width: 42px; height: 42px; border-radius: 50%; background: rgb(255 255 255 / 0.8); }
+
+/* Arrows for the thumbs: turning on the left, going on the right. Computers have keys for it. */
+.pad { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); display: none; gap: 10px; }
+.pad-turn { left: calc(16px + env(safe-area-inset-left)); }
+.pad-go { right: calc(16px + env(safe-area-inset-right)); flex-direction: column; }
+.pad-button { display: grid; place-items: center; width: 70px; height: 70px; padding: 0; border: 2px solid rgb(255 255 255 / 0.75); border-radius: 20px; background: rgb(45 18 12 / 0.5); touch-action: none; }
+.pad-button svg { width: 38px; height: 38px; fill: #fff; pointer-events: none; }
+.pad-button.held { background: var(--brick); }
+.pad-left svg { transform: rotate(-90deg); }
+.pad-right svg { transform: rotate(90deg); }
+.pad-down svg { transform: rotate(180deg); }
 @media (hover: none) {
-  .walk-hint { display: none; }
-  .walk-touch { display: block; }
+  .by-keys { display: none; }
+  .by-touch { display: inline; }
+  .walk:not([data-mode='sit']) .pad { display: flex; }
+  .walk-hint { max-width: calc(100vw - 290px); text-align: center; }
 }
+
+/* How do you want to go? */
+.ride-picker .card { width: min(640px, 100%); }
+.rides { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ride { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 130px; padding: 12px 8px; border: 2px solid var(--paper-edge); border-radius: 14px; background: #fffaf0; }
+.ride:hover, .ride:focus-visible { border-color: var(--brick); background: #ffe9cf; }
+.ride i { width: 74px; height: 50px; background: center / contain no-repeat; }
+.ride span { font-size: 0.82rem; color: var(--ink-soft); }
+.ride-bicycle i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 74 50' fill='none' stroke='%231f6f78' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='34' r='12'/%3E%3Ccircle cx='57' cy='34' r='12'/%3E%3Cpath d='M17 34l11-19h21l-14 19zM26 11l9 23M22 11h9M57 34L48 9h8'/%3E%3C/svg%3E"); }
+.ride-scooter i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 74 50'%3E%3Cg fill='none' stroke='%232b2c30' stroke-width='4'%3E%3Ccircle cx='17' cy='40' r='7'/%3E%3Ccircle cx='59' cy='40' r='7'/%3E%3Cpath d='M59 38L50 8h-7' stroke-linecap='round'/%3E%3C/g%3E%3Cpath fill='%23b9301f' d='M7 36c0-9 3-13 9-14h16c2 0 3 2 3 5v6h9l4-20h5l6 18c-6 0-10 3-11 9H26c0-6-4-9-9-9s-8 2-10 5z'/%3E%3Cpath fill='%232b2c30' d='M10 17h23v5H10z'/%3E%3C/svg%3E"); }
+.ride-electric i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 74 50'%3E%3Cg fill='none' stroke='%232b2c30' stroke-width='4'%3E%3Ccircle cx='17' cy='40' r='7'/%3E%3Ccircle cx='59' cy='40' r='7'/%3E%3Cpath d='M59 38L50 8h-7' stroke-linecap='round'/%3E%3C/g%3E%3Cpath fill='%231f8f7a' d='M8 34l4-12h21l3 11h9l4-20h5l6 18c-6 0-10 3-11 9H26c0-6-4-9-9-9-4 0-7 1-9 3z'/%3E%3Cpath fill='%236b3a22' d='M10 17h23v5H10z'/%3E%3Cpath fill='%23f4b73c' d='M26 24l-6 8h4l-2 6 7-8h-4l3-6z'/%3E%3C/svg%3E"); }
+.ride-foot i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 74 50' fill='none' stroke='%233a1d16' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='39' cy='7' r='3.4' fill='%233a1d16'/%3E%3Cpath d='M38 17l-2 13 8 7 2 10M36 30l-5 9-8 7M38 17l-8 5-2 7M38 17l6 7 7 2'/%3E%3C/svg%3E"); }
+@media (hover: none) { .ride kbd { display: none; } }
+@media (max-width: 560px) { .rides { grid-template-columns: 1fr 1fr; } .walk-enter { bottom: calc(190px + env(safe-area-inset-bottom)); } .walk-hint { bottom: calc(190px + env(safe-area-inset-bottom)); max-width: 92vw; } }
+
+.summary-facts, .summary-actions { display: grid; gap: 14px; }
+.go-out { background: var(--gold); border-color: #c98c1a; }
+
+/* Please turn the phone */
+.turn { background: #3a1d16; }
+.turn-phone { justify-self: center; width: 46px; height: 82px; margin: 12px; border: 5px solid var(--brick); border-radius: 11px; animation: turn-phone 2.6s ease-in-out infinite; }
+@keyframes turn-phone { 0%, 20% { transform: none; } 55%, 85% { transform: rotate(-90deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .turn-phone { animation: none; transform: rotate(-90deg); } }
 @media (max-width: 640px) { .break-button { top: calc(66px + env(safe-area-inset-top)); left: auto; right: 10px; transform: none; } }
 
 /* Phones held sideways: facts in one row, buttons in a column under the right thumb, and the stall in the free space.
@@ -504,6 +543,17 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
   .menu-main .button { min-height: 44px; }
   .menu-main .button.large { min-height: 50px; font-size: 1.15rem; }
 
-  /* A walk: the way back is at the right thumb. */
-  .walk-enter { left: auto; right: calc(20px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); transform: none; }
+  /* The end of the day: facts on the left, what comes next on the right. */
+  .summary-card { grid-template-columns: 1.1fr 1fr; align-items: center; gap: 20px; width: min(640px, 100%); padding: 14px 20px; }
+  .summary-facts { gap: 7px; }
+  .summary-actions { gap: 9px; }
+  .summary-card .button.primary { min-width: 0; }
+
+  /* A break: thumbs on the arrows, the rest stays out of their way. */
+  .walk-enter .button { min-width: 170px; }
+  .walk-top .button, .walk-place { font-size: 0.92rem; padding: 7px 13px; }
+  .walk-top .button-row { gap: 7px; width: auto; flex-wrap: nowrap; }
+  .pad-button { width: 68px; height: 68px; }
+  .ride-picker .card { gap: 10px; padding: 14px 16px; }
+  .ride-picker h2 { font-size: 1.25rem; }
 }

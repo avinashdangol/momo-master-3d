@@ -68,6 +68,7 @@ export class AudioManager {
       case 'goal': [7, 12, 16, 19, 24].forEach((n, i) => tone({ frequency: note(n), length: 0.45, volume: 0.14, delay: i * 0.1, type: 'triangle' })); break;
       case 'plate': tone({ frequency: 1480, length: 0.18, volume: 0.1 }); tone({ frequency: 2210, length: 0.12, volume: 0.06, delay: 0.02 }); break;
       case 'achar': tone({ frequency: 260, slideTo: 420, length: 0.18, volume: 0.2 }); hiss({ length: 0.16, volume: 0.06, frequency: 900 }); break;
+      case 'bell': [0, 0.09, 0.3, 0.39].forEach((delay) => [2430, 3890].forEach((frequency) => tone({ frequency, length: 0.2, volume: 0.05, delay }))); break;
       case 'arrive': [7, 12].forEach((n, i) => tone({ frequency: note(n), length: 0.3, volume: 0.15, delay: i * 0.13 })); break;
       case 'coins': [24, 28, 31, 36].forEach((n, i) => tone({ frequency: note(n), length: 0.16, volume: 0.09, delay: i * 0.06, type: 'triangle' })); break;
       case 'happy': [0, 4, 7, 12].forEach((n, i) => tone({ frequency: note(n), length: 0.3, volume: 0.16, delay: i * 0.09 })); break;
