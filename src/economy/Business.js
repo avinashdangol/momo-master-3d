@@ -78,13 +78,13 @@ export class Business {
     };
   }
 
-  /** What a customer asks for. In the rain, people like hot soup momo and hot tea. */
+  /** What a customer asks for. In the rain, people like hot soup momo and hot drinks. */
   chooseOrder(random, raining = false) {
     const list = this.recipes.flatMap((recipe) => Array(recipe.main || (raining && recipe.sauces.includes('jhol')) ? 3 : 1).fill(recipe));
     const recipe = list[Math.floor(random() * list.length)];
     const sauces = recipe.sauces.filter((id) => this.sauces.includes(id));
     const order = { recipeId: recipe.id, sauce: sauces[Math.floor(random() * sauces.length)] };
-    const extras = this.extras.flatMap((id) => (raining && id === 'tea' ? [id, id, id] : [id]));
+    const extras = this.extras.flatMap((id) => (raining && ['tea', 'coffee'].includes(id) ? [id, id, id] : [id]));
     if (extras.length && random() < EXTRA_CHANCE) order.extra = extras[Math.floor(random() * extras.length)];
     return order;
   }

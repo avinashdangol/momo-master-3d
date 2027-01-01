@@ -36,8 +36,7 @@ const partsOf = (person) => person.parts.filter((part) => !part.isInstancedMesh 
 export async function prepareSimpleBodies(person, nextFrame) {
   person.root.updateMatrixWorld(true);
   for (const part of partsOf(person)) {
-    await nextFrame();
-    new Simplifier(DETAIL, false).add(part, person.skeleton.bones);
+    await new Simplifier(DETAIL, false).prepare(part, person.skeleton.bones, nextFrame);
   }
 }
 

@@ -32,7 +32,7 @@ Short-term goal: get this plate perfect. Medium: afford the next upgrade. Long-t
 |---|---|---|
 | Ingredients | Pick 3 correct bowls out of 5 | Recipe knowledge |
 | Mix | Hold until the dough is ready | Relaxing, no failure |
-| Fold | Tap 5 times, 2 momos per tap | Rhythm, visual reward |
+| Fold | Tap 5 times, 2 momos per tap. Tapping while the marker is in the green makes a neat fold, worth Rs. 4 more tip. A miss costs nothing | Rhythm |
 | Steam | Take the momos out inside the green zone | Timing, the main skill |
 | Plate | One tap | Presentation |
 | Sauce | Add the one on the ticket before serving | Attention |
@@ -42,24 +42,27 @@ Short-term goal: get this plate perfect. Medium: afford the next upgrade. Long-t
 
 | Recipe | Price | Ingredients | Cook time | Status |
 |---|---|---|---|---|
-| Veg, steamed | Rs. 120 | Flour, vegetables, spices | 12 s | Built |
-| Chicken, steamed | Rs. 180 | Flour, chicken, spices | 13 s | Built, Rs. 300 in the shop |
-| Buff, steamed | Rs. 200 | Flour, buffalo, spices | 14 s | Built, Rs. 600 |
+| Buff, steamed | Rs. 200 | Flour, buffalo, spices | 14 s | Built, from the start |
+| Buff jhol | Rs. 260 | Flour, buffalo, spices | 14 s | Built, from the start |
+| Veg, steamed | Rs. 120 | Flour, vegetables, spices | 12 s | Built, from the start |
 | Veg jhol | Rs. 190 | Flour, vegetables, spices | 12 s | Built, Rs. 500 |
+| Chicken, steamed | Rs. 180 | Flour, chicken, spices | 13 s | Built, Rs. 300 in the shop |
 | Chicken jhol | Rs. 240 | Flour, chicken, spices | 13 s | Built, Rs. 900 |
-| Buff jhol | Rs. 260 | Flour, buffalo, spices | 14 s | Built, Rs. 1,100 |
 | Fried | Rs. 260 | Flour, buffalo, vegetables, spices | 10 s in a pan | Built, Rs. 1,300 |
 | Mixed | Rs. 280 | Flour, chicken, buffalo, spices | 14 s | Built, Rs. 1,600 |
 | Kothey | Rs. 300 | Flour, chicken, vegetables, spices | 11 s in a pan | Built, Rs. 2,000 |
 | Chilli | Rs. 330 | Flour, buffalo, spices | 10 s in a pan, covered in chilli sauce | Built, Rs. 2,500 |
 
-**Sauces (built):** tomato from the start, sesame with chicken, chilli with buff or chilli momo, and jhol soup only for jhol momo. The other dishes can be ordered with any of the three dips the stall has. Every jhol momo is ordered more often in the rain.
+Buff momo, steamed and in jhol, are the house specials: they come first on the board and are ordered three times as often as the others. **(wish of the project owner)** Jhol momo are served in a deep bowl of steaming soup.
 
-**Drinks and sides (built):** about 6 in 10 customers also want one, once the stall sells any. The player adds it while the momos cook, which fills the waiting time. Tea is ordered more often in the rain.
+**Sauces (built):** tomato from the start, sesame with chicken, chilli with fried or chilli momo, and jhol soup only for jhol momo. The other dishes can be ordered with any of the three dips the stall has. Every jhol momo is ordered more often in the rain.
+
+**Drinks and sides (built):** about 6 in 10 customers also want one, once the stall sells any. The player adds it while the momos cook, which fills the waiting time. Tea and coffee are ordered more often in the rain.
 
 | Item | Price | In the shop |
 |---|---|---|
 | Masala tea | Rs. 40 | 200 |
+| Milk coffee | Rs. 60 | 250 |
 | Lemon soda | Rs. 50 | 300 |
 | Lassi | Rs. 70 | 500 |
 | Sel roti | Rs. 50 | 350 |
@@ -124,6 +127,12 @@ A day runs from 10:00 to 21:00 in about five minutes, and light changes with it.
 | Rain | About 3 in 10 ordinary days | More jhol orders |
 | Dashain | Day 5, then every 10 days | Kites and coloured flags, tips +25% |
 | Tihar | Day 10, then every 10 days | Oil lamps, marigolds and lights, tips +25% |
+
+### Goals, streaks and titles (built)
+
+- **Three goals a day**, such as five plates, two perfect plates in a row, neat folds, answers customers like, or losing nobody. Each pays Rs. 50 plus Rs. 10 per day, up to Rs. 200. Missing one costs nothing.
+- **Perfect plates in a row** add Rs. 10 to the tip from the second one, up to Rs. 50. A lesser plate or a lost customer ends the row.
+- **Titles** come with the number of goals reached: New stall, Street favourite (3), Neighbourhood star (8), Talk of the city (16) and Momo Master (30). Each gives 5% better tips.
 
 ### Shop (built)
 

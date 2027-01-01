@@ -50,12 +50,17 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Pick an ingredient | Click a bowl or its button | `1` to `5` |
 | Main action (mix, fold, steam, plate, serve) | Click the object or the red button. Hold it to mix | `Space` or `Enter` |
 | Add the sauce on the ticket | Click a sauce bowl or button | `1` to `4`, or `A` while you have one sauce |
-| Add the drink or side on the ticket, while the momos cook | Click its button | Its place in the full list: tea `1`, soda `2`, lassi `3`, sel roti `4`, aloo `5`, jeri `6` |
+| Add the drink or side on the ticket, while the momos cook | Click its button | Its place in the full list: tea `1`, coffee `2`, soda `3`, lassi `4`, sel roti `5`, aloo `6`, jeri `7` |
 | Answer a customer | Click an answer above the panel | `Q`, `W` or `E` |
+| Fold neatly | Tap while the marker is in the green | `Space` in the green |
+| Read the menu | Menu button, or the board beside the stall | `Tab` and `Enter` |
+| Goals of the day | Goals button | `Tab` and `Enter` |
 | Shop | Shop button | `Tab` and `Enter` |
 | Pause and resume | Pause button | `Esc` |
 
-**Settings**, in the main menu and the pause menu, has the volume and the switches for fog and reflections. Turn those two off first if the game is slow.
+**Settings**, in the main menu and the pause menu, has the volume, vibration, full screen, and the switches for fog and reflections, which start switched off on phones. Turn those two off first if the game is slow.
+
+**On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app.
 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
@@ -77,6 +82,7 @@ src/
   economy/   Money, purchases and the end of the day
   staff/     What the cook and the waiter do
   world/     Clock, rush hour, weather and festivals (no 3D code)
+  progress/  Goals of the day, titles and perfect plates in a row
   save/      Saved progress and settings
   audio/     Sound effects and street sounds, made by code
   street/    How traffic and passers-by move (no 3D code)
@@ -92,7 +98,7 @@ tools/people/  Sculpts the customers' bodies
 docs/        Testing notes and known issues
 ```
 
-**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
+**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, daily goals and titles in `src/data/goals.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, and texts in `src/data/locales/en.json`.
 
 ## Troubleshooting
 

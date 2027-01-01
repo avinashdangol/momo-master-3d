@@ -22,6 +22,7 @@ const DIPS = ['tomato', 'sesame', 'chilli'];
 /** Drinks and side dishes, ordered together with momo. The player gets them ready while the momos cook. */
 export const EXTRAS = [
   { id: 'tea', price: 40 },
+  { id: 'coffee', price: 60 },
   { id: 'soda', price: 50 },
   { id: 'lassi', price: 70 },
   { id: 'sel_roti', price: 50 },

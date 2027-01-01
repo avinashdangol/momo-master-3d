@@ -21,7 +21,7 @@ export async function waitForOrder(page) {
 
 export async function pickFromTicket(page) {
   await waitForOrder(page);
-  for (const name of await page.locator('.ticket-list li').allTextContents()) await page.getByRole('button', { name, exact: true }).click();
+  for (const name of await page.locator('.ticket-list li').allTextContents()) await page.locator('.ingredient', { hasText: name }).click();
 }
 
 /** Adds the sauce from the ticket. */

@@ -159,3 +159,43 @@ test('the 3D objects can be clicked directly', async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator('.ticket-list li').first()).toHaveClass('done');
 });
+
+test.describe('on a phone, with touch only', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  test('a whole plate can be made, with neat folds', async ({ page }) => {
+    const problems = watchConsole(page);
+    await page.goto('/?debug');
+    await page.getByRole('button', { name: 'Start game' }).tap();
+    await waitForOrder(page);
+    // Everything that can be pressed is large enough for a fingertip.
+    const small = await page.evaluate(() => [...document.querySelectorAll('button')].filter((button) => button.checkVisibility())
+      .map((button) => [button.textContent, button.getBoundingClientRect()]).filter(([, { width, height }]) => width < 44 || height < 44).map(([text]) => text));
+    expect(small).toEqual([]);
+    for (const name of await page.locator('.ticket-list li').allTextContents()) await page.getByRole('button', { name, exact: true }).tap();
+    const press = (down) => primary(page).dispatchEvent(down ? 'pointerdown' : 'pointerup', { isPrimary: true, button: 0, pointerType: 'touch', bubbles: true });
+    await press(true);
+    await expect(primary(page)).toHaveText('Fold momo', { timeout: 15_000 });
+    await press(false);
+    // Folds like somebody with good timing, in the page itself because test commands are slower than a finger.
+    await page.evaluate(() => new Promise((done) => {
+      const step = () => {
+        const { cooking } = window.game;
+        if (cooking.stage !== 'folding') return done();
+        if (cooking.foldPosition > 0.45 && cooking.foldPosition < 0.6) cooking.fold();
+        requestAnimationFrame(step);
+      };
+      step();
+    }));
+    expect(await page.evaluate(() => window.game.cooking.neatFolds)).toBe(5);
+    await shot(page, 'phone-folded');
+    await primary(page).tap();
+    await expect(page.locator('.steam-state')).toHaveText('Perfect', { timeout: 60_000 });
+    await primary(page).tap();
+    await primary(page).tap();
+    await page.locator('.sauce-row').getByRole('button', { name: await page.locator('.ticket-sauce').textContent() }).tap();
+    await primary(page).tap();
+    await expect(page.locator('.receipt-title')).toHaveText('Perfect plate!', { timeout: 20_000 });
+    await shot(page, 'phone-paid');
+    expect(problems).toEqual([]);
+  });
+});

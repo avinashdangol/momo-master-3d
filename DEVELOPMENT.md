@@ -3,7 +3,7 @@
 ## Current state
 
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
-- **Playable:** full days with ten momo, four sauces, six drinks and sides, conversations with customers, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
+- **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
 - **Next milestone:** balancing after real play, then stock keeping and surprise events.
 
@@ -240,3 +240,39 @@ Fog and reflections share one pass in `src/scenes/ScreenEffects.js` and can be s
 | Time to draw one picture, 1280x720, Intel UHD | 6 to 8.5 ms without effects, 10 to 11 ms in rain with both |
 | Frame rate in the game, 1280x720 | 60 in rain, by day and at night; 55 on a dry morning while the PC was busy |
 | Opening, version before and this one in turns, five times each, median | Menu after 3.4 s before and 2.1 s now, longest freeze 1.5 s before and 1.4 s now. The PC was busy, so this only shows that it did not get slower |
+
+## 2027-01-01: Phones, buff momo first, menu board and goals
+
+The project owner asked for a rating, smooth play on phones, buff momo with soup and steam first, and a menu board that is sharp and complete.
+
+### Added
+
+- **Buff steam and buff jhol momo from the first day**, first on the board and ordered most. Old saves that had bought them get the money back.
+- **Soup bowl:** jhol momo lie in a deep bowl of broth with coriander, sesame and chilli oil. Finished dishes steam.
+- **Menu board** with all ten dishes, larger and sharp, locked ones with a padlock. It opens as a large menu with prices and drinks.
+- **Milk coffee**, a new drink, asked for by the project owner.
+- **Folding in time**, **three goals a day**, **titles** and a **bonus for perfect plates in a row**.
+- **Feedback:** words that jump up, sparks, rising notes, and vibration on phones that offer it.
+- **Phones:** a closer camera that follows the work, one row of buttons, larger touch areas, a screen that stays on, and a home-screen icon.
+- **Less to draw:** momos, coins, filling and flames are drawn as groups (`Swarm.js`). On phones, everybody who is not at the counter is one simple mesh (`simpleBody.js`). A smaller picture is kept only when it really helps.
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The board was blurry and nearly empty | Small letters on a small board, and only bought dishes were listed | Larger board, finer texture, all dishes |
+| The picture on slow phones became blurry without getting faster | The resolution was lowered although something else was slow | The change is undone when it does not help |
+| The goal for perfect plates in a row could be missed unfairly | Plates from yesterday were still subtracted after the row had ended | Counts from zero after a break |
+| Preparing simple people froze the picture | All the work happened in a few frames | Shared parts are calculated once, in slices |
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 135 of 135 passed |
+| Browser tests | First run 17 of 22. The other five stopped on a mistake in the test helper, and passed after it was corrected. Coffee was added after that, and the drinks and menu tests were repeated with it |
+| Emulated phone, 390x844, processor four times slower, old and new version in turns, one round | Ordinary scene 14 and 47 frames per second, busy scene 21 and 28. In the busy scene the old picture had shrunk to a scale of 0.75, the new one stayed at 1.49 |
+| Work per picture in the same scenes | 180 and 117 draw calls, busy 369 and 235 |
+| First order after pressing Start on that phone | About 10 seconds in both versions |
+| Memory | About 40 MB, not growing over two orders. Two pages at once crashed when the PC had under 600 MB free |
+| Real phone | Not tested |

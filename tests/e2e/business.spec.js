@@ -93,7 +93,7 @@ test('the player answers a customer and serves a drink or side with the momo', a
     await pickFromTicket(page);
     const wanted = (await extra.isVisible()) ? await extra.textContent() : null;
     if (wanted) {
-      const [other, key] = wanted === 'Lassi' ? ['Masala tea', '3'] : ['Lassi', '1'];
+      const [other, key] = wanted === 'Lassi' ? ['Masala tea', '4'] : ['Lassi', '1'];
       await page.locator('.extra-row').getByRole('button', { name: other }).click({ timeout: 20_000 });
       await expect(page.locator('.toast')).toHaveText(`${other} is not on the ticket`);
       await page.keyboard.press(key);

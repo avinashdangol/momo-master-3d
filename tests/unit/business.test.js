@@ -68,7 +68,7 @@ describe('menu', () => {
     business.load({ levels: { fried_momo: 1 } });
     const { dishes, extras } = business.board;
     expect(dishes.map(({ id }) => id)).toEqual(Object.keys(RECIPES));
-    expect(extras).toHaveLength(6);
+    expect(extras.map(({ id }) => id)).toContain('coffee');
     expect(dishes.filter(({ open }) => open).map(({ id }) => id)).toEqual(['buff_momo', 'buff_jhol_momo', 'veg_momo', 'fried_momo']);
     for (const { id, open, unlock } of dishes) expect(open ? unlock === null : unlock === SHOP.find((item) => item.id === id).prices[0], id).toBe(true);
   });

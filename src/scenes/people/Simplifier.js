@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 /** Parts that were reduced before, by their original shape. */
 const known = new WeakMap();
+/** Corners handled between two pauses. */
+const SLICE = 1200;
 
 /** Joins meshes and merges neighbouring corners, separately for every mesh so that colours stay crisp. */
 export class Simplifier {
@@ -16,31 +18,39 @@ export class Simplifier {
   }
 
   add(mesh, bones) {
-    let bone = 0;
-    if (!mesh.isSkinnedMesh) {
-      let owner = mesh.parent;
-      while (!owner.isBone) owner = owner.parent;
-      bone = bones.indexOf(owner);
-    }
-    const block = this.#reduced(mesh, bone);
+    const steps = this.#reduced(mesh, bones);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const block = step.value;
     const start = this.positions.length / 3;
     for (const name of ['positions', 'normals', 'colors', 'joints', 'weights']) for (const value of block[name]) this[name].push(value);
     for (let i = 0; i < block.positions.length / 3; i++) this.materials.push(mesh.material);
     for (const corner of block.index) this.index.push(start + corner);
   }
 
+  /** Reduces a part for later, a slice at a time, with a pause after every slice. */
+  async prepare(mesh, bones, pause) {
+    for (const _ of this.#reduced(mesh, bones)) await pause();
+  }
+
   /** Everybody shares the same body, so a part that was reduced before is used again. */
-  #reduced(mesh, bone) {
-    if (this.tinted) return this.#reduce(mesh, bone);
+  *#reduced(mesh, bones) {
+    let bone = 0;
+    if (!mesh.isSkinnedMesh) {
+      let owner = mesh.parent;
+      while (!owner.isBone) owner = owner.parent;
+      bone = bones.indexOf(owner);
+    }
+    if (this.tinted) return yield* this.#reduce(mesh, bone);
     const place = mesh.isSkinnedMesh ? 'skin' : [bone, ...mesh.matrixWorld.elements.map((value) => value.toFixed(4))].join();
     const key = `${this.size}:${place}`;
     if (!known.has(mesh.geometry)) known.set(mesh.geometry, new Map());
     const blocks = known.get(mesh.geometry);
-    if (!blocks.has(key)) blocks.set(key, this.#reduce(mesh, bone));
+    if (!blocks.has(key)) blocks.set(key, yield* this.#reduce(mesh, bone));
     return blocks.get(key);
   }
 
-  #reduce(mesh, bone) {
+  *#reduce(mesh, bone) {
     const { position, normal, color, skinIndex, skinWeight } = mesh.geometry.attributes;
     const skinned = mesh.isSkinnedMesh;
     const place = skinned ? new THREE.Matrix4() : mesh.matrixWorld;
@@ -51,6 +61,7 @@ export class Simplifier {
     // Three whole numbers in one: a person is far smaller than 2048 cells in every direction.
     const cellOf = (value) => Math.round(value / this.size) + 1024;
     for (let i = 0; i < position.count; i++) {
+      if (i % SLICE === SLICE - 1) yield;
       point.fromBufferAttribute(position, i).applyMatrix4(place);
       direction.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize();
       tint.setRGB(1, 1, 1);
@@ -80,7 +91,9 @@ export class Simplifier {
     }
     const { index } = mesh.geometry;
     const total = index ? index.count : position.count;
+    yield;
     for (let i = 0; i < total; i += 3) {
+      if (i % (SLICE * 12) === 0) yield;
       const a = target[index ? index.getX(i) : i], b = target[index ? index.getX(i + 1) : i + 1], c = target[index ? index.getX(i + 2) : i + 2];
       if (a !== b && b !== c && a !== c) block.index.push(a, b, c);
     }

@@ -16,6 +16,7 @@ export const SHOP = [
   { id: 'chilli_momo', group: 'menu', prices: [2500] },
   // Drinks and sides have the same id as in EXTRAS, with extra_ in front.
   { id: 'extra_tea', group: 'extras', prices: [200] },
+  { id: 'extra_coffee', group: 'extras', prices: [250] },
   { id: 'extra_soda', group: 'extras', prices: [300] },
   { id: 'extra_lassi', group: 'extras', prices: [500] },
   { id: 'extra_sel_roti', group: 'extras', prices: [350] },

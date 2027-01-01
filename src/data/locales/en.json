@@ -318,5 +318,9 @@
   "board.unlock": "Unlock in the shop for Rs. {amount}",
   "board.close": "Back to the stall",
   "hud.menu": "Menu",
-  "object.board": "Read the menu"
+  "object.board": "Read the menu",
+  "extra.coffee": "Milk coffee",
+  "with.coffee": "a milk coffee",
+  "shop.extra_coffee": "Milk coffee",
+  "shop.extra_coffee.1": "Rs. 60 a cup, with foam. Popular when it rains"
 }
