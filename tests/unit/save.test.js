@@ -36,6 +36,6 @@ describe('progress', () => {
 });
 
 it('replaces invalid sound settings with the defaults', () => {
-  const save = new SaveManager(memory({ 'momo-master-3d/settings': '{"music":0.3,"street":7,"effects":0.2,"muted":"yes"}' }));
-  expect(save.loadSettings()).toEqual({ street: DEFAULT_SETTINGS.street, effects: 0.2, muted: false });
+  const save = new SaveManager(memory({ 'momo-master-3d/settings': '{"music":0.3,"street":7,"effects":0.2,"muted":"yes","fog":"maybe"}' }));
+  expect(save.loadSettings()).toEqual({ street: DEFAULT_SETTINGS.street, effects: 0.2, muted: false, fog: true, reflections: true });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { waitForOrder, watchConsole } from './helpers.js';
+import { shot, waitForOrder, watchConsole } from './helpers.js';
 
 test('switching to another tab pauses the game', async ({ page }) => {
   const problems = watchConsole(page);
@@ -45,4 +45,31 @@ test('how to play opens and closes', async ({ page }) => {
   await page.screenshot({ path: 'test-results/shots/10-how.png' });
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible();
+});
+
+test('fog and reflections can be switched off and on while playing, and stay that way', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.addInitScript(() => localStorage.setItem('momo-master-3d/progress', JSON.stringify({
+    version: 2, data: { money: 0, platesServed: 9, perfectPlates: 0, customersLost: 0, day: 3, city: 'kathmandu', levels: {} },
+  })));
+  await page.goto('/?debug&speed=4');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.today')).toContainText('Rainy day');
+  await expect.poll(() => page.evaluate(() => window.game.view.effects.wet), { timeout: 20_000 }).toBe(1);
+  await shot(page, 'rain');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  for (const name of ['Fog', 'Reflections']) await page.getByRole('checkbox', { name }).uncheck();
+  await expect.poll(() => page.evaluate(() => window.game.graphicsReady), { timeout: 20_000 }).toBe(true);
+  expect(await page.evaluate(() => window.game.view.effects.active)).toBe(false);
+  await shot(page, 'rain-without-effects');
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Fog' })).not.toBeChecked();
+  await page.getByRole('checkbox', { name: 'Fog' }).check();
+  expect(await page.evaluate(() => window.game.view.effects.active)).toBe(true);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await waitForOrder(page);
+  expect(problems).toEqual([]);
 });

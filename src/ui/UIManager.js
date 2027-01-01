@@ -171,11 +171,16 @@ export class UIManager {
     };
     const [street, streetRow] = slider('street');
     const [effects, effectsRow] = slider('effects');
-    const muted = h('input', { type: 'checkbox', id: 'setting-muted' });
-    muted.addEventListener('change', () => this.actions.settings({ muted: muted.checked }));
-    this.settingInputs = { street, effects, muted };
-    this.settings = this.#dialog(t('settings.title'), streetRow, effectsRow,
-      h('div', { class: 'setting' }, h('label', { for: muted.id, text: t('settings.muted') }), muted),
+    const toggle = (name) => {
+      const input = h('input', { type: 'checkbox', id: `setting-${name}` });
+      input.addEventListener('change', () => this.actions.settings({ [name]: input.checked }));
+      return [input, h('div', { class: 'setting' }, h('label', { for: input.id, text: t(`settings.${name}`) }), input)];
+    };
+    const [muted, mutedRow] = toggle('muted');
+    const [fog, fogRow] = toggle('fog');
+    const [reflections, reflectionsRow] = toggle('reflections');
+    this.settingInputs = { street, effects, muted, fog, reflections };
+    this.settings = this.#dialog(t('settings.title'), streetRow, effectsRow, mutedRow, fogRow, reflectionsRow, h('p', { class: 'setting-note', text: t('settings.slow') }),
       button(t('settings.done'), () => this.closeDialog(), 'button primary'));
   }
 
@@ -415,10 +420,10 @@ export class UIManager {
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }
 
-  showSettings({ street, effects, muted }) {
+  showSettings({ street, effects, muted, fog, reflections }) {
     this.settingInputs.street.value = street * 100;
     this.settingInputs.effects.value = effects * 100;
-    this.settingInputs.muted.checked = muted;
+    Object.entries({ muted, fog, reflections }).forEach(([name, on]) => { this.settingInputs[name].checked = on; });
   }
 
   showToast(text) {

@@ -24,6 +24,88 @@ function canvasTexture(width, height, draw, { repeat = null } = {}) {
   return texture;
 }
 
+const reliefs = new Map();
+/** Calculations for the first picture. They wait until the menu is on screen. */
+let waiting = [];
+
+export async function finishReliefs(nextFrame) {
+  const work = waiting ?? [];
+  waiting = null;
+  for (const job of work) {
+    job();
+    await nextFrame();
+  }
+}
+
+/**
+ * Bumps and shine for a surface, calculated from its picture: bright parts stand out, dark
+ * joints lie deeper and are rougher. Textures with the same `name` share one result.
+ */
+export function relief(name, texture, { depth = 1.5, roughness = [0.75, 1] } = {}) {
+  if (!reliefs.has(name)) {
+    // Half the size is enough for bumps, and four times quicker to calculate.
+    const w = 256, h = 256;
+    const small = document.createElement('canvas');
+    small.width = w;
+    small.height = h;
+    const context = small.getContext('2d', { willReadFrequently: true });
+    const bright = new Float32Array(w * h), work = waiting ?? [];
+    work.push(() => {
+      context.drawImage(texture.image, 0, 0, w, h);
+      const { data } = context.getImageData(0, 0, w, h);
+      for (let i = 0; i < bright.length; i++) bright[i] = (data[i * 4] * 0.3 + data[i * 4 + 1] * 0.6 + data[i * 4 + 2] * 0.1) / 255;
+    });
+    const at = (x, y) => bright[((y + h) % h) * w + ((x + w) % w)];
+    const paint = (write) => {
+      const map = canvasTexture(w, h, () => {}, { repeat: [1, 1] });
+      map.colorSpace = THREE.NoColorSpace;
+      const ctx = map.image.getContext('2d'), image = ctx.createImageData(w, h);
+      work.push(() => {
+        for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+          write(image.data, i, x, y);
+          image.data[i + 3] = 255;
+        }
+        ctx.putImageData(image, 0, 0);
+      });
+      return map;
+    };
+    const slope = depth * 3;
+    reliefs.set(name, {
+      normalMap: paint((out, i, x, y) => {
+        const dx = (at(x - 1, y) - at(x + 1, y)) * slope, dy = (at(x, y + 1) - at(x, y - 1)) * slope, length = Math.hypot(dx, dy, 1);
+        out[i] = (dx / length) * 127 + 128;
+        out[i + 1] = (dy / length) * 127 + 128;
+        out[i + 2] = 127 / length + 128;
+      }),
+      roughnessMap: paint((out, i, x, y) => {
+        out[i + 1] = (roughness[1] + (roughness[0] - roughness[1]) * Math.min(1, at(x, y) * 2)) * 255;
+      }),
+    });
+    if (!waiting) work.forEach((job) => job());
+  }
+  const maps = reliefs.get(name);
+  return Object.fromEntries(Object.entries(maps).map(([kind, original]) => {
+    const map = original.clone();
+    map.repeat.copy(texture.repeat);
+    return [kind, map];
+  }));
+}
+
+/** Fine lines of polished metal. */
+export function brushedSteel() {
+  const random = seededRandom(73);
+  const map = canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#009a00';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 500; i++) {
+      ctx.fillStyle = `rgba(0, ${random() < 0.5 ? 90 : 215}, 0, ${0.05 + random() * 0.14})`;
+      ctx.fillRect(random() * w - 40, random() * h, 60 + random() * 150, 1);
+    }
+  }, { repeat: [3, 1] });
+  map.colorSpace = THREE.NoColorSpace;
+  return map;
+}
+
 const shade = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
 
 export function brickTexture(repeat, hue = 13) {
@@ -157,9 +239,10 @@ export function skyTexture() {
 
 const SIGN_FONT = '"Trebuchet MS", "Nirmala UI", "Noto Sans Devanagari", sans-serif';
 
-export function signTexture() {
+/** With `glow`, returns only the letters and the frame, which shine at night. */
+export function signTexture(glow = false) {
   return canvasTexture(1024, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#8f2417';
+    ctx.fillStyle = glow ? '#1a0402' : '#8f2417';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#f4b73c';
     ctx.lineWidth = 8;
@@ -197,7 +280,8 @@ export function menuBoardTexture() {
       ctx.font = `bold ${size}px ${SIGN_FONT}`;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#fff1d8';
-      ctx.fillText(name, 22, y);
+      // Long names are drawn narrower, so they never touch the price.
+      ctx.fillText(name, 22, y, w - 164);
       ctx.textAlign = 'right';
       ctx.fillStyle = '#f7c873';
       ctx.fillText(price, w - 22, y);

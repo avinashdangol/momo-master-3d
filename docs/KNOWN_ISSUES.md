@@ -12,5 +12,7 @@
 | The keyboard browser test failed once and has passed every time since. Cause unknown | Keep the message if it happens again |
 | मेनु on the menu board needs a native-speaker review (मःमः was corrected by the project owner) | Before release |
 | On a phone held upright the stall looks small | Closer camera in the mobile phase |
-| Frame rate at 1920x1080 is 33 to 58 fps on Intel UHD graphics | Graphics presets come later |
+| Frame rate at 1920x1080 is 33 to 58 fps on Intel UHD graphics | Fog and reflections can be switched off. More presets come later |
+| Reflections show only what is in the picture, so the lower parts of some mirror images are missing | Normal for this technique |
+| Fog and reflections are mostly tested on one laptop with Intel UHD graphics | They switch off by themselves when the frame rate stays low |
 | Not tested on a real phone, or in Firefox or Safari | Before the mobile phase |

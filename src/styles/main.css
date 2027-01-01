@@ -256,6 +256,8 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
 .warming-up { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; color: var(--paper); font-size: 1.1rem; font-weight: bold; }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--paper); font-size: 1.3rem; font-weight: bold; }
 
+.setting-note { margin: 0; font-size: 0.88rem; color: var(--ink-soft); }
+
 /* Shop and end of the day */
 .shop-card { width: min(860px, 100%); max-height: calc(100vh - 32px); grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; }
 .shop-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; width: 100%; }

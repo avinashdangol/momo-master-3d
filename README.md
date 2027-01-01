@@ -4,6 +4,8 @@
 
 **[Play it in your browser](https://avinashdangol.github.io/momo-master-3d/)**, free, nothing to install.
 
+![A rainy evening: mist, wet stone and the lights of the stall](docs/rain.png)
+
 ![Rush hour at the stall, with a line of customers](docs/rush-hour.png)
 
 ![The stall at night during Tihar](docs/tihar-night.png)
@@ -53,7 +55,7 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Shop | Shop button | `Tab` and `Enter` |
 | Pause and resume | Pause button | `Esc` |
 
-The volume of effects and street sounds is under **Sound** in the main menu and the pause menu.
+**Settings**, in the main menu and the pause menu, has the volume and the switches for fog and reflections. Turn those two off first if the game is slow.
 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
@@ -78,6 +80,7 @@ src/
   save/      Saved progress and settings
   audio/     Sound effects and street sounds, made by code
   street/    How traffic and passers-by move (no 3D code)
+  physics/   Falling, bouncing and swinging things (no 3D code)
   scenes/    Street, stall, customers, camera, lights and animations
   ui/        Menus, HUD and translation lookup
   data/      Recipes, balancing numbers and texts
@@ -96,6 +99,6 @@ docs/        Testing notes and known issues
 | Problem | Solution |
 |---|---|
 | "This browser could not start 3D graphics" | Update the browser and turn on hardware acceleration in its settings |
-| The game is slow | Close other 3D tabs, then check the number at `?debug` |
+| The game is slow | Turn off fog and reflections in the settings, and close other 3D tabs. `?debug` shows the frame rate |
 | Port 4318 is in use | Change `preview.port` in `vite.config.js` and the address in `playwright.config.js` |
 | `npm` is not recognized | Install Node.js, then open a new terminal |

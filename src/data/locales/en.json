@@ -70,9 +70,9 @@
   "menu.continue": "Continue",
   "menu.new": "New game",
   "menu.saved": "Day {day}, Rs. {amount}, {plates} plates served",
-  "settings.title": "Sound",
+  "settings.title": "Settings",
   "settings.street": "Street sounds",
-  "settings.effects": "Effects",
+  "settings.effects": "Sound effects",
   "settings.muted": "Mute all sound",
   "settings.done": "Done",
   "confirm.title": "Start a new game?",
@@ -278,5 +278,8 @@
   "dish.buff_jhol_momo": "buff jhol momo",
   "shop.buff_jhol_momo": "Buff jhol momo",
   "shop.veg_jhol_momo.1": "In hot soup. Popular when it rains",
-  "shop.buff_jhol_momo.1": "In hot soup. The dearest jhol"
+  "shop.buff_jhol_momo.1": "In hot soup. The dearest jhol",
+  "settings.fog": "Fog",
+  "settings.reflections": "Reflections",
+  "settings.slow": "Turn these two off if the game is slow."
 }

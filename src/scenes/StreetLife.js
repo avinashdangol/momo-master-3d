@@ -34,6 +34,12 @@ export class StreetLife {
     this.update(0.001);
   }
 
+  /** The push of air from vehicles passing the stall, from -1 to 1. */
+  get wind() {
+    return this.traffic.items.reduce((sum, { x, speed, direction, variant }) =>
+      sum + direction * Math.min(1, speed / 6) * (variant.length / 4) * Math.exp(-((x / 1.6) ** 2)), 0);
+  }
+
   update(delta) {
     if (delta <= 0) return;
     this.time += delta;

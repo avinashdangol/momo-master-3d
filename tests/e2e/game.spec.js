@@ -103,14 +103,14 @@ test('a customer who waits too long leaves, and the next one comes', async ({ pa
 test('sound settings work and are remembered', async ({ page }) => {
   const problems = watchConsole(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sound' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Street sounds').fill('20');
   await page.getByLabel('Mute all sound').check();
   await shot(page, '7-sound');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Sound' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByLabel('Street sounds')).toHaveValue('20');
   await expect(page.getByLabel('Mute all sound')).toBeChecked();
   expect(problems).toEqual([]);

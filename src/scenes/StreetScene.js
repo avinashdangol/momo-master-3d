@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SEATS, TABLES } from './places.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
-import { asphaltTexture, brickTexture, latticeTexture, pavingTexture, seededRandom, woodTexture } from './textures.js';
+import { asphaltTexture, brickTexture, latticeTexture, pavingTexture, relief, seededRandom, woodTexture } from './textures.js';
 
 /** Both edges of the road behind the pavement where customers eat. */
 const ROAD = { near: -4.45, far: -8.05 };
@@ -21,12 +21,19 @@ function box(width, height, depth, material, x, y, z) {
 /** The street behind the stall. Nothing here is interactive. */
 export function createStreet(city = 'kathmandu') {
   const street = new THREE.Group();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 30), lit({ map: pavingTexture([14, 8.4]) }));
+  /** Changed by the weather and the time of day. */
+  street.userData = { wet: [], glowing: [] };
+  const stone = (map, name, options) => {
+    const material = new THREE.MeshStandardMaterial({ map, ...relief(name, map, options) });
+    street.userData.wet.push(material);
+    return material;
+  };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 30), stone(pavingTexture([14, 8.4]), 'paving', { depth: 0.8, roughness: [0.78, 1] }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   street.add(ground);
 
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(50, ROAD.near - ROAD.far), lit({ map: asphaltTexture([12, 1]) }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(50, ROAD.near - ROAD.far), stone(asphaltTexture([12, 1]), 'asphalt', { depth: 0.5, roughness: [0.8, 1] }));
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0.02, (ROAD.near + ROAD.far) / 2);
   road.receiveShadow = true;
@@ -53,6 +60,7 @@ function buildOldTown(street) {
   const lattice = lit({
     map: latticeTexture(), emissiveMap: latticeTexture(true), emissive: 0xffffff, emissiveIntensity: 0.75,
   });
+  street.userData.glowing.push(lattice);
   const tile = lit({ color: COLOR.terracotta });
 
   /** Window inspired by carved Newah woodwork: stepped frame, wide lintel and sill. */
@@ -107,7 +115,8 @@ function buildOldTown(street) {
     { x: 6.2, width: 6.2, height: 5.9, z: -9.8, hue: 20, windows: [[4.4, 3.2], [6.8, 3.2]] },
   ];
   for (const { x, width, height, z, hue, windows } of houses) {
-    const brick = lit({ map: brickTexture([width / 2.1, height / 2.1], hue) });
+    const map = brickTexture([width / 2.1, height / 2.1], hue);
+    const brick = lit({ map, normalMap: relief('brick', map, { depth: 1.1 }).normalMap });
     street.add(box(width, height, 2, brick, x, height / 2, z - 1));
     street.add(box(width + 0.06, 0.16, 0.2, woodLight, x, 2.3, z + 0.06));
     windows.forEach(([wx, wy]) => carvedWindow(wx, wy, z + 0.06));
@@ -191,6 +200,7 @@ function buildLakeside(street) {
   const plaster = [0xe6d7b8, 0xc9dcd8];
   [[-11.6, 5.4], [11.8, 5.6]].forEach(([x, width], i) => {
     const wall = lit({ color: plaster[i] }), wood = lit({ color: 0x7a4a2c }), glass = lit({ color: 0x3d5964, emissive: 0xffb45e, emissiveIntensity: 0.25 });
+    street.userData.glowing.push(glass);
     street.add(box(width, 5.6, 2, wall, x, 2.8, -11), box(width + 0.5, 0.18, 2.7, lit({ color: 0x9c4a35 }), x, 5.7, -10.8), box(width + 0.2, 0.12, 0.9, wood, x, 2.72, -9.7));
     for (let bar = -width / 2; bar <= width / 2; bar += 0.3) street.add(box(0.05, 0.62, 0.05, wood, x + bar, 3.08, -9.32));
     street.add(box(width + 0.1, 0.07, 0.08, wood, x, 3.42, -9.32));

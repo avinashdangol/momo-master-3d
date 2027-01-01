@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { COOKING } from '../data/config.js';
 import { RECIPES, SAUCES } from '../data/recipes.js';
 import { createExtraDishes } from './extraDishes.js';
+import { Pendulum, Physics, throwSpeed } from '../physics/Physics.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
 import { createMomoGeometry } from './momoGeometry.js';
 import { SteamParticles } from './SteamParticles.js';
 import { Tweens, ease } from './Tweens.js';
-import { menuBoardTexture, seededRandom, signTexture, stripeTexture, woodTexture } from './textures.js';
+import { TABLES } from './places.js';
+import { brushedSteel, menuBoardTexture, relief, seededRandom, signTexture, stripeTexture, woodTexture } from './textures.js';
 
 const TOP = 1; // Height of the counter surface.
 const MOMO_RADIUS = 0.105;
@@ -20,6 +22,8 @@ const SPOT = {
 };
 /** Where a drink or side stands, seen from the middle of the plate. */
 const EXTRA_SPOT = [-0.6, 0, 0.26];
+/** How many pieces of an ingredient fly into the mixing bowl. */
+const PIECES = 9;
 const BOWL_X = { flour: -2.25, vegetables: -1.63, spices: -1.01, chicken: -0.39, buffalo: 0.23 };
 /** Customers are smaller than the food on the counter, so their plate is too. */
 const SERVED_PLATE_SCALE = 0.5;
@@ -57,6 +61,13 @@ const trayPoint = (i) =>
 const platePoint = (i) => ringPoint(i, 0.33, SPOT.plate, TOP + 0.045);
 
 /** The stall, its interactive objects and all cooking animations. Contains no game rules. */
+/** What falling things land on: the counter, a table or the ground. */
+function surfaceHeight(x, z) {
+  if (Math.abs(x) < 2.8 && Math.abs(z) < 0.8) return TOP;
+  const table = TABLES.find((each) => Math.abs(x - each.x) < each.width / 2 && Math.abs(z - each.z) < each.depth / 2);
+  return table?.height ?? 0;
+}
+
 export class StallScene {
   constructor() {
     this.root = new THREE.Group();
@@ -64,6 +75,7 @@ export class StallScene {
     this.fixed = new THREE.Group();
     this.root.add(this.fixed);
     this.tweens = new Tweens();
+    this.physics = new Physics(surfaceHeight);
     this.steam = new SteamParticles();
     this.steam.origin.set(SPOT.steamer[0], TOP + 1.15, SPOT.steamer[2]);
     /** id -> group. Everything the player can point at. */
@@ -72,7 +84,7 @@ export class StallScene {
     this.time = 0;
 
     this.materials = {
-      steel: lit({ color: COLOR.steel, metalness: 0.75, roughness: 0.3 }),
+      steel: lit({ color: COLOR.steel, metalness: 0.75, roughness: 0.5, roughnessMap: brushedSteel() }),
       steelDark: lit({ color: COLOR.steelDark, metalness: 0.5, roughness: 0.45 }),
       wood: lit({ map: woodTexture([1, 1], 1, 36) }),
       woodDark: lit({ color: COLOR.woodDark }),
@@ -108,7 +120,8 @@ export class StallScene {
 
   #buildStructure() {
     const { steel, wood, woodDark } = this.materials;
-    const planks = lit({ map: woodTexture([2, 1], 5, 34) });
+    const plankMap = woodTexture([2, 1], 5, 34);
+    const planks = lit({ map: plankMap, roughness: 1, ...relief('planks', plankMap, { depth: 1.2, roughness: [0.6, 0.95] }) });
     this.fixed.add(
       box(5.5, 0.86, 1.5, planks, 0, 0.47, 0),
       box(5.72, 0.09, 1.72, wood, 0, 0.92, 0),
@@ -131,7 +144,7 @@ export class StallScene {
       this.fixed.add(mesh(scallop, cloths[i % 2], -width / 2 + (i + 0.5) * (width / stripes), 2.74, 1.015));
     }
 
-    const sign = box(3.1, 0.78, 0.09, [wood, wood, wood, wood, lit({ map: signTexture() }), wood], 0, 3.3, 0.55);
+    const sign = box(3.1, 0.78, 0.09, [wood, wood, wood, wood, (this.signMaterial = lit({ map: signTexture(), emissiveMap: signTexture(true), emissive: 0xffffff, emissiveIntensity: 0 })), wood], 0, 3.3, 0.55);
     sign.rotation.x = -0.06;
     this.fixed.add(sign, box(0.07, 0.6, 0.07, woodDark, -1.2, 3, 0.48), box(0.07, 0.6, 0.07, woodDark, 1.2, 3, 0.48));
 
@@ -141,15 +154,20 @@ export class StallScene {
 
     // Two warm lamps hanging under the awning.
     const glow = new THREE.MeshBasicMaterial({ color: 0xffe0a0 });
-    for (const x of [-1.5, 1.05]) {
-      this.fixed.add(
-        box(0.015, 0.34, 0.015, woodDark, x, 2.62, 0.1),
-        mesh(new THREE.ConeGeometry(0.17, 0.16, 24, 1, true), lit({ color: COLOR.gold, side: THREE.DoubleSide }), x, 2.42, 0.1),
+    const shade = lit({ color: COLOR.gold, side: THREE.DoubleSide });
+    this.lamps = [-1.5, 1.05].map((x) => {
+      const lamp = new THREE.Group();
+      lamp.add(
+        box(0.015, 0.34, 0.015, woodDark, 0, -0.17, 0),
+        mesh(new THREE.ConeGeometry(0.17, 0.16, 24, 1, true), shade, 0, -0.37, 0),
+        mesh(new THREE.SphereGeometry(0.065, 14, 10), glow, 0, -0.44, 0),
       );
-      const bulb = mesh(new THREE.SphereGeometry(0.065, 14, 10), glow, x, 2.35, 0.1);
-      bulb.castShadow = false;
-      this.fixed.add(bulb);
-    }
+      // Without shadows, so that swinging lamps do not make the whole picture slower.
+      lamp.children.forEach((part) => { part.castShadow = false; });
+      lamp.position.set(x, 2.79, 0.1);
+      this.root.add(lamp);
+      return { lamp, swing: new Pendulum(0.42) };
+    });
   }
 
   #buildIngredients() {
@@ -189,10 +207,16 @@ export class StallScene {
     });
 
     // The handful that flies from an ingredient bowl to the mixing bowl.
-    this.handfuls = Object.fromEntries(Object.entries(looks).map(([id, { base }]) => {
-      const ball = mesh(new THREE.IcosahedronGeometry(0.1, 1), lit({ color: base, roughness: 0.95 }));
-      this.root.add(ball);
-      return [id, ball];
+    const lump = new THREE.IcosahedronGeometry(0.045, 0);
+    this.handfuls = Object.fromEntries(Object.entries(looks).map(([id, { base, bits = [base] }]) => {
+      const materials = bits.map((bit) => lit({ color: bit, roughness: 0.95 }));
+      const pieces = Array.from({ length: PIECES }, (_, i) => {
+        const piece = mesh(lump, materials[i % materials.length]);
+        piece.visible = false;
+        this.root.add(piece);
+        return piece;
+      });
+      return [id, pieces];
     }));
   }
 
@@ -450,19 +474,27 @@ export class StallScene {
     this.needle.rotation.z = dialAngle(0);
     this.materials.momo.color.setHex(COLOR.momoRaw);
     this.materials.momo.roughness = 0.5;
-    for (const object of [...this.momos, ...this.coins, ...Object.values(this.handfuls)]) object.visible = false;
+    for (const object of [...this.momos, ...this.coins, ...Object.values(this.handfuls).flat()]) object.visible = false;
+    this.physics.clear();
     this.momos.forEach((momo) => momo.scale.setScalar(MOMO_RADIUS));
   }
 
   addIngredient(id) {
-    const ball = this.handfuls[id];
-    ball.visible = true;
     const from = this.interactive.get(`ingredient:${id}`).position.clone().setY(TOP + 0.25);
     const to = new THREE.Vector3(...SPOT.mixingBowl).setY(TOP + 0.2);
-    this.tweens.hop(ball, from, to, {
-      height: 0.55,
+    const [x, y, z] = SPOT.mixingBowl, bowl = { x, y: y + 0.48, z, radius: 0.46 };
+    this.handfuls[id].forEach((piece, i) => {
+      const spread = () => (Math.random() - 0.5) * 0.24;
+      const start = { x: from.x + spread() * 0.5, y: from.y, z: from.z + spread() * 0.5 };
+      const body = this.physics.add({
+        position: start, velocity: throwSpeed(start, { x: to.x + spread(), y: to.y, z: to.z + spread() }, 0.62),
+        radius: 0.045, bounce: 0.3, life: 1.15 + i * 0.03, delay: i * 0.018, bowl,
+      });
+      body.mesh = piece;
+    });
+    this.tweens.add({
+      duration: 0.62, apply: () => {},
       done: () => {
-        ball.visible = false;
         this.dough.visible = true;
         this.doughBits.forEach((bit) => { bit.visible ||= bit.userData.ingredient === id; });
         this.doughFill += 1;
@@ -540,7 +572,8 @@ export class StallScene {
     const offset = new THREE.Vector3();
     // If the player serves very quickly, settle any momo still in the air first.
     this.tweens.clear();
-    this.coins.forEach((coin) => { coin.visible = false; });
+    this.physics.bodies.forEach((body) => { body.mesh.visible = false; });
+    this.physics.clear();
     this.#setLid(0);
     Object.values(this.extras).forEach((extra) => extra.scale.setScalar(1));
     if (this.acharDip.visible) {
@@ -560,14 +593,16 @@ export class StallScene {
     } });
   }
 
+  /** Coins jump up, fall and bounce on whatever is below them. */
   showCoins(count, from) {
     this.coins.slice(0, count).forEach((coin, i) => {
       const angle = (i / count) * Math.PI * 2;
-      const to = from.clone().add(new THREE.Vector3(Math.cos(angle) * 0.8, 0, 0.5 + Math.sin(angle) * 0.3));
-      coin.visible = true;
-      coin.position.copy(from);
-      this.tweens.hop(coin, from, to, { height: 0.6, duration: 0.8, delay: i * 0.03, done: () => { coin.visible = false; } });
-      this.tweens.add({ duration: 0.8, easing: ease.linear, apply: (k) => coin.rotation.set(k * 9 + i, 0, k * 5) });
+      const body = this.physics.add({
+        position: { x: from.x + Math.cos(angle) * 0.07, y: from.y, z: from.z + Math.sin(angle) * 0.07 },
+        velocity: { x: Math.cos(angle) * (0.5 + Math.random() * 0.4), y: 2 + Math.random() * 0.9, z: Math.sin(angle) * 0.5 + 0.25 },
+        radius: 0.05, bounce: 0.55, life: 1.7, delay: i * 0.03,
+      });
+      body.mesh = coin;
     });
   }
 
@@ -600,11 +635,29 @@ export class StallScene {
     this.tweens.add({ duration, delay, apply: (k) => this.#setLid(from + (to - from) * k) });
   }
 
+  #showBodies() {
+    for (const { mesh: piece, position, spin, age, life } of this.physics.bodies) {
+      piece.visible = age >= 0;
+      piece.position.copy(position);
+      piece.rotation.set(spin, spin * 0.7, 0);
+      // Shrinks in the last moment instead of vanishing.
+      piece.scale.setScalar(Math.max(0.001, Math.min(1, (life - age) * 6)));
+    }
+  }
+
+  /** `wind` is what traffic and weather do to the hanging lamps. */
+  #swing(delta, wind) {
+    this.lamps.forEach(({ lamp, swing }, i) => {
+      swing.update(delta, wind * 5 + Math.sin(this.time * 0.9 + i * 2) * 0.35);
+      lamp.rotation.z = swing.angle;
+    });
+  }
+
   // ---------- Every frame ----------
 
   /** Shadows are only redrawn while something that casts one is moving. */
   get isMoving() {
-    return this.tweens.busy || this.hoverMoving || this.doughMoving;
+    return this.tweens.busy || this.physics.busy || this.hoverMoving || this.doughMoving;
   }
 
   /** Point above an object, used for labels and the guide arrow. */
@@ -614,9 +667,15 @@ export class StallScene {
     return target.copy(this.interactive.get(id).position).setY(this.interactive.get(id).position.y + height);
   }
 
-  update(delta, cooking) {
+  update(delta, cooking, wind = 0) {
     this.time += delta;
     this.tweens.update(delta);
+    if (this.physics.busy) {
+      this.physics.bodies.forEach((body) => { body.mesh.visible = false; });
+      this.physics.update(delta);
+      this.#showBodies();
+    }
+    this.#swing(delta, wind);
     this.steam.update(delta);
 
     this.doughMoving = cooking.stage === 'mixing';

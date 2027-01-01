@@ -66,6 +66,8 @@ export class Game {
     this.extras = new StallExtras();
     this.atmosphere = new Atmosphere(this.view);
     this.view.scene.add(this.streetLife.root, this.stall.root, this.extras.root, this.atmosphere.root);
+    const { fog, reflections } = this.audio.settings;
+    Object.assign(this.view.effects, { fog, reflections });
     this.#showCity();
     this.customerView = new CustomerView(this.stall);
     this.view.scene.add(this.customerView.root);
@@ -117,9 +119,10 @@ export class Game {
 
     this.#connectEvents();
     const query = new URLSearchParams(location.search);
-    /** Testing aids: ?debug shows performance, and ?debug&speed=4 runs the game four times as fast. */
+    /** Testing aids: ?debug shows performance and opens the game to the console as `game`, and ?debug&speed=4 runs the game four times as fast. */
     this.speed = 1;
     if (query.has('debug')) {
+      window.game = this;
       this.readout = new PerformanceReadout(this.view.renderer);
       this.speed = Math.min(8, Math.max(1, Number(query.get('speed')) || 1));
     }
@@ -378,13 +381,14 @@ export class Game {
       this.view.scene.remove(this.street);
       this.street.traverse((object) => {
         object.geometry?.dispose();
-        object.material?.map?.dispose();
+        for (const kind of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) object.material?.[kind]?.dispose();
         object.material?.dispose();
       });
     }
     this.street = createStreet(city);
     this.street.userData.city = city;
     this.view.scene.add(this.street);
+    this.atmosphere.setStreet(this.street, this.stall);
     this.view.refreshShadows();
   }
 
@@ -438,6 +442,15 @@ export class Game {
     const settings = { ...this.audio.settings, ...change };
     this.audio.apply(settings);
     this.save.saveSettings(settings);
+    const { effects } = this.view, before = effects.active;
+    // Switching an effect on by hand is worth a new try on a slow device.
+    if ('fog' in change || 'reflections' in change) effects.resting = false;
+    effects.fog = settings.fog;
+    effects.reflections = settings.reflections;
+    if (effects.active === before || !this.graphicsReady) return;
+    this.loop.stop();
+    this.graphicsReady = false;
+    this.#prepareGraphics();
   }
 
   openMenu() {
@@ -562,7 +575,7 @@ export class Game {
       if (this.receiptTime <= 0) this.ui.hideReceipt();
     }
     this.stall.arrowTarget = this.#guideTarget();
-    this.stall.update(step, this.cooking);
+    this.stall.update(step, this.cooking, this.streetLife.wind);
     this.customerView.update(step, this.customers);
     this.streetLife.update(step);
     this.extras.update(step, this.screen === 'playing' ? this.helpers.busy : null);

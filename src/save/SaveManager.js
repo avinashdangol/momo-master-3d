@@ -11,7 +11,7 @@ const MIGRATIONS = {
 };
 
 const COUNTS = ['money', 'platesServed', 'perfectPlates', 'customersLost'];
-export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, muted: false });
+export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, muted: false, fog: true, reflections: true });
 
 /** Saves in the browser. A full, blocked or damaged storage must never stop the game. */
 export class SaveManager {
@@ -48,7 +48,7 @@ export class SaveManager {
   loadSettings() {
     const saved = this.#read(SETTINGS_KEY) ?? {};
     const volume = (name) => (saved[name] >= 0 && saved[name] <= 1 ? Number(saved[name]) : DEFAULT_SETTINGS[name]);
-    return { street: volume('street'), effects: volume('effects'), muted: saved.muted === true };
+    return { street: volume('street'), effects: volume('effects'), muted: saved.muted === true, fog: saved.fog !== false, reflections: saved.reflections !== false };
   }
 
   saveSettings(settings) {

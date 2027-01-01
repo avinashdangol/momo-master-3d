@@ -9,6 +9,9 @@ const HOURS = [
   { hour: 18.9, sun: [0xd99a9c, 1.25], sky: [0xb79cc0, 0x5c4048, 0.95], colors: [0x1c2148, 0x4c3a6c, 0x9c5a78, 0xd98a70], fog: 0x7d5f78, lamp: 17 },
   { hour: 20, sun: [0x93a6dc, 0.75], sky: [0x7f8cc4, 0x4a3a40, 0.85], colors: [0x0a0f26, 0x141b3c, 0x232a52, 0x3a3a62], fog: 0x2f3152, lamp: 24 },
 ];
+/** Mist at certain hours: a little left from the morning, and more towards the evening. */
+const MIST = [[10, 0.5], [12.5, 0.15], [16, 0.2], [18.5, 0.6], [21, 0.7]];
+const SPLASHES = 110;
 const RAIN = { x: 9, top: 6.5, from: -9.5, to: 3.2, drops: 620, speed: 9 };
 
 const mix = (a, b, share, target) => target.setHex(a).lerp(new THREE.Color(b), share);
@@ -20,16 +23,31 @@ export class Atmosphere {
     this.root = new THREE.Group();
     this.rain = createRain();
     this.festivals = { dashain: createDashain(), tihar: createTihar() };
-    this.root.add(this.rain, ...Object.values(this.festivals));
+    this.splashes = createSplashes();
+    this.root.add(this.rain, this.splashes, ...Object.values(this.festivals));
     this.time = 0;
+    this.shown = null;
+    this.wetness = 0;
+    this.matrix = new THREE.Matrix4();
+  }
+
+  /** Tells which street gets wet and lights up. */
+  setStreet(street, stall) {
+    this.street = street;
+    this.stall = stall;
+    this.view.effects.lake = street.userData.city === 'pokhara' ? 0.75 : 0;
     this.shown = null;
   }
 
   update(delta, { hour, raining, festival }) {
     this.time += delta;
-    this.rain.visible = raining;
+    this.rain.visible = this.splashes.visible = raining;
+    this.#wet(delta, raining);
     for (const [name, group] of Object.entries(this.festivals)) group.visible = name === festival;
-    if (raining) this.#fall(delta);
+    if (raining) {
+      this.#fall(delta);
+      this.#splash(delta);
+    }
     if (festival === 'dashain') this.#fly();
     if (festival === 'tihar') this.festivals.tihar.userData.flames.forEach((flame, i) => { flame.scale.y = 1 + Math.sin(this.time * 9 + i * 2) * 0.2; });
 
@@ -56,6 +74,50 @@ export class Atmosphere {
     scene.background.paint(from.colors.map((value, i) => cloudy(value, to.colors[i]).getStyle()));
     scene.fog.color.copy(cloudy(from.fog, to.fog));
     scene.environmentIntensity = 0.12 + 0.05 * sun.intensity;
+
+    const after = Math.max(1, MIST.findIndex(([at]) => at >= hour)), [h1, m1] = MIST[after - 1], [h2, m2] = MIST[after];
+    this.view.effects.mist = Math.max(raining ? 0.9 : 0, THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(hour, h1, h2), h1, h2, m1, m2));
+    // Windows and the sign light up as it gets dark.
+    const dark = THREE.MathUtils.smoothstep(hour, 16.5, 19) + (raining ? 0.3 : 0);
+    this.stall.signMaterial.emissiveIntensity = Math.min(1, dark) * 0.75;
+    this.street.userData.glowing.forEach((material) => {
+      material.userData.base ??= material.emissiveIntensity;
+      material.emissiveIntensity = material.userData.base * (0.7 + 1.1 * Math.min(1, dark));
+    });
+  }
+
+  /** The ground gets wet in seconds and dries slowly. Wet stone is darker and shines. */
+  #wet(delta, raining) {
+    const before = this.wetness;
+    this.wetness = THREE.MathUtils.clamp(before + delta * (raining ? 0.25 : -0.05), 0, 1);
+    this.view.effects.wet = this.wetness;
+    if (this.wetness === before && this.wetStreet === this.street) return;
+    this.wetStreet = this.street;
+    this.street.userData.wet.forEach((material) => {
+      material.roughness = 1 - 0.55 * this.wetness;
+      material.color.setScalar(1 - 0.22 * this.wetness);
+    });
+  }
+
+  /** Rings where drops hit the ground. */
+  #splash(delta) {
+    const { drops } = this.splashes.userData;
+    drops.forEach((drop, i) => {
+      drop.age += delta * 3.2;
+      if (drop.age >= 1) {
+        do {
+          drop.x = (Math.random() * 2 - 1) * RAIN.x;
+          drop.z = RAIN.from + Math.random() * (RAIN.to - RAIN.from);
+        } while (Math.abs(drop.x) < 3 && drop.z > -0.95 && drop.z < 1.05);
+        drop.age %= 1;
+      }
+      const size = 0.015 + drop.age * 0.065;
+      this.matrix.makeScale(size, 1, size).setPosition(drop.x, 0.045, drop.z);
+      this.splashes.setMatrixAt(i, this.matrix);
+      const light = (0.25 + 0.5 * Math.min(1, this.view.lights.sun.intensity)) * (1 - drop.age);
+      this.splashes.instanceColor.setXYZ(i, light, light, light);
+    });
+    this.splashes.instanceMatrix.needsUpdate = this.splashes.instanceColor.needsUpdate = true;
   }
 
   #fall(delta) {
@@ -92,6 +154,15 @@ function createRain() {
   const rain = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0xd5e2ee, transparent: true, opacity: 0.55, depthWrite: false }));
   rain.frustumCulled = false;
   return rain;
+}
+
+function createSplashes() {
+  const material = new THREE.MeshBasicMaterial({ color: 0x9fb2c4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.72, 1, 14).rotateX(-Math.PI / 2), material, SPLASHES);
+  rings.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SPLASHES * 3), 3);
+  rings.frustumCulled = false;
+  rings.userData.drops = Array.from({ length: SPLASHES }, () => ({ x: 0, z: 0, age: 1 + Math.random() }));
+  return rings;
 }
 
 /** Dashain: kites over the street, and colourful paper pennants between the houses. */

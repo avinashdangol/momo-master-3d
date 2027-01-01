@@ -5,7 +5,7 @@
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
 - **Playable:** full days with ten momo, four sauces, six drinks and sides, conversations with customers, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** the graphics features the project owner asked for, then balancing after real play.
+- **Next milestone:** balancing after real play, then stock keeping and surprise events.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -204,3 +204,39 @@ Old and new build in turns, five times each, on a busy PC, 1280x720, median: men
 |---|---|
 | `npm test` | 110 of 110 passed |
 | Browser tests | 19 of 19 passed in one run on the final version, 5.7 minutes. In an earlier run the first full order ran out of its 90 seconds during a screenshot on a busy PC |
+
+## 2027-01-01: Physics, fog, reflections and richer surfaces
+
+The project owner asked for eight graphics features.
+
+| Feature | In the game |
+|---|---|
+| Web physics | Own module in `src/physics/`, about 150 lines, instead of a library of two megabytes. Ingredients fly into the bowl and settle, coins bounce on counter, table and ground, and the lamps swing when traffic passes |
+| Procedural geometry | Everything was already made by code: stall, houses, vehicles, momo and people |
+| Skeletal rig | Customers, helpers and passers-by already had bones and skinned bodies |
+| PBR materials | New normal and roughness maps for stone, asphalt, planks and steel, calculated from the existing pictures. The brick walls have normal maps. Wet stone gets darker and smoother |
+| Emissive maps | Carved windows shine more after dark, and the sign now lights up too |
+| Volumetric fog | Mist drifts through the street in the morning, in the evening and in rain. Sun and stall lamp light it up |
+| Rain particles | Falling drops as before, now with rings where they hit the ground |
+| Screen space reflections | The wet street mirrors the stall, people and traffic. In Pokhara the lake does too |
+
+Fog and reflections share one pass in `src/scenes/ScreenEffects.js` and can be switched off in the settings. When both are off, the picture is drawn exactly as before. If the frame rate stays low at the smallest picture size, they switch themselves off until the game is opened again.
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Effects took 15 ms per picture, too much for a laptop | A detailed in-between picture with multisampling, not the effects themselves | A smaller number format, and edges smoothed in the pass: about 3 ms |
+| Small letters became fuzzy | The edge smoothing was too strong | Shorter blur, mixed with the original |
+| The menu would have appeared later | Bumps were calculated before it was shown | They are calculated afterwards, one per picture |
+| Long names touched the price on the menu board | "Chicken steam momo" is wider than the old names | Long names are drawn narrower |
+
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 117 of 117 passed |
+| Browser tests | Each of the 20 passed at least once on this version, but no full run was clean: 17 of 20, then 16 of 20, with different tests running out of time. Windows had the laptop in standby during these runs, which is the likely cause. Repeat a full run on an awake PC |
+| Time to draw one picture, 1280x720, Intel UHD | 6 to 8.5 ms without effects, 10 to 11 ms in rain with both |
+| Frame rate in the game, 1280x720 | 60 in rain, by day and at night; 55 on a dry morning while the PC was busy |
+| Opening, version before and this one in turns, five times each, median | Menu after 3.4 s before and 2.1 s now, longest freeze 1.5 s before and 1.4 s now. The PC was busy, so this only shows that it did not get slower |

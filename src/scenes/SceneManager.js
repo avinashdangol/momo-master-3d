@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { skyTexture } from './textures.js';
+import { ScreenEffects } from './ScreenEffects.js';
+import { finishReliefs, skyTexture } from './textures.js';
 
 const FOV = 34;
 /** World width that must stay visible, so the whole counter fits on any screen shape. */
@@ -43,6 +44,7 @@ export class SceneManager {
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 80);
     this.resizeListeners = [];
     this.#addLights();
+    this.effects = new ScreenEffects(this.renderer, this.scene, this.camera, this.lights);
     this.resize();
     window.addEventListener('resize', this.resize);
   }
@@ -54,9 +56,10 @@ export class SceneManager {
    */
   async prepare() {
     await nextFrame();
+    await finishReliefs(nextFrame);
     this.#createReflections();
     await nextFrame();
-    await this.renderer.compileAsync(this.scene, this.camera);
+    await this.effects.compile();
     this.refreshShadows();
   }
 
@@ -97,6 +100,7 @@ export class SceneManager {
     const width = window.innerWidth, height = window.innerHeight;
     if (width === 0 || height === 0) return;
     this.renderer.setSize(width, height, false);
+    this.effects.setSize();
     this.camera.aspect = width / height;
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const distance = Math.max(MIN_DISTANCE, VISIBLE_WIDTH / (2 * halfHeight * this.camera.aspect) + 0.8);
@@ -115,7 +119,7 @@ export class SceneManager {
     this.shadowTurn = !this.shadowTurn;
     if (moving ? this.shadowTurn : !this.shadowsSettled) this.renderer.shadowMap.needsUpdate = true;
     this.shadowsSettled = !moving;
-    this.renderer.render(this.scene, this.camera);
+    this.effects.render(delta);
     this.#keepSmooth(delta);
   }
 
@@ -132,8 +136,12 @@ export class SceneManager {
     const ratio = this.renderer.getPixelRatio();
     // One slow moment, such as loading, is normal. Two in a row means the device is struggling.
     this.slowSamples = fps < SLOW_FPS ? this.slowSamples + 1 : 0;
-    if (this.slowSamples < 2 || ratio <= MIN_PIXEL_RATIO) return;
+    if (this.slowSamples < 2) return;
     this.slowSamples = 0;
+    if (ratio <= MIN_PIXEL_RATIO) {
+      this.effects.resting = true;
+      return;
+    }
     this.renderer.setPixelRatio(Math.max(MIN_PIXEL_RATIO, ratio * 0.85));
     this.resize();
   }
