@@ -19,9 +19,20 @@ export async function waitForOrder(page) {
   await expect(page.locator('.prompt')).toHaveText('Pick the ingredients on the ticket', { timeout: 30_000 });
 }
 
+export async function pickFromTicket(page) {
+  await waitForOrder(page);
+  for (const name of await page.locator('.ticket-list li').allTextContents()) await page.getByRole('button', { name, exact: true }).click();
+}
+
+/** Adds the sauce from the ticket. */
+export async function addSauce(page) {
+  const sauce = await page.locator('.ticket-sauce').textContent();
+  await page.locator('.sauce-row').getByRole('button', { name: sauce }).click({ timeout: 10_000 });
+}
+
 export async function prepareAndSteam(page) {
   await waitForOrder(page);
-  for (const name of ['Flour', 'Vegetables', 'Spices']) await page.getByRole('button', { name }).click();
+  await pickFromTicket(page);
   await expect(primary(page)).toHaveText('Hold to mix');
   await primary(page).hover();
   await page.mouse.down();

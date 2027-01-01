@@ -48,7 +48,8 @@ export class AudioManager {
     if (this.playing && this.context?.state === 'running') this.surroundings.update(delta, vehicles, { night: hour > 18.5, raining });
   }
 
-  play(name) {
+  /** `step` raises the pitch, for successes in a row. */
+  play(name, step = 0) {
     if (this.context?.state !== 'running') return;
     const tone = (options) => this.#tone(options);
     const hiss = (options) => this.#hiss(options);
@@ -57,11 +58,14 @@ export class AudioManager {
       case 'ingredient': tone({ frequency: 330, slideTo: 560, length: 0.12, volume: 0.25 }); break;
       case 'wrong': tone({ frequency: 200, slideTo: 150, length: 0.22, volume: 0.25, type: 'triangle' }); break;
       case 'mix': hiss({ length: 0.16, volume: 0.13, frequency: 500 }); break;
-      case 'fold': tone({ frequency: 480, slideTo: 740, length: 0.09, volume: 0.22 }); hiss({ length: 0.06, volume: 0.06, frequency: 2600 }); break;
+      case 'fold': tone({ frequency: 480 * 2 ** (step / 6), slideTo: 740 * 2 ** (step / 6), length: 0.09, volume: 0.22 });
+        if (step) tone({ frequency: note([12, 14, 16, 19, 24][Math.min(4, step - 1)]), length: 0.22, volume: 0.13, delay: 0.05 }); hiss({ length: 0.06, volume: 0.06, frequency: 2600 }); break;
       case 'steam': hiss({ length: 1.1, volume: 0.22, frequency: 4200 }); break;
       case 'fry': hiss({ length: 0.6, volume: 0.09, frequency: 3400 }); break;
       case 'rush': [0, 0.16, 0.32].forEach((delay) => { tone({ frequency: 1560, length: 0.4, volume: 0.1, delay }); tone({ frequency: 2340, length: 0.3, volume: 0.05, delay }); }); break;
       case 'ready': [12, 16].forEach((n, i) => tone({ frequency: note(n), length: 0.4, volume: 0.17, delay: i * 0.12 })); break;
+      case 'perfect': [12, 16, 19, 24].forEach((n, i) => tone({ frequency: note(n), length: 0.35, volume: 0.13, delay: i * 0.055 })); break;
+      case 'goal': [7, 12, 16, 19, 24].forEach((n, i) => tone({ frequency: note(n), length: 0.45, volume: 0.14, delay: i * 0.1, type: 'triangle' })); break;
       case 'plate': tone({ frequency: 1480, length: 0.18, volume: 0.1 }); tone({ frequency: 2210, length: 0.12, volume: 0.06, delay: 0.02 }); break;
       case 'achar': tone({ frequency: 260, slideTo: 420, length: 0.18, volume: 0.2 }); hiss({ length: 0.16, volume: 0.06, frequency: 900 }); break;
       case 'arrive': [7, 12].forEach((n, i) => tone({ frequency: note(n), length: 0.3, volume: 0.15, delay: i * 0.13 })); break;

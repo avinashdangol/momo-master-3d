@@ -21,4 +21,6 @@ export const GameEvent = Object.freeze({
   /** The player answered. With the visit, the tone, and whether the customer liked it. */
   CUSTOMER_ANSWERED: 'CUSTOMER_ANSWERED',
   CUSTOMER_PAID: 'CUSTOMER_PAID',
+  /** A goal of the day. With the goal, and the new rank if it brought one. */
+  GOAL_REACHED: 'GOAL_REACHED',
 });

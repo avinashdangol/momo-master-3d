@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { prepareAndSteam, primary, shot, takeOutWhen, waitForOrder, watchConsole } from './helpers.js';
+import { addSauce, prepareAndSteam, primary, shot, takeOutWhen, waitForOrder, watchConsole } from './helpers.js';
 
 test('a customer orders, eats and pays, and progress is saved', async ({ page }) => {
   const problems = watchConsole(page);
@@ -14,7 +14,7 @@ test('a customer orders, eats and pays, and progress is saved', async ({ page })
   await takeOutWhen(page, 'Perfect');
   await expect(page.locator('.prompt')).toContainText('Perfect!');
   await primary(page).click();
-  await page.getByRole('button', { name: 'Add achar' }).click();
+  await addSauce(page);
   await primary(page).click();
   await expect(page.locator('.prompt')).toContainText('Served!');
   await page.waitForTimeout(1500);
@@ -48,7 +48,9 @@ test('keyboard only, with a mistake and no achar', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start game' })).toBeFocused({ timeout: 30_000 });
   await page.keyboard.press('Enter');
   await waitForOrder(page);
-  for (const key of ['4', '1', '2', '3']) await page.keyboard.press(key);
+  const wanted = (await page.locator('.ticket-list li').allTextContents()).map((name) => ({ Flour: '1', Vegetables: '2', Spices: '3', Buffalo: '5' })[name]);
+  const price = { 'Buff steam momo': 200, 'Buff jhol momo': 260, 'Veg steam momo': 120 }[await page.locator('.ticket-name').textContent()];
+  for (const key of ['4', ...wanted]) await page.keyboard.press(key);
   await page.keyboard.down('Space');
   await expect(primary(page)).toHaveText('Fold momo', { timeout: 15_000 });
   await page.keyboard.up('Space');
@@ -58,7 +60,7 @@ test('keyboard only, with a mistake and no achar', async ({ page }) => {
   await shot(page, '2-temperature');
   for (let i = 0; i < 3; i++) await page.keyboard.press('Space');
   await expect(page.locator('.receipt-title')).toHaveText('Needs practice', { timeout: 20_000 });
-  await expect(page.locator('.money')).toHaveText('Rs. 90');
+  await expect(page.locator('.money')).toHaveText(`Rs. ${price - 30}`);
   expect(problems).toEqual([]);
 });
 
@@ -77,7 +79,7 @@ test('pause freezes the steamer, and forgotten momos burn', async ({ page }) => 
   await page.getByRole('button', { name: 'Resume' }).click();
   await takeOutWhen(page, 'Burnt');
   await primary(page).click();
-  await page.getByRole('button', { name: 'Add achar' }).click();
+  await addSauce(page);
   await primary(page).click();
   await expect(page.locator('.receipt-title')).toHaveText('Oh no, the momos!', { timeout: 20_000 });
   await expect(page.locator('.money')).toHaveText('Rs. 0');

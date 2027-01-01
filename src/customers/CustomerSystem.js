@@ -35,7 +35,7 @@ const NEXT = {
 
 /** What the rest of the game says about today. Every value may change while the stall is open. */
 const CONDITIONS = {
-  seats: CUSTOMERS.seats, patience: 1, tips: 1, queue: 0,
+  seats: CUSTOMERS.seats, patience: 1, tips: 1, queue: 0, streakTip: 0,
   chooseOrder: () => ({ recipeId: 'veg_momo', sauce: 'tomato' }),
 };
 
@@ -87,7 +87,7 @@ export class CustomerSystem {
   serve(plateResult) {
     const visit = this.current;
     if (visit?.state !== S.WAITING) return false;
-    visit.result = addService(plateResult, visit.customer.type, this.patienceLeft, this.config, this.conditions.tips, visit.chatTip);
+    visit.result = addService(plateResult, visit.customer.type, this.patienceLeft, this.config, this.conditions.tips, visit.chatTip + (this.conditions.streakTip ?? 0));
     visit.topic = null;
     this.platesServed += 1;
     this.#goTo(visit, S.RECEIVING);

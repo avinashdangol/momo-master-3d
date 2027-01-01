@@ -50,11 +50,27 @@ describe('shop', () => {
 });
 
 describe('menu', () => {
-  it('starts with one dish and one sauce, and new dishes bring sauces', () => {
-    expect(business.chooseOrder(() => 0.99)).toEqual({ recipeId: 'veg_momo', sauce: 'tomato' });
+  it('starts with buff steam, buff jhol and veg, and new dishes bring sauces', () => {
+    expect(business.recipes.map(({ id }) => id)).toEqual(['buff_momo', 'buff_jhol_momo', 'veg_momo']);
+    expect(business.sauces).toEqual(['tomato', 'jhol']);
+    expect(business.chooseOrder(() => 0)).toEqual({ recipeId: 'buff_momo', sauce: 'tomato' });
     business.load({ levels: { chicken_momo: 1 } });
-    expect(business.sauces).toEqual(['tomato', 'sesame']);
+    expect(business.sauces).toEqual(['tomato', 'sesame', 'jhol']);
     expect(business.chooseOrder(() => 0.99)).toEqual({ recipeId: 'chicken_momo', sauce: 'sesame' });
+  });
+
+  it('is mostly asked for the buff dishes at first', () => {
+    const orders = Array.from({ length: 70 }, (_, i) => business.chooseOrder(() => i / 70).recipeId);
+    expect(orders.filter((id) => id.startsWith('buff')).length).toBe(60);
+  });
+
+  it('shows every dish on the board, and how to get the locked ones', () => {
+    business.load({ levels: { fried_momo: 1 } });
+    const { dishes, extras } = business.board;
+    expect(dishes.map(({ id }) => id)).toEqual(Object.keys(RECIPES));
+    expect(extras).toHaveLength(6);
+    expect(dishes.filter(({ open }) => open).map(({ id }) => id)).toEqual(['buff_momo', 'buff_jhol_momo', 'veg_momo', 'fried_momo']);
+    for (const { id, open, unlock } of dishes) expect(open ? unlock === null : unlock === SHOP.find((item) => item.id === id).prices[0], id).toBe(true);
   });
 
   it('only sells dishes that can be made, with texts for everything', () => {
@@ -343,11 +359,17 @@ describe('saving', () => {
   const old = { money: 450, platesServed: 5, perfectPlates: 2, customersLost: 1 };
 
   it('keeps the money from the version before the shop', () => {
-    expect(load(1, old)).toEqual({ ...old, day: 1, city: 'kathmandu', levels: {} });
+    expect(load(1, old)).toEqual({ ...old, day: 1, city: 'kathmandu', levels: {}, streak: 0, bestStreak: 0, goalsReached: 0 });
+  });
+
+  it('pays back the buff dishes that are free now', () => {
+    const data = load(2, { ...old, levels: { buff_momo: 1, buff_jhol_momo: 1, tables: 1 } });
+    expect(data).toMatchObject({ money: 450 + 600 + 1100, levels: { tables: 1 } });
+    expect(load(3, { ...old, levels: { buff_momo: 1 } }).money).toBe(450);
   });
 
   it('drops impossible purchases', () => {
     const data = load(2, { ...old, day: -3, city: 'atlantis', levels: { tables: 9, cook: 1, rocket: 1, tea: 'x' } });
-    expect(data).toEqual({ ...old, day: 1, city: 'kathmandu', levels: { cook: 1 } });
+    expect(data).toEqual({ ...old, day: 1, city: 'kathmandu', levels: { cook: 1 }, streak: 0, bestStreak: 0, goalsReached: 0 });
   });
 });

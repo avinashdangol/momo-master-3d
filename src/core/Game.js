@@ -8,11 +8,14 @@ import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { REPLIES } from '../data/replies.js';
 import { Business } from '../economy/Business.js';
 import { EconomyManager } from '../economy/EconomyManager.js';
+import { Goals } from '../progress/Goals.js';
+import { Streak } from '../progress/Streak.js';
+import { RANK_TIPS, RANKS } from '../data/goals.js';
 import { browserStorage, SaveManager } from '../save/SaveManager.js';
 import { Atmosphere } from '../scenes/Atmosphere.js';
 import { CustomerView } from '../scenes/CustomerView.js';
 import { HANDOVER } from '../scenes/places.js';
-import { SceneManager } from '../scenes/SceneManager.js';
+import { nextFrame, SceneManager } from '../scenes/SceneManager.js';
 import { StallExtras } from '../scenes/StallExtras.js';
 import { StallScene } from '../scenes/StallScene.js';
 import { StreetLife } from '../scenes/StreetLife.js';
@@ -23,6 +26,7 @@ import { UIManager } from '../ui/UIManager.js';
 import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
+import { isPhone, ScreenLock, vibrate } from './device.js';
 import { InputManager } from './InputManager.js';
 import { Loop } from './Loop.js';
 import { PerformanceReadout } from './PerformanceReadout.js';
@@ -33,6 +37,16 @@ const RECEIPT_SECONDS = 6;
 /** How long an order stays in the speech bubble. After that it is only on the ticket. */
 const ORDER_SECONDS = 6;
 const ANSWER_SECONDS = 3;
+/** How long the goals stay on screen when the day begins. */
+const GOAL_SECONDS = 6;
+/** How far a finger may miss an object, in pixels. */
+const TOUCH_REACH = 64;
+
+/** What the camera looks at on a narrow screen: the middle of the work, in metres along the counter. */
+const FOCUS = {
+  [Stage.IDLE]: -0.2, [Stage.INGREDIENTS]: -0.95, [Stage.MIXING]: -0.6, [Stage.FOLDING]: -0.95, [Stage.LOADING]: 0.1,
+  [Stage.STEAMING]: 0.9, [Stage.PLATING]: 0.95, [Stage.FINISHING]: 0.6, [Stage.SERVED]: -0.1,
+};
 
 /** Which objects do the main action in each stage. The first one gets the guide arrow. */
 const TARGETS = {
@@ -50,17 +64,24 @@ export class Game {
     this.bus = new EventBus();
     this.cooking = new CookingSystem(this.bus);
     this.economy = new EconomyManager(this.bus);
+    // Before everything else that listens, so the row already counts the plate that is being served.
+    this.streak = new Streak(this.bus);
+    this.goals = new Goals(this.bus, this.streak);
+    this.phone = isPhone();
+    this.screenLock = new ScreenLock();
     this.screen = 'menu';
+    /** The row of perfect plates each guest was part of, for the receipt. */
+    this.servedStreaks = new WeakMap();
     this.business = new Business(this.economy);
     this.clock = new DayClock();
     this.helpers = new Helpers();
     this.customers = new CustomerSystem(this.bus, { conditions: this.#conditions() });
     this.save = new SaveManager(browserStorage());
-    this.audio = new AudioManager(this.save.loadSettings());
+    this.audio = new AudioManager(this.save.loadSettings(!this.phone));
     this.labelPoint = new THREE.Vector3();
     this.speechPoint = new THREE.Vector3();
 
-    this.view = new SceneManager(canvas);
+    this.view = new SceneManager(canvas, { phone: this.phone });
     this.stall = new StallScene();
     this.streetLife = new StreetLife();
     this.extras = new StallExtras();
@@ -70,7 +91,12 @@ export class Game {
     Object.assign(this.view.effects, { fog, reflections });
     this.#showCity();
     this.customerView = new CustomerView(this.stall);
+    this.customerView.simple = this.phone;
     this.view.scene.add(this.customerView.root);
+    this.view.onSimplify((level) => {
+      if (level >= 2) this.customerView.simple = true;
+      if (level >= 3) this.streetLife.traffic.limit = this.streetLife.walking.limit = 2;
+    });
     this.view.onResize((height) => this.stall.steam.setViewportHeight(height));
 
     this.ui = new UIManager(uiRoot, {
@@ -78,6 +104,7 @@ export class Game {
       continueGame: () => this.play(this.save.loadProgress() ?? {}),
       confirmNew: () => this.play({}),
       settings: (change) => this.changeSettings(change),
+      fullScreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}),
       menu: () => this.openMenu(),
       pause: () => this.pause(),
       resume: () => this.resume(),
@@ -87,6 +114,8 @@ export class Game {
       reply: (tone) => this.customers.reply(tone),
       openShop: () => this.openShop(),
       closeShop: () => this.closeShop(),
+      openBoard: () => this.openBoard(),
+      closeBoard: () => this.setScreen('playing'),
       buy: (id) => this.buy(id),
       nextDay: () => this.startDay(),
       travel: () => this.travel(),
@@ -110,6 +139,7 @@ export class Game {
       canvas, camera: this.view.camera, interactive: this.stall.interactive,
       handlers: {
         onHover: (id) => this.hover(id),
+        nearest: (x, y, hit) => this.nearest(x, y, hit),
         onObjectDown: (id) => this.useObject(id),
         onRelease: () => this.cooking.setMixing(false),
         onKeyDown: (event) => this.keyDown(event),
@@ -157,15 +187,22 @@ export class Game {
     this.ui.setLoading(false);
     this.view.renderer.domElement.classList.add('ready');
     if (!document.hidden) this.loop.start();
+    if (this.phone && !this.warmed) {
+      this.warmed = true;
+      this.view.judging = false; // Slow frames now say nothing about the game itself.
+      await this.customerView.warmUp(nextFrame);
+      this.view.judging = true;
+    }
   }
 
   /** What the customers notice of the day and of the player's purchases. */
   #conditions() {
-    const { business, clock } = this;
+    const { business, clock, goals, streak } = this;
     return {
       get seats() { return business.seats; },
       get patience() { return business.patience; },
-      get tips() { return business.tips * clock.tips; },
+      get tips() { return business.tips * clock.tips * goals.tips; },
+      get streakTip() { return streak.tip; },
       get queue() { return clock.rush ? DAY.rushQueue : 0; },
       chooseOrder: (random) => business.chooseOrder(random, clock.raining),
     };
@@ -180,7 +217,16 @@ export class Game {
       // The order is on the ticket, so the bubble no longer needs to cover the steamer.
       if (stage === Stage.MIXING && this.line === 'order') this.#say(null);
       if (stage === Stage.STEAMING) stall.loadSteamer();
-      if (stage === Stage.PLATING) stall.openSteamer();
+      if (stage === Stage.PLATING) {
+        stall.openSteamer();
+        if (cooking.quality === 'perfect') {
+          stall.sparkle('steamer');
+          audio.play('perfect');
+          this.#pop(t('pop.perfect'), 'steamer', 'gold');
+          this.#buzz([20, 40, 30]);
+        } else this.#pop(t(`quality.${cooking.quality}`), 'steamer', cooking.quality === 'good' ? 'green' : 'plain');
+      }
+      this.view.lookAt(FOCUS[stage]);
       if (stage === Stage.FINISHING) stall.plateMomos();
       if (stage === Stage.STEAMING || stage === Stage.PLATING) audio.play('steam');
       if (stage === Stage.FINISHING) audio.play('plate');
@@ -189,6 +235,7 @@ export class Game {
       stall.addIngredient(id);
       ui.markIngredient(id);
       audio.play('ingredient');
+      this.#buzz(12);
     });
     bus.on(GameEvent.INGREDIENT_REJECTED, ({ id, reason }) => {
       stall.shake(`ingredient:${id}`);
@@ -196,9 +243,14 @@ export class Game {
       const name = t(`ingredient.${id}`);
       ui.showToast(t(`feedback.${reason}`, { ingredient: reason === 'wrong' ? name.toLowerCase() : name }));
     });
-    bus.on(GameEvent.MOMO_FOLDED, ({ from, to }) => {
-      stall.foldMomos(from, to);
-      audio.play('fold');
+    bus.on(GameEvent.MOMO_FOLDED, ({ from, to, neat, neatFolds }) => {
+      stall.foldMomos(from, to, neat);
+      audio.play('fold', neat ? neatFolds : 0);
+      if (neat) {
+        this.#buzz(18);
+        const all = to === cooking.recipe.portionSize && neatFolds * 2 === to;
+        this.#pop(all ? t('fold.all') : neatFolds > 1 ? t('fold.neat_row', { count: neatFolds }) : t('fold.neat'), 'tray', all ? 'gold' : 'green');
+      }
       ui.refreshPrompt(cooking);
     });
     bus.on(GameEvent.ACHAR_ADDED, ({ sauce }) => {
@@ -231,6 +283,8 @@ export class Game {
       stall.serve(HANDOVER, CUSTOMERS.seconds.receiving * 0.9);
       audio.play('plate');
       this.customers.serve(result);
+      this.servedStreaks.set(this.customers.current, this.streak.count);
+      if (this.streak.count > 1) this.#pop(t('pop.streak', { count: this.streak.count }), 'plate', 'gold');
     });
     bus.on(GameEvent.CUSTOMER_STATE_CHANGED, (change) => this.#customerChanged(change));
     bus.on(GameEvent.ORDER_PLACED, ({ visit: { customer } }) => {
@@ -247,15 +301,28 @@ export class Game {
     });
     bus.on(GameEvent.CUSTOMER_PAID, (result) => {
       this.#say(result.visit, result.mood);
-      ui.showReceipt(result);
+      ui.showReceipt({ ...result, streak: this.servedStreaks.get(result.visit) });
       this.receiptTime = RECEIPT_SECONDS;
       if (result.total > 0) {
         stall.showCoins(4 + result.stars * 2, this.customerView.speechAnchor(result.visit));
         audio.play('coins');
+        const point = this.#onScreen(this.customerView.speechAnchor(result.visit, new THREE.Vector3()));
+        ui.pop(`+ Rs. ${result.total}`, point.x, point.y, 'money-pop');
       }
       audio.play(result.mood === 'unhappy' ? 'sad' : 'happy');
       this.#saveProgress();
     });
+    bus.on(GameEvent.GOAL_REACHED, ({ goal, newRank }) => {
+      this.economy.earn(goal.reward);
+      ui.showToast(newRank
+        ? t('rank.up', { rank: t(`rank.${newRank}`), percent: Math.round(this.goals.rank * RANK_TIPS * 100) })
+        : t('goal.reached', { amount: goal.reward }), 3200);
+      audio.play('goal');
+      this.#buzz([30, 50, 30, 50, 60]);
+      this.#showGoals();
+    });
+    // After the goals themselves have counted.
+    for (const event of [GameEvent.CUSTOMER_PAID, GameEvent.ORDER_SERVED, GameEvent.MOMO_FOLDED, GameEvent.CUSTOMER_ANSWERED, GameEvent.ORDER_CANCELLED]) bus.on(event, () => this.#showGoals());
     bus.on(GameEvent.MONEY_CHANGED, ({ money, change }) => ui.setMoney(money, change));
   }
 
@@ -270,6 +337,8 @@ export class Game {
   play(progress) {
     this.economy.load(progress);
     this.business.load(progress);
+    this.streak.load(progress);
+    this.goals.load(progress);
     this.#showCity();
     this.#showBusiness();
     this.startDay();
@@ -279,6 +348,10 @@ export class Game {
     this.economy.startDay();
     this.clock.start(this.business.day);
     this.closing = this.wasRush = false;
+    this.servedStreaks = new WeakMap();
+    const prices = this.business.recipes.map(({ id }) => this.business.prepare(id).price);
+    this.goals.start(this.business.day, { price: prices.reduce((a, b) => a + b) / prices.length, cook: this.business.owns('cook') });
+    this.#showGoals();
     this.#saveProgress();
     this.#say(null);
     this.customerView.clear();
@@ -286,6 +359,8 @@ export class Game {
     this.#clearCounter('prompt.customer_coming');
     this.customers.start(this.economy.platesServed);
     this.setScreen('playing');
+    this.ui.showGoalCard(true);
+    this.goalTime = GOAL_SECONDS;
   }
 
   /** Follows the clock: rush hour, closing time and the end of the day. */
@@ -308,7 +383,8 @@ export class Game {
   }
 
   #endDay() {
-    this.summary = this.business.endDay();
+    this.goals.finish(this.economy.today);
+    this.summary = { ...this.business.endDay(), goals: { list: this.goals.list, done: this.goals.done, earned: this.goals.earned }, best: this.streak.best };
     this.#say(null);
     this.#clearCounter(null);
     this.#saveProgress();
@@ -320,9 +396,49 @@ export class Game {
     const other = business.owns('pokhara') ? (business.city === 'pokhara' ? 'kathmandu' : 'pokhara') : null;
     this.ui.summary.show(this.summary, {
       money: economy.money, city: business.city, otherCity: other,
+      rankText: this.#rankText(),
       tomorrow: festivalOn(business.day) ?? (rainsOn(business.day) ? 'rain' : null),
     });
     this.setScreen('summary');
+  }
+
+  #rankText() {
+    const { goals } = this;
+    const rank = t(`rank.${RANKS[goals.rank].id}`);
+    return goals.missing === null ? t('rank.top', { rank }) : t('rank.next', { rank, count: goals.missing });
+  }
+
+  #showGoals() {
+    this.ui.showGoals(this.goals, this.#rankText());
+  }
+
+  #buzz(pattern) {
+    if (this.audio.settings.vibration) vibrate(pattern);
+  }
+
+  /** From a place in the scene to pixels. */
+  #onScreen(point) {
+    point.project(this.view.camera);
+    const { clientWidth, clientHeight } = this.view.renderer.domElement;
+    return { x: ((point.x + 1) / 2) * clientWidth, y: ((1 - point.y) / 2) * clientHeight };
+  }
+
+  #pop(text, id, kind) {
+    const { x, y } = this.#onScreen(this.stall.anchor(id, new THREE.Vector3()));
+    this.ui.pop(text, x, y, kind);
+  }
+
+  /** The usable object closest to a touch, or null when the finger was nowhere near one. */
+  nearest(x, y, hit) {
+    if (this.isUsable(hit)) return hit;
+    let best = null, reach = TOUCH_REACH;
+    for (const [id, group] of this.stall.interactive) {
+      if (id === 'board' || !group.visible || !this.isUsable(id)) continue;
+      const point = this.#onScreen(group.position.clone().setY(group.position.y + 0.12));
+      const distance = Math.hypot(point.x - x, point.y - y);
+      if (distance < reach) [best, reach] = [id, distance];
+    }
+    return best;
   }
 
   travel() {
@@ -334,11 +450,23 @@ export class Game {
   }
 
   openShop() {
-    if (this.screen !== 'playing' && this.screen !== 'summary') return;
+    if (!['playing', 'summary', 'board'].includes(this.screen)) return;
     this.cooking.setMixing(false);
-    this.shopFrom = this.screen;
+    this.shopFrom = this.screen === 'summary' ? 'summary' : 'playing';
     this.#refreshShop();
     this.setScreen('shop');
+  }
+
+  /** The menu in large letters. The game waits meanwhile. */
+  openBoard() {
+    if (this.screen !== 'playing') return;
+    this.cooking.setMixing(false);
+    const { dishes, extras } = this.business.board;
+    this.ui.board.show({
+      dishes: dishes.map((dish) => ({ ...dish, name: t(`recipe.${dish.id}`) })),
+      extras: extras.map((extra) => ({ ...extra, name: t(`extra.${extra.id}`) })),
+    });
+    this.setScreen('board');
   }
 
   closeShop() {
@@ -365,7 +493,7 @@ export class Game {
     const { business } = this;
     this.stall.showBusiness({
       sauces: business.sauces, steamerLevel: business.level('steamer'),
-      dishes: business.recipes.map(({ id }) => [t(`recipe.${id}`).replace('Vegetable', 'Veg'), t('hud.money', { amount: business.prepare(id).price })]),
+      dishes: business.board.dishes.map((dish) => ({ ...dish, name: t(`recipe.${dish.id}`), price: t('hud.money', { amount: dish.price }) })),
     });
     this.extras.show(Object.fromEntries(['tables', 'stall', 'tea', 'cook', 'waiter'].map((id) => [id, business.level(id)])));
     this.ui.setSauces(business.sauces);
@@ -432,7 +560,7 @@ export class Game {
 
   #saveProgress() {
     // Say so once, so the player is not surprised later.
-    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress }) && !this.saveWarned) {
+    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress, ...this.streak.progress, ...this.goals.progress }) && !this.saveWarned) {
       this.saveWarned = true;
       this.ui.showToast(t('error.save'));
     }
@@ -475,6 +603,7 @@ export class Game {
   setScreen(name) {
     this.screen = name;
     this.audio.setPlaying(name === 'playing');
+    this.screenLock.set(name === 'playing');
     this.hover(null);
     this.ui.showScreen(name);
   }
@@ -497,6 +626,7 @@ export class Game {
   isUsable(id) {
     if (this.screen !== 'playing' || id === null) return false;
     const { stage, acharAdded } = this.cooking;
+    if (id === 'board') return true;
     if (stage === Stage.INGREDIENTS) return id.startsWith('ingredient:');
     if (id.startsWith('sauce:')) return stage === Stage.FINISHING && !acharAdded && this.business.sauces.includes(id.split(':')[1]);
     return TARGETS[stage]?.includes(id) ?? false;
@@ -504,6 +634,7 @@ export class Game {
 
   useObject(id) {
     if (!this.isUsable(id)) return;
+    if (id === 'board') return this.openBoard();
     if (id.startsWith('ingredient:')) this.cooking.selectIngredient(id.split(':')[1]);
     else if (id.startsWith('sauce:')) this.cooking.addAchar(id.split(':')[1]);
     else this.primaryAction();
@@ -519,6 +650,7 @@ export class Game {
     if (event.key === 'Escape') {
       if (event.repeat || this.ui.closeDialog()) return true;
       if (this.screen === 'shop') this.closeShop();
+      else if (this.screen === 'board') this.setScreen('playing');
       else if (this.screen === 'playing') this.pause();
       else if (this.screen === 'paused') this.resume();
       else return false;
@@ -560,7 +692,7 @@ export class Game {
 
   frame(delta) {
     // Pausing freezes every timer and animation, because they all use this value.
-    const step = ['paused', 'shop'].includes(this.screen) ? 0 : delta * this.speed;
+    const step = ['paused', 'shop', 'board'].includes(this.screen) ? 0 : delta * this.speed;
     if (this.screen === 'playing') {
       this.helpers.update(step, this.cooking, { cook: this.business.owns('cook'), waiter: this.business.owns('waiter') });
       this.cooking.update(step);
@@ -569,6 +701,7 @@ export class Game {
       this.audio.update(step, this.streetLife.traffic.items, this.clock);
       this.#cookingSounds(step);
       if (!this.customers.current?.topic) this.ui.showReplies(null);
+      if (this.goalTime > 0 && (this.goalTime -= step) <= 0) this.ui.showGoalCard(false);
       this.speechTime -= step;
       if (this.speechTime <= 0) this.#say(null);
       this.receiptTime = (this.receiptTime ?? 0) - step;

@@ -26,16 +26,18 @@ export function steamTemperature(seconds, cookTimeSeconds, { zones, temperatures
 }
 
 /** Works out payment and stars for a served plate. */
-export function evaluatePlate({ recipe, quality, acharAdded, wrongSauce = false, mistakes, wantedExtra = null, extraAdded = false }, payment = PAYMENT) {
+export function evaluatePlate({ recipe, quality, acharAdded, wrongSauce = false, mistakes, wantedExtra = null, extraAdded = false, neatFolds = 0 }, payment = PAYMENT) {
   const food = Math.round(recipe.price * payment.qualityMultiplier[quality]);
   const forgotAchar = recipe.requiresAchar && !acharAdded;
   // Never charge more than the food was worth: a plate cannot lose money.
   const acharPenalty = forgotAchar ? Math.min(food, payment.missingAcharPenalty) : 0;
   const missingExtra = wantedExtra !== null && !extraAdded;
   const extra = extraAdded ? recipe.extraPrice ?? 0 : 0;
-  const tip = forgotAchar || wrongSauce
+  const plain = forgotAchar || wrongSauce
     ? 0
     : Math.max(0, payment.tip[quality] - mistakes * payment.tipLossPerMistake - (missingExtra ? payment.tipLossMissingExtra : 0));
+  // Like quick service, neat pleats only add to a plate that is good anyway.
+  const tip = plain > 0 ? plain + neatFolds * payment.neatFoldTip : 0;
 
   let stars = { perfect: 3, good: 2, undercooked: 1, overcooked: 1, burnt: 0 }[quality];
   if (stars > 1 && (forgotAchar || wrongSauce)) stars -= 1;

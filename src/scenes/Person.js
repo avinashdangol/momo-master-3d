@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COLOR } from './palette.js';
 import { bodyShapes } from './people/bodyShapes.js';
+import { wearSimpleBody } from './people/simpleBody.js';
 import { HIP, JOINTS, SIDES, SPREAD } from './people/joints.js';
 
 const SEAT_HIP = 0.56;
@@ -44,7 +45,13 @@ export class Person {
       dark: lit(0x120a08, { roughness: 0.15 }),
       red: lit(COLOR.red), cream: lit(COLOR.cream), straw: lit(0xd9bd84), teal: lit(0x2c6e73),
     };
+    this.kind = `${type.accessory}:${look.hairStyle}`;
     this.#build(bodyShapes(), smallShapes(), type.accessory, look.hairStyle);
+    /** Everything that is drawn with full detail. */
+    this.parts = [];
+    this.root.traverse((object) => { if (object.isMesh) this.parts.push(object); });
+    // The skeleton still stands as it was sculpted, which the simple version needs.
+    this.isSimple = false;
   }
 
   #add(parent, geometry, material, x = 0, y = 0, z = 0, castShadow = false) {
@@ -77,13 +84,14 @@ export class Person {
     this.root.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(Object.values(bones));
     this.skeleton = skeleton;
+    this.sculpted = new Map(Object.values(bones).map((bone) => [bone, { rotation: bone.rotation.clone(), position: bone.position.clone() }]));
     this.bones = bones;
     for (const part of ['shirt', 'trousers', 'shoes', 'skin', 'collar']) {
       const mesh = new THREE.SkinnedMesh(shape[part], mat[part === 'collar' ? 'shirt' : part]);
       mesh.bind(skeleton, new THREE.Matrix4());
       mesh.castShadow = part !== 'collar';
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.85, 0), 1.2);
       this.root.add(mesh);
     }
     this.body = bones.body;
@@ -169,6 +177,35 @@ export class Person {
     }
   }
 
+  /** Switches between the detailed person and a single simple mesh. Both follow the same skeleton. */
+  setSimple(simple) {
+    if (simple === this.isSimple) return;
+    this.isSimple = simple;
+    if (simple && !this.plain) {
+      // Made in the sculpted position, so any pose is put aside for a moment.
+      const poses = Object.values(this.bones).map((bone) => [bone, bone.rotation.clone(), bone.position.clone()]);
+      const place = [this.root.position.clone(), this.root.rotation.clone()];
+      for (const [bone] of poses) {
+        bone.rotation.copy(this.sculpted.get(bone).rotation);
+        bone.position.copy(this.sculpted.get(bone).position);
+      }
+      this.root.position.set(0, 0, 0);
+      this.root.rotation.set(0, 0, 0);
+      this.root.updateMatrixWorld(true);
+      this.plain = wearSimpleBody(this, this.kind);
+      this.plain.mesh.bind(this.skeleton, new THREE.Matrix4());
+      for (const [bone, rotation, position] of poses) {
+        bone.rotation.copy(rotation);
+        bone.position.copy(position);
+      }
+      this.root.position.copy(place[0]);
+      this.root.rotation.copy(place[1]);
+      this.root.add(this.plain.mesh);
+    }
+    if (this.plain) this.plain.mesh.visible = simple;
+    this.parts.forEach((part) => { part.visible = !simple; });
+  }
+
   /** Holds the plate in front of the body. It is moved to the table when the person sits. */
   givePlate(served) {
     this.served = served;
@@ -227,7 +264,7 @@ export class Person {
       brow.rotation.z = mood === 'unhappy' ? side * 0.32 : -side * 0.04;
       brow.position.y = mood === 'happy' ? 0.031 : mood === 'unhappy' ? 0.0255 : 0.0285;
     });
-    this.openMouth.visible = bite > 0.55;
+    this.openMouth.visible = bite > 0.55 && !this.isSimple;
     const [smile, frown] = { happy: [1, 0], okay: [0.15, 0], unhappy: [0, 1] }[mood];
     this.faceMesh.morphTargetInfluences[0] = smile;
     this.faceMesh.morphTargetInfluences[1] = frown;
@@ -237,6 +274,8 @@ export class Person {
   dispose() {
     this.root.removeFromParent();
     this.served?.dispose();
+    this.plain?.mesh.removeFromParent();
+    this.plain?.giveBack();
     this.skeleton.dispose();
     Object.values(this.mat).forEach((material) => material.dispose());
     const reused = new Set([...Object.values(bodyShapes()), ...Object.values(smallShapes())]);

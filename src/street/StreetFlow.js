@@ -10,6 +10,8 @@ export class StreetFlow {
     this.variants = variants;
     this.edge = edge;
     this.random = random;
+    /** The most that may be on the street at once. Slow devices lower it. */
+    this.limit = Infinity;
     this.lanes = lanes.map((lane) => ({ ...lane, wait: random() * lane.pause[0], items: [] }));
     // Start with a street that is already busy.
     for (let i = 0; i < 100; i++) this.update(0.2);
@@ -47,6 +49,7 @@ export class StreetFlow {
   }
 
   #enter(lane) {
+    if (this.items.length >= this.limit) return;
     const busy = new Set(this.items.map(({ variant }) => variant));
     const free = this.variants.filter((variant) => !busy.has(variant));
     if (!free.length) return;

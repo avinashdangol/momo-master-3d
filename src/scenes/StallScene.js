@@ -6,6 +6,7 @@ import { Pendulum, Physics, throwSpeed } from '../physics/Physics.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
 import { createMomoGeometry } from './momoGeometry.js';
+import { Swarm } from './Swarm.js';
 import { SteamParticles } from './SteamParticles.js';
 import { Tweens, ease } from './Tweens.js';
 import { TABLES } from './places.js';
@@ -59,8 +60,14 @@ function ringPoint(index, radius, [x, , z], y) {
 const trayPoint = (i) =>
   new THREE.Vector3(SPOT.tray[0] + ((i % 5) - 2) * 0.225, TOP + 0.05, SPOT.tray[2] + (Math.floor(i / 5) - 0.5) * 0.25);
 const platePoint = (i) => ringPoint(i, 0.33, SPOT.plate, TOP + 0.045);
+/** In the soup bowl, seven lie around the edge and three in the middle. */
+function soupPoint(i) {
+  const [count, radius, turn] = i < 7 ? [7, 0.315, 0.2] : [3, 0.12, 0.9];
+  const angle = (i / count) * Math.PI * 2 + turn;
+  return new THREE.Vector3(SPOT.plate[0] + Math.cos(angle) * radius, TOP + 0.085, SPOT.plate[2] + Math.sin(angle) * radius);
+}
+const BROTH = { plate: 0.066, soup: 0.15 };
 
-/** The stall, its interactive objects and all cooking animations. Contains no game rules. */
 /** What falling things land on: the counter, a table or the ground. */
 function surfaceHeight(x, z) {
   if (Math.abs(x) < 2.8 && Math.abs(z) < 0.8) return TOP;
@@ -68,6 +75,7 @@ function surfaceHeight(x, z) {
   return table?.height ?? 0;
 }
 
+/** The stall, its interactive objects and all cooking animations. Contains no game rules. */
 export class StallScene {
   constructor() {
     this.root = new THREE.Group();
@@ -148,9 +156,19 @@ export class StallScene {
     sign.rotation.x = -0.06;
     this.fixed.add(sign, box(0.07, 0.6, 0.07, woodDark, -1.2, 3, 0.48), box(0.07, 0.6, 0.07, woodDark, 1.2, 3, 0.48));
 
-    const board = box(0.72, 0.96, 0.05, [wood, wood, wood, wood, lit({ map: (this.menuBoard = menuBoardTexture()) }), wood], -3.4, 0.62, 0.95);
-    board.rotation.set(-0.16, 0.28, 0);
-    this.fixed.add(board);
+    // Partly lit from within, so that it can be read in the shade and in the evening.
+    this.menuBoard = menuBoardTexture();
+    const paper = lit({ map: this.menuBoard, emissiveMap: this.menuBoard, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 1 });
+    // Takes a finer step of the picture than usual, because letters may be crisp where a surface should be smooth.
+    paper.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -0.9);')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= texture2D(emissiveMap, vEmissiveMapUv, -0.9).rgb;');
+    };
+    const board = new THREE.Group();
+    board.add(box(1.14, 1.666, 0.05, [wood, wood, wood, wood, paper, wood], 0, 0.855, 0));
+    board.rotation.set(-0.14, 0.2, 0);
+    this.#register('board', board, [-3.32, 0.02, 1.12]);
 
     // Two warm lamps hanging under the awning.
     const glow = new THREE.MeshBasicMaterial({ color: 0xffe0a0 });
@@ -208,16 +226,10 @@ export class StallScene {
 
     // The handful that flies from an ingredient bowl to the mixing bowl.
     const lump = new THREE.IcosahedronGeometry(0.045, 0);
-    this.handfuls = Object.fromEntries(Object.entries(looks).map(([id, { base, bits = [base] }]) => {
-      const materials = bits.map((bit) => lit({ color: bit, roughness: 0.95 }));
-      const pieces = Array.from({ length: PIECES }, (_, i) => {
-        const piece = mesh(lump, materials[i % materials.length]);
-        piece.visible = false;
-        this.root.add(piece);
-        return piece;
-      });
-      return [id, pieces];
-    }));
+    const colors = Object.values(looks).flatMap(({ base, bits = [base] }) => Array.from({ length: PIECES }, (_, i) => bits[i % bits.length]));
+    this.pieces = new Swarm(lump, lit({ color: 0xffffff, roughness: 0.95 }), colors.length, { colors });
+    this.root.add(this.pieces.mesh);
+    this.handfuls = Object.fromEntries(Object.keys(looks).map((id, i) => [id, this.pieces.parts.slice(i * PIECES, (i + 1) * PIECES)]));
   }
 
   #buildMixingBowl() {
@@ -229,17 +241,15 @@ export class StallScene {
     const blob = mesh(new THREE.SphereGeometry(0.29, 28, 16), this.doughMaterial);
     blob.scale.y = 0.55;
     this.dough.add(blob);
-    this.doughBits = [[0x4e9a3b, 'vegetables'], [0xf08a35, 'vegetables'], [0xc7661f, 'spices'], [0xeaa88e, 'chicken'], [0x8c3229, 'buffalo']].flatMap(([color, ingredient], c) => {
-      const material = lit({ color });
-      return Array.from({ length: 5 }, (_, i) => {
-        const angle = ((i * 5 + c) / 25) * Math.PI * 2, radius = 0.1 + (i % 3) * 0.055;
-        const y = 0.16 * Math.sqrt(1 - (radius / 0.29) ** 2);
-        const bit = mesh(new THREE.BoxGeometry(0.05, 0.03, 0.05), material, Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-        bit.userData.ingredient = ingredient;
-        return bit;
-      });
+    const fillings = [[0x4e9a3b, 'vegetables'], [0xf08a35, 'vegetables'], [0xc7661f, 'spices'], [0xeaa88e, 'chicken'], [0x8c3229, 'buffalo']];
+    this.bits = new Swarm(new THREE.BoxGeometry(0.05, 0.03, 0.05), lit({ color: 0xffffff }), 25, { colors: fillings.map(([color]) => color) });
+    this.doughBits = this.bits.parts;
+    this.doughBits.forEach((bit, i) => {
+      const angle = (i / 25) * Math.PI * 2, radius = 0.1 + (Math.floor(i / 5) % 3) * 0.055;
+      bit.position.set(Math.cos(angle) * radius, 0.16 * Math.sqrt(1 - (radius / 0.29) ** 2), Math.sin(angle) * radius);
+      bit.userData.ingredient = fillings[i % 5][1];
     });
-    this.dough.add(...this.doughBits);
+    this.dough.add(this.bits.mesh);
     group.add(this.dough);
     this.#register('mixingBowl', group, SPOT.mixingBowl);
   }
@@ -270,7 +280,26 @@ export class StallScene {
       this.garnish.add(piece);
     }
     mergeStatic(this.garnish);
-    plate.add(mesh(plateGeometry, cream), rim, mesh(bowlGeometry(0.155, 0.12), steel, 0, 0.03, 0), this.acharDip, this.garnish, this.broth);
+    this.flatPlate = new THREE.Group();
+    this.flatPlate.add(mesh(plateGeometry, cream), rim, mesh(bowlGeometry(0.155, 0.12), steel, 0, 0.03, 0), this.acharDip, this.garnish);
+    // Jhol momo come in a deep bowl, with coriander, sesame and drops of chilli oil on the soup.
+    this.soupBowl = new THREE.Group();
+    const edge = mesh(new THREE.TorusGeometry(0.545, 0.017, 8, 56), lit({ color: COLOR.red }), 0, 0.236, 0);
+    edge.rotation.x = Math.PI / 2;
+    this.soupBowl.add(mergeStatic(new THREE.Group().add(mesh(bowlGeometry(0.56, 0.235), lit({ color: COLOR.cream, roughness: 0.35 })), edge)));
+    this.toppings = new THREE.Group();
+    const oil = lit({ color: 0xb8320f, roughness: 0.15 }), sesame = lit({ color: 0xfff0cc });
+    for (let i = 0; i < 44; i++) {
+      const angle = i * 2.4, radius = 0.068 * Math.sqrt(i);
+      const [material, size, flat] = i % 3 === 0 ? [leaf, 0.021, 0.3] : i % 3 === 1 ? [oil, 0.014 + (i % 4) * 0.004, 0.15] : [sesame, 0.008, 0.6];
+      const piece = mesh(new THREE.SphereGeometry(size, 7, 5), material, Math.cos(angle) * radius, BROTH.soup + 0.016, Math.sin(angle) * radius);
+      piece.scale.set(1, flat, material === leaf ? 0.6 : 1);
+      piece.rotation.y = i;
+      this.toppings.add(piece);
+    }
+    mergeStatic(this.toppings);
+    this.soupBowl.add(this.toppings);
+    plate.add(this.flatPlate, this.soupBowl, this.broth);
     // Drinks and sides stand beside the plate and travel with it.
     this.extras = createExtraDishes();
     for (const extra of Object.values(this.extras)) {
@@ -316,11 +345,9 @@ export class StallScene {
     }
     const flameMaterial = new THREE.MeshBasicMaterial({ color: 0x5cb6ff, transparent: true, opacity: 0.85 });
     this.flames = new THREE.Group();
-    for (let i = 0; i < 18; i++) {
-      const angle = (i / 18) * Math.PI * 2;
-      this.flames.add(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 7), flameMaterial));
-      this.flames.children[i].position.set(Math.cos(angle) * 0.42, 0, Math.sin(angle) * 0.42);
-    }
+    this.fire = new Swarm(new THREE.ConeGeometry(0.035, 0.12, 7), flameMaterial, 18, { castShadow: false });
+    this.fire.parts.forEach((flame, i) => flame.position.set(Math.cos((i / 18) * Math.PI * 2) * 0.42, 0, Math.sin((i / 18) * Math.PI * 2) * 0.42));
+    this.flames.add(this.fire.mesh);
     this.flames.position.set(x, TOP + 0.19, z);
     this.root.add(this.flames);
 
@@ -413,20 +440,15 @@ export class StallScene {
   }
 
   #buildMomosAndCoins() {
-    const momo = createMomoGeometry();
-    this.momos = Array.from({ length: PORTION }, (_, i) => {
-      const object = mesh(momo, this.materials.momo);
-      object.rotation.y = i * 1.3;
-      this.root.add(object);
-      return object;
-    });
+    this.dumplings = new Swarm(createMomoGeometry(), this.materials.momo, PORTION);
+    this.momos = this.dumplings.parts;
+    this.momos.forEach((momo, i) => { momo.rotation.y = i * 1.3; });
     const coin = new THREE.CylinderGeometry(0.075, 0.075, 0.018, 20);
     const gold = lit({ color: COLOR.gold, metalness: 0.45, roughness: 0.3, emissive: 0x6b3d00 });
-    this.coins = Array.from({ length: 12 }, () => {
-      const object = mesh(coin, gold);
-      this.root.add(object);
-      return object;
-    });
+    this.cash = new Swarm(coin, gold, 12);
+    this.coins = this.cash.parts;
+    this.sparks = new Swarm(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: 0xffd34d }), 18, { castShadow: false });
+    this.root.add(this.dumplings.mesh, this.cash.mesh, this.sparks.mesh);
   }
 
   #buildArrow() {
@@ -440,9 +462,25 @@ export class StallScene {
 
   // ---------- Animations, called when the game rules say something happened ----------
 
+  #platePoint(i) {
+    return this.soup ? soupPoint(i) : platePoint(i);
+  }
+
+  /** How full the dish is: soup rises from the bottom of the bowl. */
+  #setBroth(amount) {
+    const width = this.soup ? 0.72 + 0.3 * amount : 1;
+    this.broth.position.y = this.soup ? 0.05 + (BROTH.soup - 0.05) * amount : BROTH.plate;
+    this.broth.scale.set(width, 1, width);
+    this.toppings.visible = this.soup && amount === 1 && this.broth.visible;
+  }
+
   /** Puts the right pot on the stove for the next recipe. */
-  prepare({ method, coated }) {
+  prepare({ method, coated, sauces }) {
     this.coated = coated;
+    this.soup = Boolean(coated && sauces?.[0] === 'jhol');
+    this.soupBowl.visible = this.soup;
+    this.flatPlate.visible = !this.soup;
+    this.#setBroth(1);
     this.frying = method === 'fry';
     this.tower.visible = !this.frying;
     this.pan.visible = this.frying;
@@ -460,6 +498,7 @@ export class StallScene {
     this.tweens.clear();
     this.steam.clear();
     this.steam.rate = 1.5;
+    this.steam.plate.rate = 0;
     this.flames.visible = false;
     this.interactive.get('plate').position.set(...SPOT.plate);
     this.interactive.get('plate').scale.setScalar(1);
@@ -474,7 +513,7 @@ export class StallScene {
     this.needle.rotation.z = dialAngle(0);
     this.materials.momo.color.setHex(COLOR.momoRaw);
     this.materials.momo.roughness = 0.5;
-    for (const object of [...this.momos, ...this.coins, ...Object.values(this.handfuls).flat()]) object.visible = false;
+    for (const object of [...this.momos, ...this.coins, ...this.sparks.parts, ...Object.values(this.handfuls).flat()]) object.visible = false;
     this.physics.clear();
     this.momos.forEach((momo) => momo.scale.setScalar(MOMO_RADIUS));
   }
@@ -509,11 +548,13 @@ export class StallScene {
     this.tweens.add({ duration: 0.35, easing: ease.linear, apply: (k) => { group.rotation.z = Math.sin(k * Math.PI * 6) * 0.09 * (1 - k); } });
   }
 
-  foldMomos(from, to) {
+  foldMomos(from, to, neat = true) {
     const bowl = new THREE.Vector3(...SPOT.mixingBowl).setY(TOP + 0.25);
     for (let i = from; i < to; i++) {
       const momo = this.momos[i];
       momo.visible = true;
+      // A hasty fold leaves the momo a little crooked. It tastes the same.
+      momo.rotation.set(neat ? 0 : 0.16 * (i % 2 ? 1 : -1), i * 1.3, neat ? 0 : 0.14);
       momo.scale.setScalar(0.001);
       momo.position.copy(bowl);
       const delay = (i - from) * 0.07;
@@ -541,9 +582,10 @@ export class StallScene {
   }
 
   plateMomos() {
-    this.momos.forEach((momo, i) => this.tweens.hop(momo, this.#cookPoint(i), platePoint(i), { height: 0.6, delay: i * 0.035 }));
+    this.momos.forEach((momo, i) => this.tweens.hop(momo, this.#cookPoint(i), this.#platePoint(i), { height: 0.6, delay: i * 0.035 }));
     if (!this.frying) this.#animateLid(1, 0, 0.3, 0.75);
     this.steam.rate = 1.5;
+    this.steam.plate.rate = 7;
   }
 
   addAchar(sauce) {
@@ -552,6 +594,12 @@ export class StallScene {
     // Jhol and chilli momo are covered in their sauce, all others get it in the little bowl.
     this.broth.material = this.sauces[sauce];
     this.broth.visible = Boolean(this.coated);
+    // Hot soup steams more than dry momo.
+    if (this.coated) this.steam.plate.rate = 16;
+    if (this.soup) {
+      this.steam.burst(14, this.steam.plate);
+      this.tweens.add({ duration: 0.7, apply: (k) => this.#setBroth(k) });
+    }
     if (sauce === 'chilli' && this.coated) this.materials.momo.color.lerp(this.sauces.chilli.color, 0.6);
     this.tweens.add({ duration: 0.3, easing: ease.pop, apply: (k) => {
       this.acharDip.scale.set(k, 1, k);
@@ -577,6 +625,7 @@ export class StallScene {
     this.#setLid(0);
     Object.values(this.extras).forEach((extra) => extra.scale.setScalar(1));
     if (this.acharDip.visible) {
+      this.#setBroth(1);
       this.acharDip.scale.setScalar(1);
       this.garnish.scale.setScalar(1);
     }
@@ -587,10 +636,24 @@ export class StallScene {
       plate.position.copy(start).add(offset);
       plate.scale.setScalar(size);
       this.momos.forEach((momo, i) => {
-        momo.position.copy(platePoint(i)).sub(start).multiplyScalar(size).add(plate.position);
+        momo.position.copy(this.#platePoint(i)).sub(start).multiplyScalar(size).add(plate.position);
         momo.scale.setScalar(MOMO_RADIUS * size);
       });
     } });
+  }
+
+  /** Golden sparks for something done perfectly. */
+  sparkle(id) {
+    const from = this.anchor(id);
+    this.sparks.parts.forEach((spark, i) => {
+      const angle = (i / this.sparks.parts.length) * Math.PI * 2, out = 0.9 + Math.random() * 0.9;
+      const body = this.physics.add({
+        position: { x: from.x, y: from.y - 0.15, z: from.z + 0.2 },
+        velocity: { x: Math.cos(angle) * out, y: 1.9 + Math.random() * 1.3, z: Math.sin(angle) * out * 0.5 + 0.3 },
+        radius: 0.03, bounce: 0.45, life: 1 + Math.random() * 0.3,
+      });
+      body.mesh = spark;
+    });
   }
 
   /** Coins jump up, fall and bounce on whatever is below them. */
@@ -613,16 +676,24 @@ export class StallScene {
     plate.position.set(0, 0, 0);
     plate.scale.setScalar(SERVED_PLATE_SCALE);
     const material = this.materials.momo.clone();
-    const momos = this.momos.map((original, i) => {
-      const momo = new THREE.Mesh(original.geometry, material);
-      momo.position.copy(platePoint(i)).sub(new THREE.Vector3(...SPOT.plate));
-      momo.rotation.y = original.rotation.y;
+    // What is not on this plate is left out, and the rest is joined, so that guests at the tables stay cheap to draw.
+    const hidden = [];
+    plate.traverse((part) => { if (!part.visible) hidden.push(part); });
+    hidden.forEach((part) => part.removeFromParent());
+    const served = new Swarm(this.dumplings.mesh.geometry, material, PORTION);
+    served.parts.forEach((momo, i) => {
+      momo.position.copy(this.#platePoint(i)).sub(new THREE.Vector3(...SPOT.plate));
+      momo.rotation.copy(this.momos[i].rotation);
       momo.scale.setScalar(MOMO_RADIUS);
-      momo.castShadow = true;
-      plate.add(momo);
-      return momo;
     });
-    return { plate, momos, dispose: () => material.dispose() };
+    plate.add(served.mesh);
+    /** Shows that many momos. The others have been eaten. */
+    const show = (count) => {
+      served.parts.forEach((momo, i) => { momo.visible = i < count; });
+      served.sync();
+    };
+    show(PORTION);
+    return { plate, count: PORTION, show, dispose: () => { material.dispose(); served.mesh.dispose(); } };
   }
 
   /** 0 is closed, 1 is lifted up and leaning behind the steamer. */
@@ -676,6 +747,7 @@ export class StallScene {
       this.#showBodies();
     }
     this.#swing(delta, wind);
+    this.steam.plate.origin.copy(this.interactive.get('plate').position).y += 0.14;
     this.steam.update(delta);
 
     this.doughMoving = cooking.stage === 'mixing';
@@ -690,8 +762,12 @@ export class StallScene {
       this.needle.rotation.z = dialAngle(cooking.temperature);
     }
     if (this.flames.visible && delta > 0) {
-      this.flames.children.forEach((flame, i) => { flame.scale.y = 0.85 + Math.sin(this.time * 22 + i * 1.9) * 0.25; });
+      this.fire.parts.forEach((flame, i) => { flame.scale.y = 0.85 + Math.sin(this.time * 22 + i * 1.9) * 0.25; });
     }
+
+    for (const swarm of [this.dumplings, this.cash, this.pieces, this.sparks]) swarm.sync();
+    if (this.dough.visible) this.bits.sync();
+    if (this.flames.visible) this.fire.sync();
 
     this.hoverMoving = false;
     for (const [id, group] of this.interactive) {

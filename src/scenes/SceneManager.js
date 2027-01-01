@@ -10,24 +10,38 @@ const MIN_DISTANCE = 8.1;
 const TARGET = new THREE.Vector3(0, 1.62, 0);
 const DIRECTION = new THREE.Vector3(0.1, 0.25, 1).normalize();
 
-/** Below this frame rate the picture is drawn slightly smaller, to keep the game smooth. */
-const SLOW_FPS = 42;
-const MIN_PIXEL_RATIO = 0.75;
-const CHECK_SECONDS = 2;
+/** On upright phones the camera stands closer, and follows the work along the counter. */
+const CLOSE_WIDTH = 3.3;
+
+/** Below this frame rate the picture is made simpler, step by step, to keep the game smooth. */
+const SLOW_FPS = 44;
+const CHECK_SECONDS = 1.5;
+/** A smaller picture must help at least this much. Otherwise it only looks worse, and is undone. */
+const WORTHWHILE = 1.08;
+/** Sharpness, shadow size, and how many frames share one drawing of the shadows. */
+const QUALITY = {
+  computer: { most: 2, least: 0.75, shadows: 2048, shadowEvery: 2 },
+  phone: { most: 1.75, least: 1.1, shadows: 1024, shadowEvery: 3 },
+};
 
 /** Lets the browser draw the page and react to the player. A hidden page draws nothing, so a timer helps out. */
-const nextFrame = () => new Promise((resolve) => {
+export const nextFrame = () => new Promise((resolve) => {
   requestAnimationFrame(() => setTimeout(resolve));
   setTimeout(resolve, 100);
 });
 
 /** Owns the renderer, camera and lights. */
 export class SceneManager {
-  constructor(canvas) {
+  constructor(canvas, { phone = false } = {}) {
+    this.quality = { ...QUALITY[phone ? 'phone' : 'computer'] };
+    /** How much has been simplified so far. Listeners hear about every step. */
+    this.level = 0;
+    this.judging = true;
+    this.focus = this.focusTarget = 0;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     // Asking for shader messages makes the page wait for the graphics card, so only do it when testing.
     this.renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug');
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality.most));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -78,7 +92,7 @@ export class SceneManager {
     sun.position.set(-4.5, 7.5, 6.5);
     sun.target.position.set(0, 0.8, 0);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(this.quality.shadows);
     Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 5, bottom: -5, near: 1, far: 22 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.025;
@@ -103,9 +117,12 @@ export class SceneManager {
     this.effects.setSize();
     this.camera.aspect = width / height;
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    const distance = Math.max(MIN_DISTANCE, VISIBLE_WIDTH / (2 * halfHeight * this.camera.aspect) + 0.8);
-    this.camera.position.copy(DIRECTION).multiplyScalar(distance).add(TARGET);
-    this.camera.lookAt(TARGET);
+    const wide = THREE.MathUtils.smoothstep(this.camera.aspect, 0.55, 1);
+    const visible = THREE.MathUtils.lerp(CLOSE_WIDTH, VISIBLE_WIDTH, wide);
+    const distance = this.distance = Math.max(MIN_DISTANCE, visible / (2 * halfHeight * this.camera.aspect) + 0.8);
+    /** How far the camera may follow: not at all when the whole counter fits. */
+    this.follow = 1 - wide;
+    this.#placeCamera();
     // Haze belongs to the far end of the street, however far away the camera stands.
     this.scene.fog.near = distance + 7;
     this.scene.fog.far = distance + 36;
@@ -114,10 +131,26 @@ export class SceneManager {
     this.resizeListeners.forEach((listener) => listener(this.renderer.domElement.height));
   };
 
-  /** `moving` tells whether shadows need to be redrawn, every second frame. One extra redraw follows after it stops. */
+  /** Looks at a place along the counter, if the screen is too narrow for all of it. */
+  lookAt(x) {
+    this.focusTarget = x;
+  }
+
+  #placeCamera() {
+    this.camera.position.copy(DIRECTION).multiplyScalar(this.distance).add(TARGET);
+    this.camera.position.x += this.focus * this.follow;
+    this.camera.lookAt(TARGET.x + this.focus * this.follow, TARGET.y, TARGET.z);
+    this.camera.updateMatrixWorld();
+  }
+
+  /** `moving` tells whether shadows need to be redrawn. They share a few frames. One extra redraw follows after it stops. */
   render(delta, moving) {
-    this.shadowTurn = !this.shadowTurn;
-    if (moving ? this.shadowTurn : !this.shadowsSettled) this.renderer.shadowMap.needsUpdate = true;
+    if (this.follow > 0 && Math.abs(this.focus - this.focusTarget) > 0.001) {
+      this.focus = THREE.MathUtils.damp(this.focus, this.focusTarget, 4.5, delta);
+      this.#placeCamera();
+    }
+    this.shadowTurn = ((this.shadowTurn ?? 0) + 1) % this.quality.shadowEvery;
+    if (moving ? this.shadowTurn === 0 : !this.shadowsSettled) this.renderer.shadowMap.needsUpdate = true;
     this.shadowsSettled = !moving;
     this.effects.render(delta);
     this.#keepSmooth(delta);
@@ -127,22 +160,49 @@ export class SceneManager {
     this.shadowsSettled = false;
   }
 
+  /** Hears how far the picture has to be simplified: 1 is a little, 3 is as far as it goes. */
+  onSimplify(listener) {
+    this.simplify = listener;
+  }
+
   #keepSmooth(delta) {
+    if (!this.judging) {
+      this.sample = { time: 0, frames: 0 };
+      this.slowSamples = 0;
+      return;
+    }
     this.sample.time += delta;
     this.sample.frames += 1;
     if (this.sample.time < CHECK_SECONDS) return;
     const fps = this.sample.frames / this.sample.time;
     this.sample = { time: 0, frames: 0 };
     const ratio = this.renderer.getPixelRatio();
+    if (this.trial) {
+      // Did the smaller picture help? On many devices something else is the slow part.
+      if (fps < this.trial.fps * WORTHWHILE) {
+        this.quality.least = this.trial.ratio;
+        this.#setRatio(this.trial.ratio);
+      }
+      this.trial = null;
+      return;
+    }
     // One slow moment, such as loading, is normal. Two in a row means the device is struggling.
     this.slowSamples = fps < SLOW_FPS ? this.slowSamples + 1 : 0;
     if (this.slowSamples < 2) return;
     this.slowSamples = 0;
-    if (ratio <= MIN_PIXEL_RATIO) {
-      this.effects.resting = true;
-      return;
+    if (ratio > this.quality.least) {
+      this.trial = { fps, ratio };
+      this.#setRatio(Math.max(this.quality.least, ratio * 0.85));
+    } else if (this.level < 3) {
+      this.level += 1;
+      if (this.level === 1) this.effects.resting = true;
+      if (this.level === 2) this.quality.shadowEvery = 5;
+      this.simplify?.(this.level);
     }
-    this.renderer.setPixelRatio(Math.max(MIN_PIXEL_RATIO, ratio * 0.85));
+  }
+
+  #setRatio(ratio) {
+    this.renderer.setPixelRatio(ratio);
     this.resize();
   }
 }

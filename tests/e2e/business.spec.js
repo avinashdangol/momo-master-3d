@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { primary, shot, takeOutWhen, waitForOrder, watchConsole } from './helpers.js';
+import { addSauce, pickFromTicket, primary, shot, takeOutWhen, waitForOrder, watchConsole } from './helpers.js';
 
 async function continueWith(page, address, data) {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -9,11 +9,6 @@ async function continueWith(page, address, data) {
   await page.goto(address);
   await page.getByRole('button', { name: 'Continue' }).click();
 }
-async function pickFromTicket(page) {
-  await waitForOrder(page);
-  for (const name of await page.locator('.ticket-list li').allTextContents()) await page.getByRole('button', { name }).click();
-}
-
 test('buying in the shop costs money, changes the stall and is saved', async ({ page }) => {
   const problems = watchConsole(page);
   await continueWith(page, '/', { money: 1000 });
@@ -21,7 +16,7 @@ test('buying in the shop costs money, changes the stall and is saved', async ({ 
   await page.getByRole('button', { name: 'Buy Better steamer' }).click();
   await page.getByRole('button', { name: 'Buy Chicken steam momo' }).click();
   await expect(page.locator('.shop-money')).toHaveText('You have Rs. 300');
-  await expect(page.getByRole('button', { name: 'Buy Buff steam momo' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Buy Chicken jhol momo' })).toBeDisabled();
   await shot(page, 'shop');
   await page.keyboard.press('Escape');
   await expect(page.locator('.money')).toHaveText('Rs. 300');
@@ -36,7 +31,7 @@ test('buying in the shop costs money, changes the stall and is saved', async ({ 
 test('new dishes can be cooked, with the sauce from the ticket', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = watchConsole(page);
-  await continueWith(page, '/?debug&speed=2', { levels: { chicken_momo: 1, buff_momo: 1, jhol_momo: 1, veg_jhol_momo: 1, buff_jhol_momo: 1, fried_momo: 1, steamer: 1, tea: 2 } });
+  await continueWith(page, '/?debug&speed=2', { levels: { chicken_momo: 1, jhol_momo: 1, veg_jhol_momo: 1, fried_momo: 1, steamer: 1, tea: 2 } });
   for (let plate = 0; plate < 3; plate++) {
     await pickFromTicket(page);
     const dish = await page.locator('.ticket-name').textContent();
@@ -107,7 +102,7 @@ test('the player answers a customer and serves a drink or side with the momo', a
     }
     await takeOutWhen(page, 'Perfect');
     await primary(page).click();
-    await page.keyboard.press('a');
+    await addSauce(page);
     if (wanted) await shot(page, 'with-drink');
     await primary(page).click();
     if (!wanted) continue;
@@ -116,4 +111,26 @@ test('the player answers a customer and serves a drink or side with the momo', a
     return;
   }
   throw new Error('Nobody ordered a drink in 8 plates');
+});
+
+test('the menu lists every dish, and leads to the shop', async ({ page }) => {
+  const problems = watchConsole(page);
+  await continueWith(page, '/', { money: 1000 });
+  await waitForOrder(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const dishes = page.locator('.board-group').first().locator('li');
+  await expect(dishes).toHaveCount(10);
+  await expect(dishes.first()).toContainText('Buff steam momo');
+  await expect(dishes.nth(1)).toContainText('Buff jhol momo');
+  await expect(page.locator('.board-group .locked').first()).toContainText('Unlock in the shop for Rs. 500');
+  await shot(page, 'menu-board');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Shop' }).click();
+  await page.getByRole('button', { name: 'Buy Chicken steam momo' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(dishes.filter({ hasText: 'Chicken steam momo' })).not.toHaveClass(/locked/);
+  expect(problems).toEqual([]);
 });

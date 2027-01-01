@@ -2,16 +2,20 @@ import { CITIES, SHOP } from '../data/shop.js';
 
 const PROGRESS_KEY = 'momo-master-3d/progress';
 const SETTINGS_KEY = 'momo-master-3d/settings';
-const VERSION = 2;
+const VERSION = 3;
 
 /** Upgrades older saves one version at a time, e.g. { 1: (data) => ({ ...data, newField: 0 }) }. */
 const MIGRATIONS = {
   // Version 2 added days, cities and the shop.
   1: (data) => ({ ...data, day: 1, city: 'kathmandu', levels: {} }),
+  // Since version 3 the buff momos are there from the start. Whoever bought them gets the money back.
+  2: (data) => ({ ...data, money: data.money + (data.levels?.buff_momo === 1 ? 600 : 0) + (data.levels?.buff_jhol_momo === 1 ? 1100 : 0) }),
 };
 
+/** Newer counts. Saves from before they existed start at zero. */
+const LATER_COUNTS = ['streak', 'bestStreak', 'goalsReached'];
 const COUNTS = ['money', 'platesServed', 'perfectPlates', 'customersLost'];
-export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, muted: false, fog: true, reflections: true });
+export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, muted: false, vibration: true, fog: true, reflections: true });
 
 /** Saves in the browser. A full, blocked or damaged storage must never stop the game. */
 export class SaveManager {
@@ -34,6 +38,7 @@ export class SaveManager {
       .filter(([, level, most]) => Number.isInteger(level) && level > 0 && level <= most));
     return {
       ...Object.fromEntries(COUNTS.map((name) => [name, data[name]])),
+      ...Object.fromEntries(LATER_COUNTS.map((name) => [name, Number.isSafeInteger(data[name]) && data[name] >= 0 ? data[name] : 0])),
       day: Number.isSafeInteger(data.day) && data.day > 0 ? data.day : 1,
       city: Object.hasOwn(CITIES, data.city) ? data.city : 'kathmandu',
       levels,
@@ -45,10 +50,12 @@ export class SaveManager {
     return this.#write(PROGRESS_KEY, { version: VERSION, data });
   }
 
-  loadSettings() {
+  /** `heavy` tells whether fog and reflections are on until the player decides. */
+  loadSettings(heavy = true) {
     const saved = this.#read(SETTINGS_KEY) ?? {};
     const volume = (name) => (saved[name] >= 0 && saved[name] <= 1 ? Number(saved[name]) : DEFAULT_SETTINGS[name]);
-    return { street: volume('street'), effects: volume('effects'), muted: saved.muted === true, fog: saved.fog !== false, reflections: saved.reflections !== false };
+    const choice = (name) => (typeof saved[name] === 'boolean' ? saved[name] : heavy);
+    return { street: volume('street'), effects: volume('effects'), muted: saved.muted === true, vibration: saved.vibration !== false, fog: choice('fog'), reflections: choice('reflections') };
   }
 
   saveSettings(settings) {

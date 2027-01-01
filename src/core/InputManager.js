@@ -16,7 +16,9 @@ export class InputManager {
     canvas.addEventListener('pointerleave', () => handlers.onHover(null));
     canvas.addEventListener('pointerdown', (event) => {
       if (!event.isPrimary || event.button !== 0) return;
-      const id = this.#pick(event);
+      // A fingertip is wider than a bowl, so a touch may miss by a little.
+      const hit = this.#pick(event);
+      const id = event.pointerType === 'mouse' ? hit : handlers.nearest(event.clientX, event.clientY, hit);
       if (id) handlers.onObjectDown(id);
     });
     // Listening on the window means a hold always ends, wherever the pointer is released.

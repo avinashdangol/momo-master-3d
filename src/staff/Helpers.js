@@ -23,7 +23,7 @@ export class Helpers {
       this.busy = 'cook';
     } else if (cook && (stage === Stage.FOLDING || stage === Stage.LOADING)) {
       this.busy = 'cook';
-      if (this.#ready(delta, COOK_PAUSE)) stage === Stage.FOLDING ? cooking.fold() : cooking.startSteaming();
+      if (this.#ready(delta, COOK_PAUSE)) stage === Stage.FOLDING ? cooking.fold(false) : cooking.startSteaming();
     } else if (waiter && stage === Stage.STEAMING && cooking.canAddExtra) {
       this.busy = 'waiter';
       if (this.#ready(delta, WAITER_PAUSE)) cooking.addExtra();

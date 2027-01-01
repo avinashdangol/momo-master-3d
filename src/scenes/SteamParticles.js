@@ -3,13 +3,15 @@ import { puffTexture } from './textures.js';
 
 /** A fixed pool of soft puffs drawn in one call. No objects are created while playing. */
 export class SteamParticles {
-  constructor(count = 70) {
+  constructor(count = 90) {
     this.count = count;
     this.next = 0;
     this.budget = 0;
     this.rate = 0;
     this.origin = new THREE.Vector3();
     this.spread = 0.3;
+    /** A second place that steams: the plate being finished. */
+    this.plate = { origin: new THREE.Vector3(), spread: 0.34, rate: 0, budget: 0 };
     this.life = new Float32Array(count).fill(1);
     this.drift = new Float32Array(count);
     this.positions = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
@@ -49,19 +51,19 @@ export class SteamParticles {
     this.material.uniforms.size.value = pixels * 0.95;
   }
 
-  spawn() {
+  spawn({ origin, spread } = this) {
     const i = this.next;
     this.next = (i + 1) % this.count;
     const angle = Math.random() * Math.PI * 2;
-    const radius = Math.sqrt(Math.random()) * this.spread;
+    const radius = Math.sqrt(Math.random()) * spread;
     this.positions.setXYZ(i,
-      this.origin.x + Math.cos(angle) * radius, this.origin.y, this.origin.z + Math.sin(angle) * radius);
+      origin.x + Math.cos(angle) * radius, origin.y, origin.z + Math.sin(angle) * radius);
     this.life[i] = 0;
     this.drift[i] = Math.random() - 0.4;
   }
 
-  burst(amount) {
-    for (let i = 0; i < amount; i++) this.spawn();
+  burst(amount, from = this) {
+    for (let i = 0; i < amount; i++) this.spawn(from);
   }
 
   clear() {
@@ -76,6 +78,8 @@ export class SteamParticles {
       this.budget -= 1;
       this.spawn();
     }
+    this.plate.budget += this.plate.rate * delta;
+    for (; this.plate.budget >= 1; this.plate.budget -= 1) this.spawn(this.plate);
     for (let i = 0; i < this.count; i++) {
       if (this.life[i] >= 1) continue;
       this.life[i] = Math.min(1, this.life[i] + delta / 2);

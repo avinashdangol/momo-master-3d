@@ -28,6 +28,20 @@ export class Business {
     return this.level(id) > 0;
   }
 
+  /** Whether a dish is on the menu now. */
+  sells(recipeId) {
+    return Boolean(RECIPES[recipeId].starter) || this.owns(recipeId);
+  }
+
+  /** Every dish, drink and side with its price, and what it costs to unlock the ones that are not sold yet. */
+  get board() {
+    const entry = (id, price, shopId, open) => ({ id, price: this.#cityPrice(price), open, unlock: open ? null : item(shopId).prices[0] });
+    return {
+      dishes: Object.values(RECIPES).map(({ id, price, main = false }) => ({ ...entry(id, price, id, this.sells(id)), main })),
+      extras: EXTRAS.map(({ id, price }) => entry(id, price, `extra_${id}`, this.owns(`extra_${id}`))),
+    };
+  }
+
   /** Null when everything has been bought. */
   price(id) {
     return item(id).prices[this.level(id)] ?? null;
@@ -43,8 +57,8 @@ export class Business {
   get seats() { return EFFECTS.tables.seats[this.level('tables')]; }
   get tips() { return EFFECTS.stall.tips[this.level('stall')]; }
   get patience() { return EFFECTS.tea.patience[this.level('tea')]; }
-  get recipes() { return Object.values(RECIPES).filter(({ id }) => id === 'veg_momo' || this.owns(id)); }
-  get sauces() { return SAUCES.filter(({ needs }) => !needs.length || needs.some((recipe) => this.owns(recipe))).map(({ id }) => id); }
+  get recipes() { return Object.values(RECIPES).filter(({ id }) => this.sells(id)); }
+  get sauces() { return SAUCES.filter(({ needs }) => !needs.length || needs.some((recipe) => this.sells(recipe))).map(({ id }) => id); }
 
   /** Drinks and side dishes on the menu. */
   get extras() { return EXTRAS.filter(({ id }) => this.owns(`extra_${id}`)).map(({ id }) => id); }
@@ -66,7 +80,7 @@ export class Business {
 
   /** What a customer asks for. In the rain, people like hot soup momo and hot tea. */
   chooseOrder(random, raining = false) {
-    const list = this.recipes.flatMap((recipe) => (raining && recipe.sauces.includes('jhol') ? [recipe, recipe, recipe] : [recipe]));
+    const list = this.recipes.flatMap((recipe) => Array(recipe.main || (raining && recipe.sauces.includes('jhol')) ? 3 : 1).fill(recipe));
     const recipe = list[Math.floor(random() * list.length)];
     const sauces = recipe.sauces.filter((id) => this.sauces.includes(id));
     const order = { recipeId: recipe.id, sauce: sauces[Math.floor(random() * sauces.length)] };

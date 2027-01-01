@@ -2,6 +2,8 @@
 export const COOKING = {
   mixSeconds: 2.2,
   momosPerFold: 2,
+  /** A marker runs up and down while folding. Folding while it is between `from` and `to` makes neat pleats. */
+  fold: { seconds: 0.95, from: 0.38, to: 0.66 },
   /** Stops a double click on "steam" from pulling the momos straight back out. */
   minSteamSeconds: 1,
   /** Zone borders, as multiples of the recipe's cookTimeSeconds. */
@@ -17,6 +19,8 @@ export const PAYMENT = {
   startingMoney: 0,
   qualityMultiplier: { perfect: 1, good: 1, undercooked: 0.5, overcooked: 0.6, burnt: 0 },
   tip: { perfect: 30, good: 10, undercooked: 0, overcooked: 0, burnt: 0 },
+  /** Extra tip for every neat fold on a plate that earns a tip. */
+  neatFoldTip: 4,
   missingAcharPenalty: 30,
   tipLossPerMistake: 10,
   /** A forgotten drink or side is not paid for, and takes this off the tip. */

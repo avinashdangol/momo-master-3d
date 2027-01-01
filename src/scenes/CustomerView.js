@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CustomerState as S } from '../customers/CustomerSystem.js';
+import { CUSTOMER_LOOKS, CUSTOMER_TYPES } from '../data/customers.js';
+import { prepareSimpleBodies } from './people/simpleBody.js';
 import { Person } from './Person.js';
 import { COUNTER, PATHS, QUEUE, QUEUE_ENTRANCE } from './places.js';
 
@@ -28,6 +30,8 @@ const ROUTES = {
 /** Share of the seating and leaving steps used for sitting down and standing up. */
 const SIT_SHARE = 0.16;
 const BITES = 5;
+/** Here the face matters, so these are always drawn with every detail. */
+const AT_COUNTER = new Set([S.STEPPING_UP, S.ARRIVING, S.ORDERING, S.WAITING, S.RECEIVING]);
 /** Walking speed to and from the line, in metres per second. */
 const QUEUE_SPEED = 2.1;
 
@@ -38,6 +42,18 @@ export class CustomerView {
     this.root = new THREE.Group();
     this.people = new Map();
     this.moving = false;
+    /** On phones and slow computers, people who are not at the counter are drawn more simply. */
+    this.simple = false;
+  }
+
+  /** Prepares what all simple versions share. Takes a moment, so it is spread over many frames. */
+  async warmUp(nextFrame) {
+    for (const hairStyle of CUSTOMER_LOOKS.hairStyle) {
+      const look = { skin: CUSTOMER_LOOKS.skin[0], hair: CUSTOMER_LOOKS.hair[0], shirt: CUSTOMER_LOOKS.shirt[0], hairStyle };
+      const person = new Person({ type: CUSTOMER_TYPES[0], look });
+      await prepareSimpleBodies(person, nextFrame);
+      person.dispose();
+    }
   }
 
   change(visit, state) {
@@ -175,6 +191,7 @@ export class CustomerView {
     const difference = Math.atan2(Math.sin(facing - entry.turn), Math.cos(facing - entry.turn));
     entry.turn += difference * Math.min(1, delta * 11);
     person.root.rotation.y = entry.turn;
+    person.setSimple(this.simple && !AT_COUNTER.has(state));
     person.pose(pose);
     if (state === S.ORDERING) entry.visitedCounter = true;
     this.moving ||= state !== S.WAITING && state !== S.PAYING && !(state === S.QUEUING && entry.inLine);
@@ -183,7 +200,9 @@ export class CustomerView {
   /** The momos disappear one by one, in time with the bites. */
   #eat({ served }, progress) {
     if (!served) return;
-    const left = served.momos.length - Math.floor(progress * served.momos.length + 0.001);
-    served.momos.forEach((momo, i) => { momo.visible = i < left; });
+    const left = served.count - Math.floor(progress * served.count + 0.001);
+    if (left === served.left) return;
+    served.left = left;
+    served.show(left);
   }
 }

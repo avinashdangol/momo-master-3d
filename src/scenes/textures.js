@@ -260,31 +260,47 @@ export function signTexture(glow = false) {
   });
 }
 
-/** The board beside the stall. `paint` writes the current dishes and prices. */
+/** The board beside the stall. `paint` writes every dish with its price. Dishes that are still locked are dim, with a padlock. */
 export function menuBoardTexture() {
-  const texture = canvasTexture(384, 512, () => {});
+  const w = 832, h = 1216;
+  const texture = canvasTexture(w, h, () => {});
+  // The board is seen from the side and from far away. This keeps small letters crisp.
+  texture.anisotropy = 16;
   const ctx = texture.image.getContext('2d');
+  const padlock = (x, y) => {
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(x, y - 12, 12, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillRect(x - 19, y - 12, 38, 29);
+  };
   texture.paint = (dishes) => {
-    const w = 384, h = 512;
-    ctx.fillStyle = '#26352c';
+    ctx.fillStyle = '#14211a';
     ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#f4b73c';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(16, 16, w - 32, h - 32);
+    ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#f4b73c';
-    ctx.font = `bold 62px ${SIGN_FONT}`;
-    ctx.fillText('मेनु', w / 2, 82);
-    ctx.fillRect(70, 108, w - 140, 4);
-    // The lines move closer together as the menu grows.
-    const line = Math.min(72, 370 / dishes.length), size = Math.min(29, line * 0.6);
-    dishes.forEach(([name, price], i) => {
-      const y = 126 + line * (i + 0.6);
-      ctx.font = `bold ${size}px ${SIGN_FONT}`;
+    ctx.fillStyle = '#ffc94f';
+    ctx.font = `bold 124px ${SIGN_FONT}`;
+    ctx.fillText('मेनु', w / 2, 108);
+    ctx.fillRect(60, 190, w - 120, 6);
+    const line = Math.min(104, (h - 236) / dishes.length);
+    dishes.forEach(({ name, price, open, main }, i) => {
+      const y = 208 + line * (i + 0.5);
+      ctx.font = `bold 61px ${SIGN_FONT}`;
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#fff1d8';
+      ctx.fillStyle = !open ? '#8fa396' : main ? '#ffd766' : '#ffffff';
       // Long names are drawn narrower, so they never touch the price.
-      ctx.fillText(name, 22, y, w - 164);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#f7c873';
-      ctx.fillText(price, w - 22, y);
+      ctx.fillText(name, 44, y, w - 270);
+      if (open) {
+        ctx.textAlign = 'right';
+        ctx.fillText(price, w - 44, y);
+      } else {
+        ctx.fillStyle = ctx.strokeStyle = '#8fa396';
+        padlock(w - 76, y);
+      }
     });
     texture.needsUpdate = true;
   };

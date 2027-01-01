@@ -33,6 +33,8 @@ export class CookingSystem {
     this.mixing = false;
     this.mixProgress = 0;
     this.folded = 0;
+    this.foldTime = 0;
+    this.neatFolds = 0;
     this.steamSeconds = 0;
     this.quality = null;
     /** The sauce the customer asked for, and the one on the plate. */
@@ -78,11 +80,22 @@ export class CookingSystem {
     return this.mixing;
   }
 
-  fold() {
+  /** Where the marker is, 0 to 1. It starts again after every fold, which gives folding a beat. */
+  get foldPosition() {
+    const turn = (this.foldTime / this.config.fold.seconds) % 2;
+    return turn > 1 ? 2 - turn : turn;
+  }
+
+  /** Good timing makes neat pleats. Bad timing costs nothing. Helpers fold without `timed`. */
+  fold(timed = true) {
     if (this.stage !== Stage.FOLDING) return false;
+    const { from: start, to: end } = this.config.fold;
+    const neat = timed && this.foldPosition >= start && this.foldPosition <= end;
+    if (neat) this.neatFolds += 1;
+    this.foldTime = 0;
     const from = this.folded;
     this.folded = Math.min(this.recipe.portionSize, from + this.config.momosPerFold);
-    this.bus.emit(GameEvent.MOMO_FOLDED, { from, to: this.folded });
+    this.bus.emit(GameEvent.MOMO_FOLDED, { from, to: this.folded, neat, neatFolds: this.neatFolds });
     if (this.folded === this.recipe.portionSize) this.#goTo(Stage.LOADING);
     return true;
   }
@@ -154,6 +167,8 @@ export class CookingSystem {
     if (this.stage === Stage.MIXING && this.mixing) {
       this.mixProgress = Math.min(1, this.mixProgress + delta / this.config.mixSeconds);
       if (this.mixProgress === 1) this.#goTo(Stage.FOLDING);
+    } else if (this.stage === Stage.FOLDING) {
+      this.foldTime += delta;
     } else if (this.stage === Stage.STEAMING) {
       this.steamSeconds += delta;
     }
