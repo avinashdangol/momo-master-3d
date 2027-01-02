@@ -1,4 +1,4 @@
-import { canTurn, sideColumn } from '../core/device.js';
+import { canFillScreen, isFramed, sideColumn } from '../core/device.js';
 import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { COOKING } from '../data/config.js';
 import { CustomerState } from '../customers/CustomerSystem.js';
@@ -9,7 +9,9 @@ import { t } from './i18n.js';
 import { MenuPanel } from './MenuPanel.js';
 import { ShopPanel } from './ShopPanel.js';
 import { SummaryPanel } from './SummaryPanel.js';
+import { MarketPanel } from './MarketPanel.js';
 import { WalkPanel } from './WalkPanel.js';
+import { WardrobePanel } from './WardrobePanel.js';
 
 /** A word on large screens, a picture on phones. */
 const iconButton = (name, action) => h('button', { type: 'button', class: `button small icon-button icon-${name}`, 'aria-label': t(`hud.${name}`), on: { click: action } },
@@ -32,13 +34,15 @@ export class UIManager {
     this.board = new MenuPanel({ close: actions.closeBoard, shop: actions.openShop });
     this.summary = new SummaryPanel({ nextDay: actions.nextDay, shop: actions.openShop, travel: actions.travel, goOut: actions.goOut });
     this.walk = new WalkPanel({ back: actions.backToWork, pause: actions.pause, look: actions.look, act: actions.act, ride: actions.ride, guide: actions.nextGoal });
+    this.market = new MarketPanel({ ask: actions.askPrice, haggle: actions.haggle, buy: actions.buyGood, leave: actions.leaveShop, words: (said) => this.#words(said) });
+    this.walk.element.append(this.market.element);
+    this.wardrobe = new WardrobePanel({ choose: actions.dress, spin: actions.spin, close: actions.closeWardrobe });
     this.speech = h('div', { class: 'speech', role: 'status' });
     this.label = h('div', { class: 'object-label', 'aria-hidden': 'true' });
     this.toast = h('div', { class: 'toast', role: 'status' });
     this.pops = h('div', { class: 'pops', 'aria-hidden': 'true' });
     this.loading = h('div', { class: 'warming-up', role: 'status' });
-    root.append(this.loading, this.speech, this.hud, this.label, this.pops, this.walk.element, this.toast, this.menu, this.pause, this.summary.element, this.shop.element, this.board.element, this.settings, this.confirm);
-    this.#buildTurn(root);
+    root.append(this.loading, this.speech, this.hud, this.label, this.pops, this.walk.element, this.toast, this.menu, this.pause, this.summary.element, this.wardrobe.element, this.shop.element, this.board.element, this.settings, this.confirm);
     this.showScreen('menu');
   }
 
@@ -159,6 +163,8 @@ export class UIManager {
       h('ol', {}, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('li', { text: t(`how.${n}`) }))),
       h('p', { text: t('how.controls') }),
       button(t('how.close'), () => this.#toggleHow(false)));
+    this.landscapeButton = button('', this.actions.landscape);
+    this.landscapeButton.hidden = !isFramed;
     const start = h('div', { class: 'menu-main' },
       h('h1', { class: 'logo' }, h('span', { text: t('game.title') }), h('em', { text: t('game.title_suffix') })),
       h('p', { class: 'tagline', text: t('game.tagline') }),
@@ -166,8 +172,8 @@ export class UIManager {
       (this.continueButton = button('', this.actions.continueGame, 'button primary large')),
       (this.savedNote = h('p', { class: 'saved-note' })),
       (this.newButton = button(t('menu.start'), this.actions.start, 'button primary large')),
-      h('div', { class: 'button-row' },
-        button(t('menu.how'), () => this.#toggleHow(true)), button(t('settings.title'), () => this.openSettings())));
+      h('div', { class: 'button-row' }, button(t('wardrobe.open'), this.actions.openWardrobe),
+        button(t('menu.how'), () => this.#toggleHow(true)), button(t('settings.title'), () => this.openSettings()), this.landscapeButton));
     this.menu = h('main', { class: 'overlay menu' }, h('div', { class: 'card menu-card' }, start, howText));
     this.howParts = { start, howText };
     howText.hidden = true;
@@ -197,6 +203,7 @@ export class UIManager {
       h('div', { class: 'card' },
         h('h2', { text: t('pause.title') }),
         button(t('pause.resume'), this.actions.resume, 'button primary'),
+        button(t('wardrobe.open'), this.actions.openWardrobe),
         button(t('settings.title'), () => this.openSettings()),
         button(t('pause.restart'), this.actions.start),
         button(t('pause.menu'), this.actions.menu)));
@@ -217,20 +224,25 @@ export class UIManager {
     };
     const [street, streetRow] = slider('street');
     const [effects, effectsRow] = slider('effects');
+    const [voices, voicesRow] = slider('voices');
     const toggle = (name) => {
       const input = h('input', { type: 'checkbox', id: `setting-${name}` });
       input.addEventListener('change', () => this.actions.settings({ [name]: input.checked }));
       return [input, h('div', { class: 'setting' }, h('label', { for: input.id, text: t(`settings.${name}`) }), input)];
     };
     const [muted, mutedRow] = toggle('muted');
+    const [meaning, meaningRow] = toggle('meaning');
+    this.noVoice = h('p', { class: 'setting-note', text: t('settings.no_voice') });
+    const [landscape, landscapeRow] = toggle('landscape');
+    landscapeRow.hidden = !isFramed;
     const [vibration, vibrationRow] = toggle('vibration');
     vibrationRow.hidden = !navigator.vibrate || !window.matchMedia('(pointer: coarse)').matches;
     const [fog, fogRow] = toggle('fog');
     const [reflections, reflectionsRow] = toggle('reflections');
-    this.settingInputs = { street, effects, muted, vibration, fog, reflections };
+    this.settingInputs = { street, effects, voices, muted, meaning, landscape, vibration, fog, reflections };
     this.fullScreen = button(t('settings.fullscreen'), this.actions.fullScreen);
-    this.fullScreen.hidden = !document.fullscreenEnabled;
-    this.settings = this.#dialog(t('settings.title'), streetRow, effectsRow, mutedRow, vibrationRow, fogRow, reflectionsRow, h('p', { class: 'setting-note', text: t('settings.slow') }), this.fullScreen,
+    this.fullScreen.hidden = !canFillScreen();
+    this.settings = this.#dialog(t('settings.title'), landscapeRow, streetRow, effectsRow, voicesRow, this.noVoice, meaningRow, mutedRow, vibrationRow, fogRow, reflectionsRow, h('p', { class: 'setting-note', text: t('settings.slow') }), this.fullScreen,
       button(t('settings.done'), () => this.closeDialog(), 'button primary'));
   }
 
@@ -238,20 +250,6 @@ export class UIManager {
     this.confirm = this.#dialog(t('confirm.title'), h('p', { text: t('confirm.text') }),
       button(t('confirm.no'), () => this.closeDialog(), 'button primary'),
       button(t('confirm.yes'), this.actions.confirmNew));
-  }
-
-  /** Asks to hold the phone sideways. Nobody is locked out, for example with a phone that is fixed upright. */
-  #buildTurn(root) {
-    const turn = button(t('turn.go'), this.actions.turn, 'button primary');
-    turn.hidden = !canTurn();
-    this.turn = h('div', { class: 'overlay turn', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('turn.title') },
-      h('div', { class: 'card' }, h('i', { class: 'turn-phone', 'aria-hidden': 'true' }), h('h2', { text: t('turn.title') }), h('p', { text: t('turn.text') }), turn, button(t('turn.anyway'), this.actions.stayUpright)));
-    this.turn.hidden = true;
-    root.append(this.turn);
-  }
-
-  askTurn(ask) {
-    this.turn.hidden = !ask;
   }
 
   #dialog(title, ...content) {
@@ -262,6 +260,8 @@ export class UIManager {
   }
 
   openSettings() {
+    // The list of voices can arrive late, so it is asked now.
+    this.noVoice.hidden = this.actions.canSpeak('ne');
     this.#openDialog(this.settings);
   }
 
@@ -295,12 +295,13 @@ export class UIManager {
     this.shop.element.hidden = name !== 'shop';
     this.board.element.hidden = name !== 'board';
     this.summary.element.hidden = name !== 'summary';
+    this.wardrobe.element.hidden = name !== 'wardrobe';
     this.closeDialog();
     this.walk.element.hidden = name !== 'walking';
-    this.speech.hidden = this.hud.hidden = name === 'menu' || name === 'walking';
+    this.speech.hidden = this.hud.hidden = ['menu', 'walking', 'wardrobe'].includes(name);
     this.hud.inert = name !== 'playing';
     this.setLabel(null);
-    const open = { menu: this.menu, paused: this.pause, shop: this.shop.element, board: this.board.element, summary: this.summary.element }[name];
+    const open = { menu: this.menu, paused: this.pause, shop: this.shop.element, board: this.board.element, summary: this.summary.element, wardrobe: this.wardrobe.element }[name];
     if (open) open.querySelector('.primary:not([hidden])').focus({ preventScroll: true });
     else document.activeElement?.blur();
   }
@@ -419,9 +420,14 @@ export class UIManager {
   }
 
   /** Three answers to what the customer said, or nothing. */
+  /** Nepali words, with their meaning in small letters below. */
+  #words({ text, meaning }) {
+    return [h('span', { text, lang: meaning ? 'ne-Latn' : 'en' }), ...(meaning && this.meaning ? [h('small', { text: meaning, lang: 'en' })] : [])];
+  }
+
   showReplies(texts) {
     this.replies.hidden = !texts;
-    if (texts) this.replyButtons.forEach(({ id, words }) => { words.textContent = texts[id]; });
+    if (texts) this.replyButtons.forEach(({ id, words }) => { words.replaceChildren(...this.#words(texts[id])); });
   }
 
   showClock(day, time, event) {
@@ -478,10 +484,11 @@ export class UIManager {
     this.patienceText.textContent = t(`patience.${level}`);
   }
 
-  say(text) {
-    this.speech.classList.toggle('visible', text !== null);
-    if (text === null) return;
-    this.speech.textContent = text;
+  /** `said` comes from lines.js, or is null when nobody speaks. */
+  say(said) {
+    this.speech.classList.toggle('visible', said !== null);
+    if (said === null) return;
+    this.speech.replaceChildren(...this.#words(said));
     this.speechSize = null;
   }
 
@@ -504,7 +511,10 @@ export class UIManager {
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }
 
-  showSettings({ street, effects, ...switches }) {
+  showSettings({ street, effects, voices, ...switches }) {
+    this.meaning = switches.meaning;
+    this.landscapeButton.textContent = t(switches.landscape ? 'menu.landscape.on' : 'menu.landscape.off');
+    this.settingInputs.voices.value = voices * 100;
     this.settingInputs.street.value = street * 100;
     this.settingInputs.effects.value = effects * 100;
     Object.entries(switches).forEach(([name, on]) => { if (this.settingInputs[name]) this.settingInputs[name].checked = on; });

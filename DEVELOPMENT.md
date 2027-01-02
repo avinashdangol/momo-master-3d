@@ -334,3 +334,27 @@ The project owner asked for smooth play on phones in landscape mode.
 | `npm test` | 147 of 147 passed |
 | Browser tests | All 26 passed, in two rounds. First round 20 of 26, while a recording program kept the processor at 100 percent. The other six ran out of time then, and passed when repeated on the calm computer, without any change to the game |
 | Real phone | Not tested. The PC's graphics chip did the drawing, so a phone with a weak one can be slower |
+
+## 2027-01-01: Rides, own character, two languages, open shops, always landscape
+
+The project owner asked for vehicles and places to relax on breaks and after work, arrow buttons and landscape on phones, a choice of character and traditional dress, guests who speak Nepali or English with a voice, and shops where one asks the price before buying.
+
+### Added
+
+- **Rides and rest:** `data/rides.js`, `world/Rider.js`, `scenes/rides.js`, `basantapur/spots.js`, `progress/Rest.js`. Bicycle, scooter and electric scooter, four benches, and an evening out from the summary of the day.
+- **Always landscape:** on a phone `main.js` opens the game in a frame (`core/turnedFrame.js`) that lies across an upright screen. The game inside needs to know nothing about it. With `?debug` the frame is left out, so that tests reach the game directly. `?debug&frame` brings it back.
+- **Dress:** `data/dresses.js` says what belongs to each dress, `people/costume.js` sews it on the measured body, `people/patterns.js` draws the cloth. `data/owner.js` and `Mirror.js` are the player's choice.
+- **Languages:** `data/nepali.js` has every sentence in English and Nepali letters, `ui/lines.js` puts it together, `audio/Voices.js` picks a voice of the browser.
+- **Market:** `data/market.js`, `economy/Market.js` (rules, no 3D), `basantapur/keepers.js`, `ui/MarketPanel.js`, `scenes/keepsakes.js`.
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The picture sometimes never appeared after a quick change of place | Three.js kept asking for a graphics program that had been deleted | Own waiting loop in `ScreenEffects.compile` |
+| A sound error when changing places | Vehicles of both places have the same numbers | Old engines are silenced first |
+| Three market stalls stood in or against houses | Never noticed, because nobody could go there before | Moved, and a test checks the ground in front of and behind every stall |
+| A short wrap stood out like wings on a seated man | It ended above the knee, where the cloth follows the thigh | It reaches just below the knee |
+| The shopkeeper was hidden behind the player | The camera stood behind the player | A view of its own while talking |
+
+RESULTS

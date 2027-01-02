@@ -26,6 +26,11 @@ export class Rest {
     return true;
   }
 
+  /** Something good from the market is a very short rest. */
+  snack() {
+    this.guests = Math.min(REST.most, this.guests + 1);
+  }
+
   get tips() {
     return this.guests > 0 ? REST.tips : 1;
   }

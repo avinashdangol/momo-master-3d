@@ -21,6 +21,12 @@ A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, J
 - **Street stall:** the stall at a busy road with cars, buses and scooters.
 - **Basantapur:** the same stall on the old square of Kathmandu, built from the OpenStreetMap map. Take a break from cooking, walk through the lanes between the temples, and come back to work. Go on foot, or take your own bicycle, scooter or electric scooter, and rest on one of the benches. The day stands still while you are out.
 
+**Shops on the square:** 13 market stalls are open, each with a turquoise ring in front. Ask the shopkeeper what something costs, ask for less, then buy it with the money from your momos, or say goodbye. What you buy stands on a shelf at your stall. A topi, a shawl or a scarf is for you to wear.
+
+**My character**, on the start screen and in the pause menu: choose who you are, from 13 people, and what you wear: the clothes of the stall, or a traditional dress of the Newar, Magar, Gurung, Tharu, Bahun, Chhetri, Tamang, Limbu, Rai, Sherpa or Madhesi. Some customers, walkers and shopkeepers wear them too. Every community has many ways to dress, and each one here is one simplified festive example.
+
+**Two languages:** Nepali guests and shopkeepers speak Nepali, written in English letters with the meaning below. Tourists speak English. Both can also be heard.
+
 **After work** you can go out and relax too: press "Go out and relax" when a day at either Kathmandu stall is done.
 
 See [GAME_DESIGN.md](GAME_DESIGN.md) for the full plan and [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
@@ -74,11 +80,12 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Ride | Left and right arrows steer, up goes, down brakes and then reverses | `W` goes, `S` brakes, `A` and `D` steer |
 | Get on or off | "Get off", or "Ride" next to your vehicle | `R` |
 | Rest on a bench | "Sit down and relax", in the gold ring | `E` |
+| At a market stall | "Ask the shopkeeper", then the buttons | `E`, then `Tab` and `Enter`. `Esc` leaves |
 | Look around | Drag with the mouse or the right thumb | |
 
-**Settings**, in the main menu and the pause menu, has the volume, vibration, full screen, and the switches for fog and reflections, which start switched off on phones. Turn those two off first if the game is slow.
+**Settings**, in the main menu and the pause menu, has the volume, the voices, the meaning below Nepali sentences, vibration, full screen, and the switches for fog and reflections, which start switched off on phones. Turn those two off first if the game is slow.
 
-**On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app. Hold the phone sideways: you see the whole counter, with the buttons under your right thumb. When it is upright, the game asks you to turn it, and "Turn and play" turns the picture by itself on Android. iPhones do not let a page do that, so turn the phone by hand, or choose "Play upright".
+**On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app. Hold the phone sideways: you see the whole counter, with the buttons under your right thumb. The game is always in landscape: when the phone is held upright, or its rotation is locked, the picture lies across the screen, also on iPhones. If you prefer to play upright, press "Landscape: on" on the start screen, or switch off "Always landscape" in the settings.
 
 **Steaming:** take the momos out between 75 and 85 °C for a perfect plate. The number, the scale and the dial on the steamer all show the temperature.
 
@@ -86,9 +93,11 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 
 **Talking:** customers speak when they order and once more when they get restless. Every answer gives back some patience. The answer their type enjoys gives back more and adds Rs. 10 to the tip.
 
+**Voices** come from your browser and cost nothing, so they differ from device to device. If there is no Nepali voice, a Hindi voice reads the Nepali. If there is neither, Nepali stays silent and the settings say so.
+
 **Rush hour** is 12:00 to 13:30 and 18:00 to 19:30. A line forms and tips are 50% higher. The first lunch is quiet, so that you can learn.
 
-**Saving:** money, purchases, the day and sound settings are saved after every sale, every purchase and at the end of the day. They are kept in this browser on this device. Nothing is sent anywhere. Clearing the browser's site data erases them.
+**Saving:** money, purchases, the day and sound settings are saved after every sale, every purchase and at the end of the day. They are kept in this browser on this device. The game itself sends nothing anywhere. One thing to know: some browsers, such as Edge and Chrome, have voices that are made online. They send the sentence that is being spoken, for example "Namaste!", to the maker of the browser. Turn "Voices" down to zero if you do not want that. Clearing the browser's site data erases them.
 
 ## Where things are
 
@@ -97,12 +106,12 @@ src/
   core/      Game controller, events, main loop, input
   cooking/   Cooking rules and scoring (no 3D code)
   customers/ Who comes, what they order, patience and seats (no 3D code)
-  economy/   Money, purchases and the end of the day
+  economy/   Money, purchases, prices at the market and the end of the day
   staff/     What the cook and the waiter do
   world/     Clock, rush hour, weather, festivals, walking and riding (no 3D code)
   progress/  Goals of the day, titles, perfect plates in a row, and rest
   save/      Saved progress and settings
-  audio/     Sound effects and street sounds, made by code
+  audio/     Sound effects and street sounds, made by code, and the voices of the browser
   street/    How traffic and passers-by move (no 3D code)
   physics/   Falling, bouncing and swinging things (no 3D code)
   scenes/    Street, stall, customers, camera, lights and animations
@@ -117,7 +126,7 @@ tools/map/     Turns OpenStreetMap data into src/assets/basantapur.json, and sho
 docs/        Testing notes and known issues
 ```
 
-**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, daily goals and titles in `src/data/goals.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, temples, towers and shop signs of Basantapur in `src/data/basantapur.js`, speeds of the vehicles, the benches and what a rest is worth in `src/data/rides.js`, and texts in `src/data/locales/en.json`.
+**Easy first changes:** edit prices and cook times in `src/data/recipes.js`, zones, temperatures, tips and customer timing in `src/data/config.js`, customer types in `src/data/customers.js`, what a good answer is worth in `src/data/replies.js`, shop prices in `src/data/shop.js`, daily goals and titles in `src/data/goals.js`, day length, rush hours and festivals in `src/data/day.js`, traffic and passers-by in `src/data/street.js`, temples, towers and shop signs of Basantapur in `src/data/basantapur.js`, speeds of the vehicles, the benches and what a rest is worth in `src/data/rides.js`, dresses in `src/data/dresses.js`, what the market sells in `src/data/market.js`, Nepali sentences in `src/data/nepali.js`, and English texts in `src/data/locales/en.json`.
 
 ## Troubleshooting
 

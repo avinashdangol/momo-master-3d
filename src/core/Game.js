@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CookingSystem, Stage } from '../cooking/CookingSystem.js';
 import { AudioManager } from '../audio/AudioManager.js';
+import { Voices } from '../audio/Voices.js';
 import { CustomerState, CustomerSystem } from '../customers/CustomerSystem.js';
 import { CUSTOMERS } from '../data/config.js';
 import { DAY } from '../data/day.js';
@@ -22,14 +23,20 @@ import { StallExtras } from '../scenes/StallExtras.js';
 import { StallScene } from '../scenes/StallScene.js';
 import { StreetLife } from '../scenes/StreetLife.js';
 import { Explorer } from '../scenes/Explorer.js';
+import { Mirror } from '../scenes/Mirror.js';
+import { createOwner } from '../data/owner.js';
+import { CHARACTERS } from '../data/characters.js';
+import { Market } from '../economy/Market.js';
+import { Shelf } from '../scenes/keepsakes.js';
 import { createStreet } from '../scenes/StreetScene.js';
 import { Helpers } from '../staff/Helpers.js';
 import { t } from '../ui/i18n.js';
+import { line, orderOf } from '../ui/lines.js';
 import { UIManager } from '../ui/UIManager.js';
 import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
-import { fillScreen, isPhone, isUpright, onTurn, ScreenLock, vibrate } from './device.js';
+import { fillScreen, isPhone, keepLandscape, ScreenLock, toggleFullScreen, vibrate } from './device.js';
 import { InputManager } from './InputManager.js';
 import { Loop } from './Loop.js';
 import { PerformanceReadout } from './PerformanceReadout.js';
@@ -71,6 +78,7 @@ export class Game {
     this.streak = new Streak(this.bus);
     this.goals = new Goals(this.bus, this.streak);
     this.rest = new Rest(this.bus);
+    this.market = new Market(this.economy);
     this.phone = isPhone();
     this.screenLock = new ScreenLock();
     this.screen = 'menu';
@@ -82,6 +90,7 @@ export class Game {
     this.customers = new CustomerSystem(this.bus, { conditions: this.#conditions() });
     this.save = new SaveManager(browserStorage());
     this.audio = new AudioManager(this.save.loadSettings(!this.phone));
+    this.voices = new Voices(this.audio.settings, window.speechSynthesis);
     this.labelPoint = new THREE.Vector3();
     this.speechPoint = new THREE.Vector3();
 
@@ -89,8 +98,9 @@ export class Game {
     this.stall = new StallScene();
     this.streetLife = this.roadside = new StreetLife();
     this.extras = new StallExtras();
+    this.shelf = new Shelf();
     this.atmosphere = new Atmosphere(this.view);
-    this.view.scene.add(this.streetLife.root, this.stall.root, this.extras.root, this.atmosphere.root);
+    this.view.scene.add(this.streetLife.root, this.stall.root, this.extras.root, this.shelf.root, this.atmosphere.root);
     const { fog, reflections } = this.audio.settings;
     Object.assign(this.view.effects, { fog, reflections });
     this.customerView = new CustomerView(this.stall);
@@ -104,11 +114,13 @@ export class Game {
     this.view.onResize((height) => this.stall.steam.setViewportHeight(height));
 
     this.ui = new UIManager(uiRoot, {
-      start: () => { fillScreen(); this.startNewGame(); },
-      continueGame: () => { fillScreen(); this.play(this.save.loadProgress() ?? {}); },
+      start: () => { fillScreen(this.audio.settings.landscape); this.startNewGame(); },
+      continueGame: () => { fillScreen(this.audio.settings.landscape); this.play(this.save.loadProgress() ?? {}); },
       confirmNew: () => this.play({}),
       settings: (change) => this.changeSettings(change),
-      fullScreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}),
+      canSpeak: (language) => this.voices.can(language),
+      fullScreen: toggleFullScreen,
+      landscape: () => this.changeSettings({ landscape: !this.audio.settings.landscape }),
       menu: () => this.openMenu(),
       pause: () => this.pause(),
       resume: () => this.resume(),
@@ -120,8 +132,14 @@ export class Game {
       ride: (id) => this.ride(id),
       nextGoal: () => { this.goal = (this.goal + 1) % this.district.spots.length; },
       goOut: () => this.goOut(),
-      turn: () => fillScreen(),
-      stayUpright: () => { this.upright = true; this.#checkTurn(); },
+      openWardrobe: () => this.openWardrobe(),
+      dress: (choice) => this.dress(choice),
+      askPrice: (good) => this.askPrice(good),
+      haggle: () => this.haggle(),
+      buyGood: () => this.buyGood(),
+      leaveShop: () => this.leaveShop(),
+      spin: (dx) => this.mirror.spin(dx),
+      closeWardrobe: () => this.closeWardrobe(),
       ingredient: (id) => this.cooking.selectIngredient(id),
       achar: (sauce) => this.cooking.addAchar(sauce),
       extra: (id) => this.cooking.addExtra(id),
@@ -148,7 +166,7 @@ export class Game {
     this.ui.showSave(this.save.loadProgress());
     this.ui.showScreen('menu'); // After showSave, so the keyboard focus lands on a visible button.
     // Browsers allow sound only after the player does something.
-    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.audio.unlock(), true);
+    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => { this.audio.unlock(); this.voices.unlock(); }, true);
     uiRoot.addEventListener('click', (event) => { if (event.target.closest('button')) this.audio.play('click'); });
 
     this.input = new InputManager({
@@ -165,8 +183,6 @@ export class Game {
 
     this.#connectEvents();
     this.#showCity();
-    onTurn(() => this.#checkTurn());
-    this.#checkTurn();
     const query = new URLSearchParams(location.search);
     /** Testing aids: ?debug shows performance and opens the game to the console as `game`, and ?debug&speed=4 runs the game four times as fast. */
     this.speed = 1;
@@ -206,13 +222,6 @@ export class Game {
     this.ui.setLoading(false);
     this.view.renderer.domElement.classList.add('ready');
     if (!document.hidden) this.loop.start();
-  }
-
-  /** The game is made for landscape. A phone held upright is asked to turn, and the game waits. */
-  #checkTurn() {
-    const ask = isUpright() && !this.upright;
-    if (ask) this.pause();
-    this.ui.askTurn(ask);
   }
 
   /** What the customers notice of the day and of the player's purchases. */
@@ -291,11 +300,12 @@ export class Game {
     bus.on(GameEvent.CUSTOMER_TALKED, ({ visit, topic }) => {
       // The order was already said while walking up to the counter.
       if (topic !== 'order') this.#say(visit, topic, ORDER_SECONDS);
-      const key = topic === 'order' ? `order.${visit.customer.type.id}` : topic;
-      ui.showReplies(Object.fromEntries(REPLIES.tones.map(({ id }) => [id, t(`reply.${key}.${id}`)])));
+      ui.showReplies(Object.fromEntries(REPLIES.tones.map(({ id }) => [id, this.#reply(visit, topic, id)])));
     });
-    bus.on(GameEvent.CUSTOMER_ANSWERED, ({ visit, liked }) => {
-      this.#say(visit, liked ? 'liked' : 'other', ANSWER_SECONDS);
+    bus.on(GameEvent.CUSTOMER_ANSWERED, ({ visit, liked, topic, tone }) => {
+      const { spoken, language } = this.#reply(visit, topic, tone);
+      this.voices.say(spoken, language, this.#ownVoice());
+      this.#say(visit, liked ? 'liked' : 'other', ANSWER_SECONDS, true);
       audio.play(liked ? 'happy' : 'click');
       if (liked) ui.showToast(t('reply.liked', { name: visit.customer.name }));
     });
@@ -362,6 +372,7 @@ export class Game {
     this.streak.load(progress);
     this.goals.load(progress);
     this.rest.load(progress);
+    this.market.load(progress);
     this.#showCity();
     this.#showBusiness();
     this.startDay();
@@ -522,6 +533,7 @@ export class Game {
       dishes: business.board.dishes.map((dish) => ({ ...dish, name: t(`recipe.${dish.id}`), price: t('hud.money', { amount: dish.price }) })),
     });
     this.extras.show(Object.fromEntries(['tables', 'stall', 'tea', 'cook', 'waiter'].map((id) => [id, business.level(id)])));
+    this.shelf.show(this.market.owned, this.scene === 'basantapur');
     this.ui.setSauces(business.sauces);
     this.ui.setExtras(business.extras);
     this.ui.refreshPrompt(this.cooking);
@@ -558,7 +570,7 @@ export class Game {
       this.districtLoading ??= import('../scenes/basantapur/district.js')
         .then(({ createDistrict }) => createDistrict({ size: this.phone ? 256 : 512, pause: nextFrame }));
       this.district = await this.districtLoading;
-      this.explorer ??= new Explorer(this.view.camera, this.district.obstacles, this.district.spots);
+      this.explorer ??= new Explorer(this.view.camera, this.district.obstacles, this.district.spots, createOwner(this.audio.settings));
       if (this.scene !== 'basantapur') return;
       this.view.scene.add(this.district.root, this.district.life.root, this.explorer.root);
       this.street.userData.glowing.push(this.district.town.userData.material);
@@ -618,16 +630,26 @@ export class Game {
     this.ui.setWaitingText(waitingText, this.cooking);
   }
 
-  #say(visit, line, seconds = line === 'order' ? ORDER_SECONDS : Infinity) {
+  /** The player's own words, in the language of the customer. */
+  #reply({ customer: { type } }, topic, tone) {
+    return line(`reply.${topic === 'order' ? `order.${type.id}` : topic}.${tone}`, type.speaks);
+  }
+
+  #ownVoice() {
+    const { look } = createOwner(this.audio.settings);
+    return { woman: Boolean(look.lashes), age: look.age };
+  }
+
+  /** `next` waits until the player has finished speaking. */
+  #say(visit, words, seconds = words === 'order' ? ORDER_SECONDS : Infinity, next = false) {
     this.speaker = visit;
-    this.line = visit ? line : null;
+    this.line = visit ? words : null;
     this.speechTime = seconds;
     if (!visit) return this.ui.say(null);
     this.customerView.speaks(visit);
-    const { type, recipeId, extra } = visit.customer;
-    const momo = t(`dish.${recipeId}`);
-    const dish = extra ? t('order.with', { dish: momo, extra: t(`with.${extra}`) }) : momo;
-    this.ui.say(t(`customer.${type.id}.${line}`, { dish }));
+    const { type, look } = visit.customer, said = line(`customer.${type.id}.${words}`, type.speaks, orderOf(visit.customer));
+    this.ui.say(said);
+    this.voices.say(said.spoken, said.language, { woman: Boolean(look.lashes), age: look.age, next });
   }
 
   #customerChanged({ state, visit }) {
@@ -650,7 +672,7 @@ export class Game {
 
   #saveProgress() {
     // Say so once, so the player is not surprised later.
-    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress, ...this.streak.progress, ...this.goals.progress, ...this.rest.progress }) && !this.saveWarned) {
+    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress, ...this.streak.progress, ...this.goals.progress, ...this.rest.progress, ...this.market.progress }) && !this.saveWarned) {
       this.saveWarned = true;
       this.ui.showToast(t('error.save'));
     }
@@ -659,7 +681,12 @@ export class Game {
   changeSettings(change) {
     const settings = { ...this.audio.settings, ...change };
     this.audio.apply(settings);
+    this.voices.apply(settings);
     this.save.saveSettings(settings);
+    if ('landscape' in change) {
+      keepLandscape(settings.landscape);
+      this.ui.showSettings(settings);
+    }
     const { effects } = this.view, before = effects.active;
     // Switching an effect on by hand is worth a new try on a slow device.
     if ('fog' in change || 'reflections' in change) effects.resting = false;
@@ -679,6 +706,29 @@ export class Game {
     this.#clearCounter(null);
     this.ui.showSave(this.save.loadProgress());
     this.setScreen('menu');
+  }
+
+  /** From the start screen or from a pause: who the player is, and what they wear. */
+  openWardrobe() {
+    this.wardrobeFrom = this.screen;
+    this.mirror ??= new Mirror();
+    this.mirror.show(this.audio.settings);
+    this.ui.wardrobe.show(this.audio.settings, this.market.owned);
+    this.setScreen('wardrobe');
+  }
+
+  dress(choice) {
+    this.changeSettings(choice);
+    this.mirror.show(this.audio.settings);
+    this.ui.wardrobe.show(this.audio.settings, this.market.owned);
+  }
+
+  closeWardrobe() {
+    if (this.screen !== 'wardrobe') return;
+    this.mirror.hide();
+    this.explorer?.dress(createOwner(this.audio.settings));
+    this.view.refreshShadows();
+    this.setScreen(this.wardrobeFrom);
   }
 
   /** Leaves the stall for a walk. The day stands still, so no customer waits in vain. */
@@ -738,12 +788,73 @@ export class Game {
     if (explorer.nearStall && this.walked > 2) return [this.outing ? 'walk.home' : 'walk.enter', () => this.backToWork()];
     const spot = explorer.nearSpot;
     if (spot) return ['walk.sit', () => this.#relax(spot)];
+    const shop = explorer.nearShop(this.district.shops);
+    if (shop) return ['market.talk', () => this.#enterShop(shop)];
     if (explorer.nearRide) return ['walk.get_on', () => this.ride(explorer.ride)];
     return null;
   }
 
+  // ---------- At the market ----------
+
+  /** One sentence of the player, and the answer of the shopkeeper. Both are heard, and the answer is shown. */
+  #talk(own, answer, fill = {}) {
+    const { who, woman, age } = this.keeper;
+    const words = (key) => line(key, 'ne', (say) => ({ good: fill.good && say(`goods.${fill.good}`), price: fill.price }));
+    if (own) { const { spoken, language } = words(`market.${own}`); this.voices.say(spoken, language, this.#ownVoice()); }
+    const said = words(`market.${answer}`), { market, ui } = this;
+    this.voices.say(said.spoken, said.language, { woman, age, next: Boolean(own) });
+    this.keeperSpeaks = 2.6;
+    ui.market.show({ keeper: who, goods: market.goods, asked: market.asked, price: market.price, haggled: market.haggled, owned: market.owned, money: this.economy.money, said });
+  }
+
+  #enterShop(shop) {
+    const { who } = shop.keeper, { lashes, age } = CHARACTERS.find(({ name }) => name === who);
+    this.shopping = shop;
+    this.explorer.talk(shop);
+    this.keeper = { who, woman: Boolean(lashes), age };
+    this.market.enter(shop.kind);
+    this.ui.walk.talk(true);
+    this.#talk(null, 'welcome');
+  }
+
+  askPrice(good) {
+    const answer = this.market.ask(good);
+    if (answer) this.#talk('ask', answer, { good, price: this.market.price });
+  }
+
+  haggle() {
+    const answer = this.market.haggle();
+    if (answer) this.#talk('haggle', answer, { price: this.market.price });
+  }
+
+  buyGood() {
+    const { answer, good } = this.market.buy() ?? {};
+    if (!answer) return;
+    this.#talk('buy', answer);
+    this.audio.play(answer === 'sold' ? 'coins' : 'wrong');
+    if (answer !== 'sold') return;
+    if (good.use === 'eat') this.rest.snack();
+    if (good.use === 'wear') {
+      this.changeSettings({ extra: good.id });
+      this.explorer.dress(createOwner(this.audio.settings));
+    }
+    if (this.shelf.show(this.market.owned, this.scene === 'basantapur')) this.view.refreshShadows();
+    this.ui.showToast(t({ eat: 'market.eaten', wear: 'market.worn', keep: 'market.kept' }[good.use]), 3200);
+    this.#saveProgress();
+  }
+
+  leaveShop(polite = true) {
+    if (!this.shopping) return;
+    if (polite) { const { spoken, language } = line('market.leave', 'ne'); this.voices.say(spoken, language, this.#ownVoice()); }
+    this.shopping = null;
+    this.market.leave();
+    this.ui.market.close();
+    this.ui.walk.talk(false);
+    this.explorer.talk(null);
+  }
+
   act() {
-    if (this.screen === 'walking' && !this.ui.walk.choosing) this.offer?.[1]();
+    if (this.screen === 'walking' && !this.ui.walk.choosing && !this.shopping) this.offer?.[1]();
   }
 
   #relax(spot) {
@@ -771,6 +882,7 @@ export class Game {
   #endWalk() {
     this.#endOuting();
     if (!this.view.free) return;
+    this.leaveShop(false);
     this.ui.walk.choose(false);
     this.explorer.stop();
     this.view.setFree(false);
@@ -793,6 +905,7 @@ export class Game {
     this.screen = name;
     const active = name === 'playing' || name === 'walking';
     this.audio.setPlaying(active);
+    if (!active) this.voices.stop();
     this.screenLock.set(active);
     this.hover(null);
     this.view.setMenu(name === 'menu');
@@ -841,8 +954,10 @@ export class Game {
     if (event.key === 'Escape') {
       if (event.repeat || this.ui.closeDialog()) return true;
       if (this.screen === 'walking' && this.ui.walk.choosing) return this.ui.walk.choose(false), true;
+      if (this.screen === 'walking' && this.shopping) return this.leaveShop(), true;
       if (this.screen === 'shop') this.closeShop();
       else if (this.screen === 'board') this.setScreen('playing');
+      else if (this.screen === 'wardrobe') this.closeWardrobe();
       else if (this.screen === 'playing' || this.screen === 'walking') this.pause();
       else if (this.screen === 'paused') this.resume();
       else return false;
@@ -897,8 +1012,9 @@ export class Game {
   // ---------- Every frame ----------
 
   frame(delta) {
+    if (this.screen === 'wardrobe') return this.mirror.render(this.view.renderer, delta, this.view.size, this.ui.wardrobe.covered(), this.view.scene.environment);
     // Pausing freezes every timer and animation, because they all use this value.
-    const step = ['paused', 'shop', 'board'].includes(this.screen) ? 0 : delta * this.speed;
+    const step = ['paused', 'shop', 'board', 'wardrobe'].includes(this.screen) ? 0 : delta * this.speed;
     if (this.screen === 'playing') {
       this.helpers.update(step, this.cooking, { cook: this.business.owns('cook'), waiter: this.business.owns('waiter') });
       this.cooking.update(step);
@@ -933,6 +1049,8 @@ export class Game {
     const { explorer, view, ui, outing } = this, people = this.streetLife.walking.items;
     explorer.update(step, ui.walk.wish, people);
     const { mover } = explorer, { x, z } = mover;
+    this.keeperSpeaks = Math.max(0, (this.keeperSpeaks ?? 0) - step);
+    this.district.keepers.update(step, explorer.mode === 'sit' ? explorer.spot : mover, this.shopping, this.keeperSpeaks > 0);
     view.shineOn(x, z);
     // The lamp of the stall goes along, so that nobody is in the dark in the evening.
     const lit = explorer.mode === 'sit' ? explorer.spot : mover;

@@ -6,11 +6,6 @@ import { Person } from './Person.js';
 import { restWhileHidden } from './people/rest.js';
 import { createHelmet, createRide } from './rides.js';
 
-/** The owner of the stall, who takes a break. An invented person, like everybody else here. */
-const OWNER = {
-  type: { accessory: 'topi' },
-  look: { age: 'adult', skin: 0xb57c54, hair: 0x1f1612, hairStyle: 'short', top: 'shirt', build: 'average', height: 1.02, shirt: 0xa83222, trousers: 0x2f3440 },
-};
 /** Behind the counter, where the owner works. */
 const WORKPLACE = { x: 0, z: 1.75 };
 /** Across the square, to Gaddi Baithak and the temples behind it. */
@@ -28,7 +23,7 @@ const LET_GO = 1.6, TURNING = 1.9;
 
 /** Exploring Basantapur: the owner on foot, on a vehicle or on a bench, and a camera that follows over the shoulder. */
 export class Explorer {
-  constructor(camera, obstacles, spots) {
+  constructor(camera, obstacles, spots, owner) {
     this.camera = camera;
     this.walker = new Walker(obstacles);
     this.rider = new Rider(obstacles);
@@ -36,12 +31,9 @@ export class Explorer {
     this.spots = spots;
     this.root = new THREE.Group();
     restWhileHidden(this.root);
-    this.person = new Person(OWNER);
     this.helmet = createHelmet();
     this.helmet.visible = false;
-    this.person.face.add(this.helmet);
-    this.cap = this.person.face.getObjectByName('cap');
-    this.root.add(this.person.root);
+    this.dress(owner);
     this.rides = Object.fromEntries(Object.keys(RIDES).map((id) => [id, createRide(id)]));
     this.root.add(...Object.values(this.rides));
     this.root.visible = false;
@@ -50,6 +42,16 @@ export class Explorer {
     this.mode = 'walk';
     this.goal = new THREE.Vector3();
     this.target = new THREE.Vector3();
+  }
+
+  /** Who takes the break. `owner` comes from data/owner.js. */
+  dress(owner) {
+    this.helmet.removeFromParent();
+    this.person?.dispose();
+    this.person = new Person(owner);
+    this.person.face.add(this.helmet);
+    this.cap = this.person.face.getObjectByName('cap');
+    this.root.add(this.person.root);
   }
 
   /** Steps out at the side of the stall, with a view over the square. `ride` stands ready there. */
@@ -147,6 +149,32 @@ export class Explorer {
     return this.spots.find((spot) => this.#near(spot, NEAR_BENCH)) ?? null;
   }
 
+  /** The market stall in front of which one stands. */
+  nearShop(shops) {
+    if (this.mode === 'sit' || Math.abs(this.mover.speed) > SLOW) return null;
+    return shops.find((shop) => this.#near(shop, 1.5)) ?? null;
+  }
+
+  /** In front of a market stall, with the eyes on the shopkeeper. null ends it. */
+  talk(shop) {
+    if (shop && this.mode === 'ride') this.dismount();
+    this.talking = shop;
+    if (!shop) return;
+    const { x, z, turn } = shop;
+    // A step to the left, so that the shopkeeper can be seen.
+    Object.assign(this.walker, { x: x - Math.cos(turn) * 0.8, z: z + Math.sin(turn) * 0.8, turn: turn + Math.PI + 0.35, speed: 0 });
+    this.yaw = turn + Math.PI;
+  }
+
+  /** `aside` is true when the buttons are on the right and not below. */
+  #meet({ x, z, turn, behind }) {
+    const { camera } = this, aside = window.innerHeight <= 480 && window.innerWidth > window.innerHeight, shift = aside ? 1.25 : 0;
+    camera.position.set(x + Math.sin(turn) * 0.95, 1.6, z + Math.cos(turn) * 0.95);
+    camera.lookAt(behind.x + Math.cos(turn) * shift, aside ? 1.3 : 0.72, behind.z - Math.sin(turn) * shift);
+    camera.updateMatrixWorld();
+    this.person.root.visible = true;
+  }
+
   /** The player moves the view, in pixels. */
   look(dx, dy) {
     this.yaw -= dx * LOOK.speed;
@@ -233,6 +261,7 @@ export class Explorer {
   }
 
   #follow(delta) {
+    if (this.talking) return this.#meet(this.talking);
     const { mover, camera, target, mode } = this, riding = mode === 'ride', place = mode === 'sit' ? this.spot : mover;
     this.sinceLook += delta;
     if (mode !== 'sit' && this.sinceLook > (riding ? 1 : LET_GO) && Math.abs(mover.speed) > 0.5) {

@@ -111,6 +111,13 @@ Missing sauce costs Rs. 30. A wrong sauce costs the whole tip and one star. Each
 
 Family, food blogger, food critic, VIP, vegetarian, late-night customer and large group, plus budget, favourite food, spice tolerance and reputation. Humour comes from situations and personality, never from who somebody is.
 
+### Languages, dress and the market (built)
+
+- **Nepali guests and shopkeepers** speak Nepali in English letters, with the English meaning in small text. The voice reads the same sentence from Nepali letters. **Tourists** are four people of their own, and speak English.
+- **Traditional dress:** half of the regular guests, five walkers and all shopkeepers wear one. The player chooses a person and a dress under "My character". Dress never changes what somebody can do, earns or says.
+- **Market:** 13 stalls with seven kinds of goods, three things each. The first price is 20% above the value, rounded to Rs. 10. Asking for less works once and gives 5% below the value. Asking and leaving cost nothing.
+- **What things do:** keepsakes stand on the shelf at the stall, a topi, shawl or scarf can be worn over any dress, and food or tea makes the next guest tip like after a rest. Nothing has to be bought to go on.
+
 ## 6. Events
 
 Rush hour, rain, Dashain and Tihar are built, see section 7. Next are the extra achar request and the empty gas cylinder. VIP and food critic follow in Phase 7. Each event must be understandable, fair, and preventable or softened through upgrades or planning.

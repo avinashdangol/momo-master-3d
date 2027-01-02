@@ -1,11 +1,12 @@
 import { CHARACTERS, dressUp } from '../../data/characters.js';
+import { wear } from '../../data/dresses.js';
 import { Person } from '../Person.js';
 
 /** Somebody who walks past in the distance: the same body and walk as a customer, always drawn in the simple way. */
 export class Passerby {
-  constructor({ who, accessory, shirt, speed }, material) {
+  constructor({ who, accessory, shirt, speed, dress }, material) {
     const character = CHARACTERS.find(({ name }) => name === who);
-    this.person = new Person({ type: { accessory }, look: dressUp(character, (shirts) => shirts[shirt]) });
+    this.person = new Person({ type: { accessory }, look: wear(dressUp(character, (shirts) => shirts[shirt]), dress) });
     this.root = this.person.root;
     this.person.setSimple(true, material);
     this.person.plain.mesh.castShadow = false;

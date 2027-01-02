@@ -38,21 +38,29 @@ export class ScreenLock {
 const sideways = window.matchMedia('(max-height: 480px) and (orientation: landscape)');
 export const sideColumn = () => (sideways.matches ? 268 : 0);
 
-const upright = window.matchMedia('(orientation: portrait)');
-/** The game is made for a phone held sideways. */
-export const isUpright = () => isPhone() && upright.matches;
-export const onTurn = (listener) => upright.addEventListener('change', listener);
+/** The page around the game: its own page on a computer, and the page with the turned frame on a phone, see turnedFrame.js. */
+export const isFramed = window.parent !== window && new URLSearchParams(location.search).has('inside');
+const shell = isFramed ? window.parent : window;
 
-/** Android can turn the picture by itself, but only on the full screen. iPhones do not offer this. */
-export const canTurn = () => Boolean(document.fullscreenEnabled && screen.orientation?.lock);
+/** Tells the turned frame whether the game stays in landscape. */
+export const LANDSCAPE = 'momo-landscape';
+export function keepLandscape(always) {
+  if (!isFramed) return;
+  shell.dispatchEvent(new CustomEvent(LANDSCAPE, { detail: always }));
+  if (!always) shell.screen.orientation?.unlock?.();
+}
 
-/** Fills the screen of a phone, because the bars of the browser take a part of its little height, and keeps it in landscape. Only works right after a touch. */
-export async function fillScreen() {
-  if (!isPhone() || !document.fullscreenEnabled) return;
+/** Fills the screen of a phone, because the bars of the browser take a part of its little height. Only works right after a touch. */
+export async function fillScreen(landscape) {
+  if (!isPhone() || !canFillScreen()) return;
   try {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await screen.orientation?.lock?.('landscape');
+    if (!shell.document.fullscreenElement) await shell.document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    // Android turns the picture by itself then. Elsewhere the turned frame does it.
+    if (landscape) await shell.screen.orientation?.lock?.('landscape');
   } catch {
-    // Not every browser allows it. Then the player turns the phone.
+    // Not every browser allows it. The game works without it.
   }
 }
+
+export const canFillScreen = () => Boolean(shell.document.fullscreenEnabled);
+export const toggleFullScreen = () => (shell.document.fullscreenElement ? shell.document.exitFullscreen() : shell.document.documentElement.requestFullscreen()).catch(() => {});

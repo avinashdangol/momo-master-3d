@@ -10,6 +10,8 @@ Record every asset here before adding it to the game: source, author, license, w
 | All textures (brick, wood, paving, lattice, signs) | Drawn by code in `src/scenes/textures.js` | Original to this project, written with AI assistance (Claude) |
 | Map of Basantapur, `src/assets/basantapur.json`: outlines of buildings, lanes, known heights and floors | [OpenStreetMap](https://www.openstreetmap.org/copyright), downloaded through the Overpass API on 2027-01-01 | © OpenStreetMap contributors, Open Database License (ODbL) 1.0. Commercial use is allowed. The credit must stay visible: it is on the start screen when Basantapur is chosen. The data in this file stays under the ODbL, also when it is changed |
 | Look of the temples, palace, houses and shops in Basantapur | Built by code in `src/scenes/basantapur/` and `src/data/basantapur.js` | Original to this project, written with AI assistance (Claude). No photographs, no Google data, no scans. Shop names are invented |
+| Traditional dresses, their patterns (Dhaka cloth, flowers, stripes) and the things at the market | Built and drawn by code in `src/scenes/people/costume.js`, `patterns.js` and `src/scenes/keepsakes.js` | Original to this project, written with AI assistance (Claude). Patterns are our own, in the style of the real cloth. No photographs |
+| Spoken voices | The voices already in the player's browser or phone | None is included in the game |
 | Icon, `public/favicon.svg` | Written by hand as SVG code | Original to this project, written with AI assistance (Claude) |
 | Home-screen icons, `public/icon-*.png` | Drawn from `favicon.svg` | Original to this project, written with AI assistance (Claude) |
 | Fonts | None included | Uses fonts already installed on the player's device |

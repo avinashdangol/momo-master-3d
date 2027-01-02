@@ -161,19 +161,29 @@ test.describe('on a phone held sideways', () => {
     expect(problems).toEqual([]);
   });
 
-  test('a phone held upright is asked to turn, and the game waits', async ({ page }) => {
-    await page.goto('/?debug');
-    await page.getByRole('button', { name: 'Start game' }).tap();
-    const ask = page.getByRole('dialog', { name: 'Turn your phone sideways' });
-    await expect(ask).toBeHidden();
+  test('the game stays in landscape on a phone held upright, until the player switches it off', async ({ page }) => {
+    const problems = watchConsole(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(ask).toBeVisible();
-    expect(await page.evaluate(() => game.screen)).toBe('paused');
+    await page.goto('/?debug&frame');
+    const game = page.frameLocator('.turned-frame'), inside = () => page.frames().find((frame) => frame.url().includes('inside'));
+    const size = () => inside().evaluate(() => [innerWidth, innerHeight]);
+    await expect(game.getByRole('button', { name: 'Start game' })).toBeVisible({ timeout: 30_000 });
+    expect(await size()).toEqual([844, 390]);
+    await game.getByRole('button', { name: 'Landscape: on' }).tap();
+    await expect.poll(size).toEqual([390, 844]);
+    await game.getByRole('button', { name: 'Landscape: off' }).tap();
+    await expect.poll(size).toEqual([844, 390]);
+
+    // Real touches on the turned picture, and a day that goes on when the phone is turned.
+    await expect.poll(() => inside().evaluate(() => window.game.graphicsReady), { timeout: 30_000 }).toBe(true);
+    await game.getByRole('button', { name: 'Start game' }).tap();
+    await expect(game.locator('.prompt')).toHaveText('Pick the ingredients on the ticket', { timeout: 30_000 });
+    for (const name of await game.locator('.ticket-list li').allTextContents()) await game.locator('.ingredient', { hasText: name }).tap();
+    await expect(game.locator('.panel .primary')).toHaveText('Hold to mix');
+    await shot(page, 'always-landscape');
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(ask).toBeHidden();
-    await page.getByRole('button', { name: 'Resume' }).tap();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'Play upright' }).tap();
-    await expect(ask).toBeHidden();
+    await expect.poll(size).toEqual([844, 390]);
+    await expect(game.locator('.panel .primary')).toHaveText('Hold to mix');
+    expect(problems).toEqual([]);
   });
 });

@@ -2,15 +2,15 @@
 
 | Command | Covers |
 |---|---|
-| `npm test` | Ingredients, mistakes, mixing, folding in time, goals, titles, perfect plates in a row, the menu board, every steaming zone and border, temperature, payment, single payment per plate, the whole customer visit, patience, seats, tips, saving, damaged save files, body shapes, shop, sauces, drinks and sides, answers to customers, clock, weather, festivals, rush hour, helpers, wages, saves from older versions, physics, traffic that never overlaps, street sounds that repeat cleanly, the map of Basantapur, ways that never lead through a building, walking and running against walls, riding, braking and turning, free places at every bench, and the reward for a rest |
-| `npm run test:e2e` | The production build in Microsoft Edge: a full visit by mouse with saving, a full visit by keyboard, a customer who gives up, sound settings, burnt momos, pause, tab switching, graphics recovery, switching fog and reflections off and on, clicking 3D objects, buying in the shop, new dishes with their sauces, an answer to a customer, a drink or side, the menu in large letters, a whole plate by touch on a phone, a whole day with helpers and the trip to Pokhara, five screen sizes, and in Basantapur a walk with keyboard and mouse, a walk with the arrow buttons and with the thumb on a phone, a ride with a rest on a bench, an evening out after work, the request to turn an upright phone, and the change back to the street. The plate, pause, layout and tab tests also fail on any console error or warning |
+| `npm test` | Ingredients, mistakes, mixing, folding in time, goals, titles, perfect plates in a row, the menu board, every steaming zone and border, temperature, payment, single payment per plate, the whole customer visit, patience, seats, tips, saving, damaged save files, body shapes, shop, sauces, drinks and sides, answers to customers, clock, weather, festivals, rush hour, helpers, wages, saves from older versions, physics, traffic that never overlaps, street sounds that repeat cleanly, the map of Basantapur, ways that never lead through a building, walking and running against walls, riding, braking and turning, free places at every bench, the reward for a rest, every Nepali sentence with its meaning, the choice of a voice, every dress on people of different build, prices and buying at the market, and free ground around every market stall |
+| `npm run test:e2e` | The production build in Microsoft Edge: a full visit by mouse with saving, a full visit by keyboard, a customer who gives up, sound settings, burnt momos, pause, tab switching, graphics recovery, switching fog and reflections off and on, clicking 3D objects, buying in the shop, new dishes with their sauces, an answer to a customer, a drink or side, the menu in large letters, a whole plate by touch on a phone, a whole day with helpers and the trip to Pokhara, five screen sizes, and in Basantapur a walk with keyboard and mouse, a walk with the arrow buttons and with the thumb on a phone, a ride with a rest on a bench, an evening out after work, landscape on a phone held upright with the switch for it, choosing a character and a dress, talking with a shopkeeper and buying, the language of a guest, and the change back to the street. The plate, pause, layout and tab tests also fail on any console error or warning |
 | `node tests/measure-fps.mjs` | Frame rate while idle and while mixing. Run `npm run build` and `npm run preview` first, and close other 3D pages |
 
 Browser tests save screenshots in `test-results/shots/`. Look at them after visual changes, because a test cannot tell whether the stall looks good.
 
 The browser tests run one page at a time, because three at once used up the memory of an 8 GB PC. Never judge performance from a test run; use the measuring script.
 
-## Manual check, about eight minutes
+## Manual check, about ten minutes
 
 1. Run `npm run dev` and open the address.
 2. Start a game and click the wrong bowl once. A message appears and the bowl shakes.
@@ -23,4 +23,7 @@ The browser tests run one page at a time, because three at once used up the memo
 9. Buy a drink, wait for an order with it, and add it while the momos cook. It stands next to the plate.
 10. Play until 21:00. The summary appears and the next day starts.
 11. Choose Basantapur on the start screen, press "Take a break", ride the scooter to the bench the arrow shows, rest until "Refreshed" appears, and come back. The customer is still there.
-12. Open the browser console with `F12`. There should be no red messages.
+12. On the same walk, go to a turquoise ring at a market stall, ask for a price, and buy something. It stands on the shelf at the stall afterwards.
+13. Choose "My character", take another person and dress, and go for a walk in them.
+14. Turn the sound on and listen to a Nepali guest and to a tourist.
+15. Open the browser console with `F12`. There should be no red messages.

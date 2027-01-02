@@ -22,6 +22,14 @@ export const CHARACTERS = [
   { name: 'Pema', age: 'adult', skin: LIGHT, hair: BLACK, hairStyle: 'long', top: 'tee', build: 'slim', height: 0.96, shirts: [0x7ab0b5, 0xe9e0cf, 0xc2533f], trousers: 0x3f5a7c, ...woman },
 ];
 
+/** Visitors from abroad. They come as tourists and speak English. */
+export const TOURISTS = [
+  { name: 'Emma', age: 'adult', skin: 0xf0c6a6, hair: 0xb98a4a, hairStyle: 'ponytail', top: 'tee', build: 'slim', height: 1, shirts: [0x5f9ea0, 0xe9e0cf, 0xd98a5f], trousers: 0x8a7a5c, ...woman },
+  { name: 'Lucas', age: 'adult', skin: 0xeab892, hair: 0x8a4f2a, hairStyle: 'short', top: 'tee', build: 'average', height: 1.06, shirts: [0x6d7fb5, 0xcf8a2c, 0x7d9a7a], trousers: 0x6f6650 },
+  { name: 'Amara', age: 'adult', skin: 0x6a4029, hair: BLACK, hairStyle: 'curly', top: 'shirt', build: 'curvy', height: 0.99, shirts: [0xe2b23c, 0xe9e0cf, 0xb5476b], trousers: 0x3f5a7c, ...woman },
+  { name: 'Kenji', age: 'elder', skin: 0xe3b48c, hair: GREY, hairStyle: 'short', top: 'shirt', build: 'slim', height: 0.97, shirts: [0x8fb0c4, 0xd8c9a4, 0x7a8a6a], glasses: true, trousers: 0x4a4f57 },
+];
+
 /** How one of them is dressed today. `pick` chooses from a list. */
 export function dressUp({ shirts, name, ...look }, pick = (list) => list[0]) {
   return { ...look, shirt: pick(shirts) };

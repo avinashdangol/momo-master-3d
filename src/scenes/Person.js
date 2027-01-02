@@ -3,6 +3,7 @@ import { restWhileHidden } from './people/rest.js';
 import { COLOR } from './palette.js';
 import { dress, glasses, shawl } from './people/accessories.js';
 import { bodyShapes } from './people/bodyShapes.js';
+import { wearCostume } from './people/costume.js';
 import { fit, isShared } from './people/fit.js';
 import { ANKLE_Y, FINGERS, HIP, HIP_Y, JOINTS, KNEE_Y, SIDES, SPINE_Y, SPREAD } from './people/joints.js';
 import { GRIPS, MOODS } from './people/moods.js';
@@ -59,9 +60,12 @@ export class Person {
     };
     const { hairStyle, top: garment = 'shirt', build = 'average' } = look;
     this.look = look;
-    this.kind = [type.accessory, hairStyle, garment, build, look.moustache, look.glasses, look.shawl].join(':');
+    // A traditional dress is complete by itself.
+    const accessory = look.costume ? null : type.accessory;
+    this.kind = [accessory, hairStyle, garment, build, look.moustache, look.glasses, look.shawl, look.costume?.id, look.costume && look.lashes].join(':');
     this.#build(bodyShapes(), garment, build);
-    dress(this, type.accessory, build, this.#add.bind(this));
+    dress(this, accessory, build, this.#add.bind(this));
+    if (look.costume) wearCostume(this, look.costume, garment, build, this.#add.bind(this));
     /** Everything that is drawn with full detail. */
     this.parts = [];
     this.root.traverse((object) => { if (object.isMesh) this.parts.push(object); });
@@ -115,8 +119,10 @@ export class Person {
     this.skeleton = skeleton;
     this.sculpted = new Map(Object.values(bones).map((bone) => [bone, { rotation: bone.rotation.clone(), position: bone.position.clone() }]));
     this.bones = bones;
-    const clothes = [[`top_${garment}`, 'shirt'], ['trousers', 'trousers'], ['shoes', 'shoes'], ['skin', 'skin']];
-    if (shape[`trim_${garment}`]) clothes.push([`trim_${garment}`, garment === 'hoodie' ? 'shirt' : 'trim']);
+    const clothes = [[`top_${garment}`, 'shirt'], ['shoes', 'shoes'], ['skin', 'skin']], { legs = 'trousers', crossed } = look.costume ?? {};
+    // Under a long skirt there is nothing to see, and under a short wrap there are bare legs.
+    if (legs !== 'none') clothes.push(['trousers', legs === 'bare' ? 'skin' : 'trousers']);
+    if (shape[`trim_${garment}`] && !crossed) clothes.push([`trim_${garment}`, garment === 'hoodie' ? 'shirt' : 'trim']);
     if (garment === 'tee') clothes.push(['arms', 'skin']);
     for (const [part, material] of clothes) {
       const shapeOf = (name) => (['skin', 'shoes'].includes(part) ? shape[name] : fit(name, build));

@@ -2,7 +2,8 @@ import { GameEvent } from '../core/events.js';
 import { addService } from '../cooking/scoring.js';
 import { CUSTOMERS } from '../data/config.js';
 import { REPLIES } from '../data/replies.js';
-import { CHARACTERS, dressUp } from '../data/characters.js';
+import { CHARACTERS, TOURISTS, dressUp } from '../data/characters.js';
+import { DRESSES, wear } from '../data/dresses.js';
 import { CUSTOMER_TYPES } from '../data/customers.js';
 
 export const CustomerState = Object.freeze({
@@ -103,10 +104,11 @@ export class CustomerSystem {
     const visit = this.current;
     if (visit?.state !== S.WAITING || !visit.topic) return false;
     const liked = visit.customer.type.likes === tone;
+    const { topic } = visit;
     visit.topic = null;
     visit.timer = Math.max(0, visit.timer - visit.customer.patienceSeconds * REPLIES.patience[liked ? 'liked' : 'other']);
     if (liked) visit.chatTip += REPLIES.tip;
-    this.bus.emit(GameEvent.CUSTOMER_ANSWERED, { visit, tone, liked });
+    this.bus.emit(GameEvent.CUSTOMER_ANSWERED, { visit, topic, tone, liked });
     return true;
   }
 
@@ -199,19 +201,25 @@ export class CustomerSystem {
   #createVisit() {
     // Never the same type twice in a row, and never a person who is already here.
     const type = this.#pick(CUSTOMER_TYPES.filter((candidate) => candidate !== this.#lastType));
-    const character = this.#pick(CHARACTERS.filter(({ name }) => !this.visits.some(({ customer }) => customer.name === name)));
+    const character = this.#pick((type.id === 'tourist' ? TOURISTS : CHARACTERS).filter(({ name }) => !this.visits.some(({ customer }) => customer.name === name)));
     this.#lastType = type;
     const learning = this.platesServed < this.config.learningPlates ? this.config.learningPatience : 1;
     const customer = {
       type,
       name: character.name,
-      look: dressUp(character, (list) => this.#pick(list)),
+      look: this.#dress(type, character),
       patienceSeconds: type.patienceSeconds * learning * this.conditions.patience,
       ...this.conditions.chooseOrder(this.random),
     };
     const visit = { id: this.#nextId++, customer, state: null, timer: 0, result: null, seat: null, place: null, topic: null, topicTime: 0, complained: false, chatTip: 0 };
     this.visits.push(visit);
     return visit;
+  }
+
+  /** Half of the regular guests come in the traditional dress of a community. */
+  #dress({ id }, character) {
+    const look = dressUp(character, (list) => this.#pick(list));
+    return id === 'regular' && this.random() < 0.5 ? wear(look, this.#pick(DRESSES).id) : look;
   }
 
   #goTo(visit, state) {

@@ -68,6 +68,13 @@ export class WalkPanel {
     else document.activeElement?.blur();
   }
 
+  /** Somebody who talks with a shopkeeper does not walk. */
+  talk(busy) {
+    this.busy = busy;
+    this.release();
+    this.element.classList.toggle('talking', busy);
+  }
+
   get choosing() {
     return !this.picker.hidden;
   }
@@ -88,7 +95,7 @@ export class WalkPanel {
 
   /** The wish of the player: right, ahead and turn from -1 to 1, and whether to run. */
   get wish() {
-    if (this.choosing) return { right: 0, ahead: 0, turn: 0, run: false };
+    if (this.choosing || this.busy) return { right: 0, ahead: 0, turn: 0, run: false };
     let right = this.stick.x, ahead = -this.stick.y, turn = 0;
     for (const code of this.held) {
       const [x, y, z] = KEYS[code] ?? [0, 0, 0];

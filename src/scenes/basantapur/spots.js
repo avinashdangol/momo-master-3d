@@ -41,22 +41,26 @@ function bench() {
   return b.build();
 }
 
-/** Benches with flowers, and a ring of light on the ground that can be seen from far away. */
+/** Rings of light on the ground that can be seen from far away. */
+export function createRings(points, color) {
+  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.62, 0.78, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, fog: false }), points.length);
+  points.forEach(([x, z], i) => rings.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.05, z)));
+  rings.frustumCulled = false;
+  return rings;
+}
+
+/** Benches with flowers, each with a golden ring in front. */
 export function createSpots() {
-  const root = new THREE.Group(), count = spots.length, place = new THREE.Object3D();
-  const benches = new THREE.InstancedMesh(bench(), new THREE.MeshLambertMaterial({ vertexColors: true }), count);
-  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.62, 0.78, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.85, depthWrite: false, fog: false }), count);
+  const root = new THREE.Group(), place = new THREE.Object3D();
+  const benches = new THREE.InstancedMesh(bench(), new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length);
   spots.forEach((spot, i) => {
     place.position.set(spot.x, 0, spot.z);
     place.rotation.y = spot.turn;
     place.updateMatrix();
     benches.setMatrixAt(i, place.matrix);
-    const [x, z] = beforeBench(spot);
-    place.position.set(x, 0.05, z);
-    place.updateMatrix();
-    rings.setMatrixAt(i, place.matrix);
   });
-  for (const mesh of [benches, rings]) mesh.frustumCulled = false;
+  const rings = createRings(spots.map(beforeBench), 0xffc93c);
+  benches.frustumCulled = false;
   benches.castShadow = benches.receiveShadow = true;
   root.add(benches, rings);
   return { root, rings };

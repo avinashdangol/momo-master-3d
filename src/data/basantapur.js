@@ -70,8 +70,8 @@ export const MARKET = [
   { x: 14, y: 75, turn: 192, kind: 'curios' }, { x: 9, y: 74, turn: 192, kind: 'masks' }, { x: 4, y: 73, turn: 192, kind: 'cloth' },
   { x: 14, y: 80.5, turn: 12, kind: 'cloth' }, { x: 9, y: 79.5, turn: 12, kind: 'curios' }, { x: 4, y: 78.5, turn: 12, kind: 'brass' },
   { x: 24, y: 92, turn: 180, kind: 'fruit' }, { x: 29, y: 92.6, turn: 180, kind: 'tea' },
-  { x: -66, y: -24, turn: 105, kind: 'fruit' }, { x: -96, y: 52, turn: 100, kind: 'flowers' }, { x: -93, y: 24, turn: 20, kind: 'flowers' },
-  { x: -24, y: -50, turn: 40, kind: 'cloth' }, { x: 96, y: 66.4, turn: 0, kind: 'fruit' },
+  { x: -66, y: -24, turn: 105, kind: 'fruit' }, { x: -90.5, y: 42.2, turn: 180, kind: 'flowers' }, { x: -87.5, y: 24, turn: 20, kind: 'flowers' },
+  { x: -24.9, y: -49, turn: 40, kind: 'cloth' }, { x: 96, y: 66.4, turn: 0, kind: 'fruit' },
 ];
 
 /** The heights that are not on the map: metres for the ground floor and for each floor above it. */

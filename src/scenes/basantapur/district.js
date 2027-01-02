@@ -4,9 +4,11 @@ import { TOWERS } from '../../data/basantapur.js';
 import { BASANTAPUR_PASSERSBY, BASANTAPUR_ROUTES, BASANTAPUR_VEHICLES } from '../../data/street.js';
 import { Obstacles, rectangle } from '../../world/Obstacles.js';
 import { centre, facingOut, grow, wrap } from '../../world/shapes.js';
+import { SHELF } from '../keepsakes.js';
 import { SEATS, TABLES } from '../places.js';
 import { StreetLife } from '../StreetLife.js';
-import { createSpots, spotSolids, spots } from './spots.js';
+import { Keepers, shopPlaces } from './keepers.js';
+import { createRings, createSpots, spotSolids, spots } from './spots.js';
 import { createBasantapur, isLow, readMap, toScene } from './Basantapur.js';
 
 /** The area that can be explored, in map metres. Beyond it the map has no more houses. */
@@ -17,6 +19,7 @@ const AROUND_THE_STALL = [
   rectangle(0, 0, 5.7, 1.7), rectangle(3.3, 0.3, 0.7, 0.7), rectangle(-3.15, 0.95, 1, 0.35), rectangle(-4.7, -0.9, 1.3, 1, 0.25),
   ...TABLES.map(({ x, z, width, depth }) => rectangle(x, z, width, depth)),
   ...SEATS.map(({ x, z }) => rectangle(x, z, 0.36, 0.36)),
+  rectangle(SHELF.x, SHELF.z, SHELF.width, SHELF.depth, -SHELF.turn),
   rectangle(-5.7, -3.3, 0.6, 0.6), rectangle(3.9, -3.2, 0.6, 0.6),
 ].map((points) => ({ points, height: 1 }));
 
@@ -46,13 +49,14 @@ export async function createDistrict({ size, pause }) {
   const map = readMap(data), town = await createBasantapur(map, { size, pause });
   const root = new THREE.Group();
   const benches = createSpots();
-  root.add(town, createHills(), benches.root);
+  const shops = shopPlaces(map.market), keepers = new Keepers(shops);
+  root.add(town, createHills(), benches.root, keepers.root, createRings(shops.map(({ x, z }) => [x, z]), 0x4fc3b0));
   await pause?.();
   const life = new StreetLife({ vehicles: BASANTAPUR_VEHICLES, passersby: BASANTAPUR_PASSERSBY, ...routes });
   const sights = map.buildings.filter(({ landmark }) => landmark?.name).map(({ landmark, points }) => ({ name: landmark.name, at: centre(points), reach: wrap(points).long / 2 + 9 }));
   const [x, z] = toScene(TOWERS[0].x, TOWERS[0].y);
   sights.unshift({ name: TOWERS[0].name, at: [x, z], reach: 24 });
-  return { root, town, sights, spots, rings: benches.rings, life, obstacles: createObstacles(map), hills: root.children[1].material };
+  return { root, town, sights, spots, shops, keepers, rings: benches.rings, life, obstacles: createObstacles(map), hills: root.children[1].material };
 }
 
 /** The hills around the Kathmandu valley, far behind the roofs. Their colour follows the haze. */

@@ -29,10 +29,10 @@ export const VEHICLES = [
 
 /** People who walk past without ordering. `who` is a name from characters.js, `shirt` one of their shirts. */
 export const PASSERSBY = [
-  { who: 'Nabin', accessory: 'topi', shirt: 1, speed: 0.95 },
+  { who: 'Nabin', accessory: 'topi', shirt: 1, speed: 0.95, dress: 'chhetri' },
   { who: 'Anisha', accessory: null, shirt: 1, speed: 1.15 },
   { who: 'Sujal', accessory: 'backpack', shirt: 1, speed: 1.4 },
-  { who: 'Kabita', accessory: null, shirt: 2, speed: 1.05 },
+  { who: 'Kabita', accessory: null, shirt: 2, speed: 1.05, dress: 'newar' },
   { who: 'Dipak', accessory: 'beanie', shirt: 1, speed: 1.25 },
   { who: 'Rohan', accessory: 'tie', shirt: 1, speed: 1.5 },
 ];
@@ -41,12 +41,12 @@ export const PASSERSBY = [
 export const BASANTAPUR_VEHICLES = VEHICLES.filter(({ type }) => type === 'scooter' || type === 'bicycle').map((vehicle) => ({ ...vehicle, speed: vehicle.speed * 0.72 }));
 export const BASANTAPUR_PASSERSBY = [
   ...PASSERSBY,
-  { who: 'Mina', accessory: null, shirt: 2, speed: 0.8 },
+  { who: 'Mina', accessory: null, shirt: 2, speed: 0.8, dress: 'gurung' },
   { who: 'Asmita', accessory: 'backpack', shirt: 1, speed: 1.3 },
   { who: 'Bikash', accessory: null, shirt: 2, speed: 1.35 },
   { who: 'Sarita', accessory: null, shirt: 1, speed: 1.1 },
-  { who: 'Pema', accessory: null, shirt: 0, speed: 1.2 },
-  { who: 'Prakash', accessory: 'topi', shirt: 0, speed: 1 },
+  { who: 'Pema', accessory: null, shirt: 0, speed: 1.2, dress: 'tamang' },
+  { who: 'Prakash', accessory: 'topi', shirt: 0, speed: 1, dress: 'bahun' },
 ];
 
 /** Ways through Basantapur, in metres from the middle of the map: x to the east, y to the south. */

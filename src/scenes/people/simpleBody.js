@@ -17,7 +17,7 @@ export function wearSimpleBody(person, material = cloth) {
   if (!wardrobe.has(kind)) wardrobe.set(kind, []);
   const free = wardrobe.get(kind);
   const shape = free.pop() ?? build(person);
-  const dyes = Object.values(person.mat).map(({ color }) => color), { color } = shape.geometry.attributes;
+  const dyes = Object.values(person.mat).map(({ color, userData }) => userData.dye ?? color), { color } = shape.geometry.attributes;
   shape.slots.forEach((slot, i) => {
     const dye = dyes[slot];
     color.setXYZ(i, shape.shade[i * 3] * dye.r * 1.15, shape.shade[i * 3 + 1] * dye.g * 1.15, shape.shade[i * 3 + 2] * dye.b * 1.15);

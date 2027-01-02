@@ -359,7 +359,7 @@ describe('saving', () => {
   const old = { money: 450, platesServed: 5, perfectPlates: 2, customersLost: 1 };
 
   it('keeps the money from the version before the shop', () => {
-    expect(load(1, old)).toEqual({ ...old, day: 1, city: 'kathmandu', levels: {}, streak: 0, bestStreak: 0, goalsReached: 0, restedGuests: 0 });
+    expect(load(1, old)).toEqual({ ...old, day: 1, city: 'kathmandu', levels: {}, streak: 0, bestStreak: 0, goalsReached: 0, restedGuests: 0, souvenirs: [] });
   });
 
   it('pays back the buff dishes that are free now', () => {
@@ -370,6 +370,6 @@ describe('saving', () => {
 
   it('drops impossible purchases', () => {
     const data = load(2, { ...old, day: -3, city: 'atlantis', levels: { tables: 9, cook: 1, rocket: 1, tea: 'x' } });
-    expect(data).toEqual({ ...old, day: 1, city: 'kathmandu', levels: { cook: 1 }, streak: 0, bestStreak: 0, goalsReached: 0, restedGuests: 0 });
+    expect(data).toEqual({ ...old, day: 1, city: 'kathmandu', levels: { cook: 1 }, streak: 0, bestStreak: 0, goalsReached: 0, restedGuests: 0, souvenirs: [] });
   });
 });

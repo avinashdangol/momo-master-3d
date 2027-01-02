@@ -20,21 +20,25 @@ export function buildMarketStall(shaper, { x, z, turn, kind }, index) {
     shaper.quad([p(l, 2.6, -0.75), p(r, 2.6, -0.75), p(r, 2.05, 0.95), p(l, 2.05, 0.95)], 'plain', color.map((value) => value * 0.6));
     shaper.quad([p(l, 1.85, 0.95), p(r, 1.85, 0.95), p(r, 2.05, 0.95), p(l, 2.05, 0.95)], 'plain', color.map((value) => value * 0.9));
   }
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) {
+  // The front row stays free for the things one can buy, see keepers.js.
+  for (let row = 1; row < 3; row++) for (let i = 0; i < 9; i++) {
     const px = -1.08 + i * 0.27, pz = 0.36 - row * 0.34;
-    if (kind === 'fruit') shaper.round(frame, px, pz, [[0.11, top], [0.13, top + 0.08], [0.07, top + 0.19], [0.01, top + 0.21]], 6, 'plain', tint(...FRUIT[(i >> 1) % FRUIT.length]));
-    else if (kind === 'flowers') shaper.round(frame, px, pz, [[0.13, top], [0.14, top + 0.07], [0.05, top + 0.13]], 6, 'plain', tint(...FRUIT[(i + row) % 3]));
-    else if (kind === 'cloth') shaper.box(frame, px, top, pz, 0.24, 0.08 + random() * 0.2, 0.28, 'plain', { tint: pick(BRIGHT, random), faces: 'flrt' });
+    if (kind === 'fruit') shaper.round(frame, px, pz, [[0.11, top], [0.13, top + 0.08], [0.07, top + 0.19], [0.01, top + 0.21]], 12, 'plain', tint(...FRUIT[(i >> 1) % FRUIT.length]));
+    else if (kind === 'flowers') shaper.round(frame, px, pz, [[0.13, top], [0.14, top + 0.07], [0.05, top + 0.13]], 12, 'plain', tint(...FRUIT[(i + row) % 3]));
+    else if (kind === 'cloth') {
+      // Folded cloths, one on the other.
+      for (let layer = 0, most = 2 + Math.floor(random() * 4); layer < most; layer++) shaper.box(frame, px, top + layer * 0.05, pz, 0.23 - (layer % 2) * 0.015, 0.044, 0.27, 'plain', { tint: pick(BRIGHT, random), faces: 'fklrt' });
+    }
     else if (kind === 'tea') {
-      if (row === 1 && i % 3 === 1) shaper.round(frame, px, pz, [[0.15, top], [0.17, top + 0.16], [0.1, top + 0.27], [0.03, top + 0.34]], 10, 'plain', tint(0.72, 0.72, 0.74));
-      else shaper.round(frame, px, pz, [[0.04, top], [0.05, top + 0.1]], 6, 'plain', tint(0.75, 0.45, 0.22));
+      if (row === 1 && i % 3 === 1) shaper.round(frame, px, pz, [[0.15, top], [0.17, top + 0.16], [0.1, top + 0.27], [0.03, top + 0.34]], 20, 'plain', tint(0.72, 0.72, 0.74));
+      else shaper.round(frame, px, pz, [[0.04, top], [0.05, top + 0.1]], 10, 'plain', tint(0.75, 0.45, 0.22));
     } else {
       const color = pick(kind === 'brass' ? METAL : [...METAL, ...BRIGHT], random), size = 0.05 + random() * 0.05;
-      shaper.round(frame, px, pz, [[size, top], [size * 1.5, top + size * 1.6], [size * 0.5, top + size * 2.8], [size * 0.9, top + size * 3.4]], 7, 'plain', color);
+      shaper.round(frame, px, pz, [[size, top], [size * 1.5, top + size * 1.6], [size * 0.5, top + size * 2.8], [size * 0.9, top + size * 3.4]], 14, 'plain', color);
     }
   }
-  // Scarves or baskets hang from the roof.
-  if (kind === 'cloth') for (let i = 0; i < 7; i++) {
+  // Scarves hang from the roof at both ends. The shopkeeper looks out between them.
+  if (kind === 'cloth') for (const i of [0, 1, 5, 6]) {
     const px = -1.05 + i * 0.35, color = pick(BRIGHT, random);
     shaper.quad([p(px, 1.35, -0.5), p(px + 0.26, 1.35, -0.5), p(px + 0.26, 2.35, -0.5), p(px, 2.35, -0.5)], 'plain', color, null, color.map((value) => value * 0.75));
   }
