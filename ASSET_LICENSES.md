@@ -14,6 +14,7 @@ Record every asset here before adding it to the game: source, author, license, w
 | Spoken voices | The voices already in the player's browser or phone | None is included in the game |
 | Icon, `public/favicon.svg` | Written by hand as SVG code | Original to this project, written with AI assistance (Claude) |
 | Home-screen icons, `public/icon-*.png` | Drawn from `favicon.svg` | Original to this project, written with AI assistance (Claude) |
+| Picture for shared links, `public/share.jpg` | A picture of the game itself | Original to this project |
 | Fonts | None included | Uses fonts already installed on the player's device |
 | Sound effects and street sounds | Calculated by code in `src/audio/` | Original to this project, written with AI assistance (Claude). No audio files |
 

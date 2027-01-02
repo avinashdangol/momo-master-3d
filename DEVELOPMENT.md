@@ -357,4 +357,11 @@ The project owner asked for vehicles and places to relax on breaks and after wor
 | A short wrap stood out like wings on a seated man | It ended above the knee, where the cloth follows the thigh | It reaches just below the knee |
 | The shopkeeper was hidden behind the player | The camera stood behind the player | A view of its own while talking |
 
-RESULTS
+### Test results
+
+| Check | Result |
+|---|---|
+| `npm test` | 185 of 185 passed |
+| Browser tests | 31 of 32 passed in the final round, in groups. "A customer who waits too long leaves" ran out of time once, and passed twice when repeated without any change. The cause is not proven: the test runs at eight times the speed and looks for a message that is visible only briefly |
+| Turned picture on an imitated upright phone | Buttons, sliders and swipes follow the picture |
+| Real phone, iPhone, Nepali voice | Not tested |
