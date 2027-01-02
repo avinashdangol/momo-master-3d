@@ -420,5 +420,5 @@ The project owner asked for more cities. Chitwan (Rs. 12,000) and Namche (Rs. 20
 | Check | Result |
 |---|---|
 | `npm test` | 196 of 196 passed |
-| Browser tests | 40 of 41 in one run. The one that failed found the late music. After the fix the 5 city tests and the 6 sound and recovery tests passed; the other 30 were not run again |
+| Browser tests | 40 of 41 in one run. The one that failed found the late music. After the fix the 5 city tests and the 5 sound and recovery tests passed; the other 31 were not run again |
 | Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Between 24 and 36 pictures a second on the square, 28 to 50 on New Road, 32 to 60 in Asan, 22 to 60 at Swayambhu. The same build varied that much with how busy this PC was. No real phone was used |
