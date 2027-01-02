@@ -492,6 +492,9 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
   .wardrobe-card { width: 100%; }
 }
 
+.summary-travel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; }
+.summary-travel .button { flex: 1 1 auto; padding-inline: 10px; }
+
 /* A talk at the market */
 .market { place-items: end center; padding-bottom: calc(14px + var(--safe-bottom, env(safe-area-inset-bottom))); background: none; pointer-events: none; }
 .market .card { width: min(560px, 100%); gap: 9px; padding: 14px 18px; pointer-events: auto; }

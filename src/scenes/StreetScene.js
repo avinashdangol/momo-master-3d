@@ -2,21 +2,13 @@ import * as THREE from 'three';
 import { SEATS, TABLES } from './places.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
+import { buildJungle, buildMountainVillage } from './cityViews.js';
+import { box, createRidge, createTree, flatBox, lit } from './streetParts.js';
 import { asphaltTexture, brickTexture, latticeTexture, pavingTexture, relief, seededRandom, woodTexture } from './textures.js';
 
 /** Both edges of the road behind the pavement where customers eat. */
 const ROAD = { near: -4.45, far: -8.05 };
 const SHOP_COLORS = [0xc4452f, 0xe0a63a, 0x4f8f5b, 0x3f6f9c, 0xe8dcc0, 0x8d4f7a];
-
-// Lambert is much cheaper than Standard, and nobody inspects the street up close.
-const lit = (options) => new THREE.MeshLambertMaterial(options);
-
-function box(width, height, depth, material, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
 
 /** The street behind the stall. Nothing here is interactive. */
 export function createStreet(city = 'kathmandu') {
@@ -35,8 +27,11 @@ export function createStreet(city = 'kathmandu') {
   street.add(ground);
 
   // The houses of Basantapur come from the map. They are added when they are ready.
-  if (!open) buildRoad(street, stone);
+  // No road leads to Namche. Everything comes on foot, or on the back of a yak.
+  if (!open && city !== 'namche') buildRoad(street, stone);
   if (city === 'pokhara') buildLakeside(street);
+  if (city === 'chitwan') buildJungle(street);
+  if (city === 'namche') buildMountainVillage(street);
   if (city === 'kathmandu') buildOldTown(street);
 
   street.add(createStringLights([[-7.5, 4.3, -2.2], [-2.6, 3.95, -1.6], [2.8, 4, -1.6], [8, 4.4, -2.2]]));
@@ -166,12 +161,7 @@ function buildLakeside(street) {
   }
 
   // Snow peaks behind darker hills.
-  const ridge = (points, z, material) => {
-    const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
-    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
-    mesh.position.z = z;
-    street.add(mesh);
-  };
+  const ridge = (...shape) => street.add(createRidge(...shape));
   const peaks = [[-34, 3.4], [-26, 5], [-21, 4.2], [-16, 6.7], [-12.4, 4.6], [-5, 5.6], [2, 4.4], [9, 5.2], [14.2, 7.3], [15.2, 6.2], [16, 6.9], [20.5, 4.2], [27, 5.4], [34, 3.2]];
   ridge([[-34, 0], ...peaks, [34, 0]], -46, flat(0xe9edf4));
   for (let i = 1; i < peaks.length - 1; i++) {
@@ -213,29 +203,6 @@ function buildLakeside(street) {
     for (const dx of [-1.5, 1.4]) street.add(box(1.35, 1.5, 0.08, wood, x + dx, 1.2, -9.98), box(1.2, 1.35, 0.1, glass, x + dx, 1.2, -9.96));
   });
   for (const [x, height] of [[-8.1, 3.3], [8.3, 3]]) street.add(createTree(x, -10.7, height, x + 20));
-}
-
-const flatBox = (width, depth, material, x, y, z) => {
-  const mesh = box(width, 0.01, depth, material, x, y, z);
-  mesh.castShadow = false;
-  return mesh;
-};
-
-function createTree(x, z, height, seed) {
-  const random = seededRandom(Math.round(seed * 10));
-  const group = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, height * 0.6, 10), lit({ color: 0x6a4630 }));
-  trunk.position.y = height * 0.3;
-  group.add(trunk);
-  const greens = [0x4e8a45, 0x5f9a4c, 0x3f7a3f].map((color) => lit({ color }));
-  for (let i = 0; i < 11; i++) {
-    const angle = random() * Math.PI * 2, radius = random() * 0.85;
-    const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + random() * 0.35, 1), greens[i % 3]);
-    leaves.position.set(Math.cos(angle) * radius, height * 0.62 + random() * height * 0.38, Math.sin(angle) * radius * 0.7);
-    group.add(leaves);
-  }
-  group.position.set(x, 0, z);
-  return group;
 }
 
 /** A small open shop at street level: lit from inside, with goods on shelves. */

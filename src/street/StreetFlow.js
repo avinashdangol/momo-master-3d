@@ -13,6 +13,7 @@ export class StreetFlow {
     this.random = random;
     /** The most that may be on the street at once. Slow devices lower it. */
     this.limit = Infinity;
+    this.closed = false;
     this.lanes = lanes.map((lane) => ({ ...lane, length: lane.points ? length(lane.points) : edge * 2, wait: random() * lane.pause[0], items: [] }));
     // Start with a street that is already busy.
     const longest = Math.max(...this.lanes.map((lane) => lane.length));
@@ -23,8 +24,14 @@ export class StreetFlow {
     return this.lanes.flatMap(({ items }) => items);
   }
 
+  /** Nothing comes along a closed street. */
+  close(closed) {
+    this.closed = closed;
+    if (closed) for (const lane of this.lanes) lane.items = [];
+  }
+
   update(delta) {
-    if (delta <= 0) return;
+    if (delta <= 0 || this.closed) return;
     for (const lane of this.lanes) {
       this.#move(lane, delta);
       lane.wait -= delta;

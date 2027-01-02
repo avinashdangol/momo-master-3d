@@ -25,6 +25,8 @@ export const SHOP = [
   { id: 'cook', group: 'helpers', prices: [1000], wage: 120 },
   { id: 'waiter', group: 'helpers', prices: [1400], wage: 140 },
   { id: 'pokhara', group: 'cities', prices: [6000] },
+  { id: 'chitwan', group: 'cities', prices: [12000] },
+  { id: 'namche', group: 'cities', prices: [20000] },
 ];
 
 /** What each level of an upgrade does. The first number is without the upgrade. */
@@ -38,6 +40,9 @@ export const EFFECTS = {
 export const CITIES = {
   kathmandu: { price: 1 },
   pokhara: { price: 1.4 },
+  chitwan: { price: 1.7 },
+  // Everything has to be carried up the mountain, so everything costs more.
+  namche: { price: 2.1 },
 };
-/** What the stall in the other city brings in each day. */
+/** What each stall in another city brings in every day. */
 export const OTHER_STALL_INCOME = 400;

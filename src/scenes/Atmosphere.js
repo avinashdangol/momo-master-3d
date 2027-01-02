@@ -38,7 +38,7 @@ export class Atmosphere {
     this.hills = hills;
     this.street = street;
     this.stall = stall;
-    this.view.effects.lake = street.userData.city === 'pokhara' ? 0.75 : 0;
+    this.view.effects.lake = { pokhara: 0.75, chitwan: 0.5 }[street.userData.city] ?? 0;
     this.shown = null;
   }
 
@@ -80,7 +80,7 @@ export class Atmosphere {
     scene.environmentIntensity = 0.12 + 0.05 * sun.intensity;
 
     const after = Math.max(1, MIST.findIndex(([at]) => at >= hour)), [h1, m1] = MIST[after - 1], [h2, m2] = MIST[after];
-    this.view.effects.mist = Math.max(raining ? 0.9 : 0, THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(hour, h1, h2), h1, h2, m1, m2)) * (this.hills ? OPEN_SQUARE : 1);
+    this.view.effects.mist = Math.max(raining ? 0.9 : 0, THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(hour, h1, h2), h1, h2, m1, m2)) * (this.hills ? OPEN_SQUARE : this.street.userData.mist ?? 1);
     // Windows and the sign light up as it gets dark.
     const dark = THREE.MathUtils.smoothstep(hour, 16.5, 19) + (raining ? 0.3 : 0);
     this.stall.signMaterial.emissiveIntensity = Math.min(1, dark) * 0.75;

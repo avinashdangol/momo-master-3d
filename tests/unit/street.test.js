@@ -68,3 +68,13 @@ describe('street sounds', () => {
     expect(Math.abs(samples[0] - samples.at(-1))).toBeLessThanOrEqual(jump * 1.05);
   });
 });
+
+it('nothing drives on a closed street, until it opens again', () => {
+  const flow = new StreetFlow(ROAD_LANES, VEHICLES, STREET_EDGE, seeded(5));
+  flow.close(true);
+  for (let i = 0; i < 200; i++) flow.update(0.2);
+  expect(flow.items).toEqual([]);
+  flow.close(false);
+  for (let i = 0; i < 200; i++) flow.update(0.2);
+  expect(flow.items.length).toBeGreaterThan(0);
+});

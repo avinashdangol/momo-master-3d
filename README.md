@@ -12,9 +12,13 @@
 
 ![The second stall, by the lake in Pokhara](docs/pokhara.png)
 
+![The stall by the jungle river in Chitwan](docs/chitwan.png)
+
+![The stall in Namche, high in the Himalaya](docs/namche.png)
+
 ![A walk through Basantapur, built from the real map](docs/basantapur.png)
 
-A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. Each day runs from 10:00 to 21:00, about five minutes. Spend what you earn on upgrades, new momo, helpers and a second stall in Pokhara.
+A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, JavaScript and Vite. Customers walk up to the counter, order, take their plate to a table, eat and pay. Each day runs from 10:00 to 21:00, about five minutes. Spend what you earn on upgrades, new momo, helpers and stalls in Pokhara, Chitwan and Namche.
 
 **Two ways to play**, chosen on the start screen. Money, upgrades and the menu are shared.
 

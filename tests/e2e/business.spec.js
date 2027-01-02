@@ -77,6 +77,34 @@ test('helpers do the routine, the day ends, and the next one starts in Pokhara',
   expect(problems).toEqual([]);
 });
 
+test('a stall in Chitwan is bought, and one travels from there to Namche', async ({ page }) => {
+  test.setTimeout(150_000);
+  const problems = watchConsole(page);
+  await continueWith(page, '/?debug&speed=4', { day: 6, money: 12_500, levels: { pokhara: 1, namche: 1 } });
+  await waitForOrder(page);
+  await page.getByRole('button', { name: 'Shop' }).click();
+  await page.getByRole('button', { name: 'Buy Stall in Chitwan' }).click();
+  await shot(page, 'cities-shop');
+  await page.getByRole('button', { name: 'Back to the stall' }).click();
+  const closeUp = () => page.evaluate(() => { game.customers.stop(); game.clock.hour = 21; });
+  for (const [day, city] of [[7, 'Chitwan'], [8, 'Namche']]) {
+    await closeUp();
+    await expect(page.getByRole('heading', { name: `Day ${day - 1} is done` })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.summary-travel button')).toHaveCount(3);
+    await page.locator('.summary-travel').getByRole('button', { name: city }).click();
+    await shot(page, `cities-travel-${city}`);
+    await expect(page.getByRole('button', { name: 'Go out and relax' })).toBeHidden();
+    await page.getByRole('button', { name: `Start day ${day}, ${city}` }).click();
+    await waitForOrder(page);
+    await shot(page, city.toLowerCase());
+  }
+  expect(await page.evaluate(() => [game.street.userData.city, game.roadside.traffic.items.length])).toEqual(['namche', 0]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  expect(await page.evaluate(() => game.street.userData.city)).toBe('namche');
+  expect(problems).toEqual([]);
+});
+
 test('the player answers a customer and serves a drink or side with the momo', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = watchConsole(page);

@@ -151,7 +151,11 @@ A day runs from 10:00 to 21:00 in about five minutes, and light changes with it.
 | Free tea | 250, 900 | Patience +20%, then +40% |
 | Cook | 1,000 and 120 a day | Mixes, folds and starts the cooking |
 | Waiter | 1,400 and 140 a day | Plates, adds the sauce, brings the drink or side and serves |
-| Stall in Pokhara | 6,000 | Prices +40%. The stall you are not at brings Rs. 400 a day |
+| Stall in Pokhara | 6,000 | By the lake. Prices +40% |
+| Stall in Chitwan | 12,000 | By a jungle river with rhinos and deer. Prices +70% |
+| Stall in Namche | 20,000 | In the high mountains, with yaks and no cars. Prices +110% |
+
+Each stall you are not at brings Rs. 400 a day. The cities can be bought in any order, and after work one chooses where to open the next day.
 
 Helpers never pick the ingredients or take the momos out, so the player always has the two decisions that matter. Wages never push the money below zero.
 
@@ -159,7 +163,7 @@ Helpers never pick the ingredients or take the momos out, so the player always h
 
 Profit = revenue - ingredients - gas - wages - rent - cleaning - packaging - waste. Costs are introduced one at a time so that a new player never faces a spreadsheet.
 
-Progression: street stall, popular corner, small restaurant, Kathmandu Momo House, famous restaurant, Pokhara, multi-city Nepal, international, franchise, empire.
+Progression: street stall, popular corner, small restaurant, Kathmandu Momo House, famous restaurant, Pokhara, Chitwan, Namche, more cities of Nepal, international, franchise, empire.
 
 ## 8. Visual identity
 
@@ -178,7 +182,7 @@ Progression: street stall, popular corner, small restaurant, Kathmandu Momo Hous
 
 "Kathmandu Street Stall Demo": one stall, three recipes, customers, a five-minute shift, one achar event, one gas event, two upgrades, and menu, pause and results screens. It must be playable from start to finish.
 
-The current build has all of this except the achar and gas events, and adds helpers, festivals and Pokhara.
+The current build has all of this except the achar and gas events, and adds helpers, festivals, Pokhara, Chitwan and Namche.
 
 ## 10. Technical architecture
 

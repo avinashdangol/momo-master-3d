@@ -15,7 +15,8 @@
 | Fog and reflections are mostly tested on one laptop with Intel UHD graphics | They switch off by themselves when the frame rate stays low |
 | Phones were only imitated on a laptop, never tested for real. Firefox and Safari were not tested | Feedback from players |
 | On a phone held upright, the page around the game turns the picture with a frame. The bars of the browser stay at the short side, and messages of the browser itself stay upright | Full screen hides the bars on Android. On iPhones, "Add to Home Screen" does |
-| The evening trip starts only from the two Kathmandu stalls, not from Pokhara | Later, with a lakeside of its own |
+| The evening trip starts only from the two Kathmandu stalls, not from Pokhara, Chitwan or Namche | Later, with surroundings of their own |
+| Chitwan and Namche are our own design, inspired by the places. They do not show real houses or the exact shape of real mountains | A person who knows the places should review them |
 | iPhones do not vibrate, because their browser does not offer it | None |
 | Basantapur: outlines and places are real, but only 38 of 394 buildings have a height or floors on the map. The other heights, and how temples and the palace look, are our own simplified design | A person who knows the square should review it |
 | Basantapur: temple steps cannot be climbed, and courtyards and houses cannot be entered | Later phase |

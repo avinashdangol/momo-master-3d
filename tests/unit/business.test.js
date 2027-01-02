@@ -6,7 +6,7 @@ import { EventBus } from '../../src/core/EventBus.js';
 import { GameEvent } from '../../src/core/events.js';
 import { CustomerState, CustomerSystem } from '../../src/customers/CustomerSystem.js';
 import { EXTRAS, INGREDIENTS, RECIPES, SAUCES } from '../../src/data/recipes.js';
-import { EFFECTS, SHOP } from '../../src/data/shop.js';
+import { CITIES, EFFECTS, SHOP } from '../../src/data/shop.js';
 import { REPLIES } from '../../src/data/replies.js';
 import { CUSTOMER_TYPES } from '../../src/data/customers.js';
 import { Business } from '../../src/economy/Business.js';
@@ -265,6 +265,23 @@ describe('day', () => {
     business.load({ levels: { pokhara: 1 } });
     expect(business.travel('pokhara')).toBe(true);
     expect(business.progress).toMatchObject({ city: 'pokhara' });
+  });
+
+  it('has a stall to buy, a name and a richer price for every other city', () => {
+    const sold = SHOP.filter(({ group }) => group === 'cities');
+    expect(sold.map(({ id }) => id)).toEqual(Object.keys(CITIES).slice(1));
+    for (const key of ['shop.', 'city.', 'summary.travel.']) for (const { id } of sold) expect(en[key + id]).toBeTruthy();
+    for (const list of [sold.map(({ prices }) => prices[0]), Object.values(CITIES).map(({ price }) => price)]) expect(list).toEqual([...list].sort((a, b) => a - b));
+  });
+
+  it('travels between all stalls, and each one left behind brings its share', () => {
+    business.load({ levels: { pokhara: 1, namche: 1 } });
+    expect(business.otherCities).toEqual(['pokhara', 'namche']);
+    expect(business.travel('chitwan')).toBe(false);
+    expect(business.travel('namche')).toBe(true);
+    expect(business.otherCities).toEqual(['kathmandu', 'pokhara']);
+    expect(business.prepare('veg_momo').price).toBe(Math.round(RECIPES.veg_momo.price * 2.1 / 10) * 10);
+    expect(business.endDay()).toMatchObject({ otherStall: 800 });
   });
 });
 

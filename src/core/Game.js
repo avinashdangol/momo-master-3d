@@ -69,6 +69,9 @@ const TARGETS = {
 };
 
 /** Connects the rules, the 3D scene, the interface and the input. */
+/** From where to where things fade away in the distance. The river and the mountains lie in clearer air than a narrow street. */
+const SIGHT = { street: { from: 7, to: 36 }, basantapur: { from: 45, to: 190, low: true }, chitwan: { from: 16, to: 75 }, namche: { from: 16, to: 90 } };
+
 export class Game {
   constructor(canvas, uiRoot) {
     this.bus = new EventBus();
@@ -150,7 +153,7 @@ export class Game {
       closeBoard: () => this.setScreen('playing'),
       buy: (id) => this.buy(id),
       nextDay: () => this.startDay(),
-      travel: () => this.travel(),
+      travel: (city) => this.travel(city),
       primaryDown: () => this.primaryAction(),
       primaryClick: () => {
         // Without a pointer there is nothing to hold, so mixing switches on and off instead.
@@ -367,7 +370,7 @@ export class Game {
   play(progress) {
     this.#endWalk();
     this.economy.load(progress);
-    // Basantapur is in Kathmandu. Whoever stood in Pokhara comes back for it.
+    // Basantapur is in Kathmandu. Whoever stood in another city comes back for it.
     this.business.load(this.place === 'basantapur' ? { ...progress, city: 'kathmandu' } : progress);
     this.streak.load(progress);
     this.goals.load(progress);
@@ -428,12 +431,11 @@ export class Game {
 
   #showSummary() {
     const { business, economy } = this;
-    const other = business.owns('pokhara') && this.place === 'street' ? (business.city === 'pokhara' ? 'kathmandu' : 'pokhara') : null;
     this.ui.summary.show(this.summary, {
-      money: economy.money, city: this.scene, otherCity: other,
+      money: economy.money, city: this.scene, otherCities: this.place === 'street' ? business.otherCities : [],
       rankText: this.#rankText(),
       // Basantapur is in Kathmandu.
-      canGoOut: this.scene !== 'pokhara',
+      canGoOut: this.#inKathmandu,
       tomorrow: festivalOn(business.day) ?? (rainsOn(business.day) ? 'rain' : null),
     });
     this.setScreen('summary');
@@ -478,8 +480,12 @@ export class Game {
     return best;
   }
 
-  travel() {
-    if (!this.business.travel(this.business.city === 'pokhara' ? 'kathmandu' : 'pokhara')) return;
+  get #inKathmandu() {
+    return ['kathmandu', 'basantapur'].includes(this.scene);
+  }
+
+  travel(city) {
+    if (!this.business.travel(city)) return;
     this.#showCity();
     this.#showBusiness();
     this.#saveProgress();
@@ -545,7 +551,7 @@ export class Game {
     return this.audio.settings.place;
   }
 
-  /** What is around the stall: kathmandu, pokhara or basantapur. */
+  /** What is around the stall: a city from CITIES, or basantapur. */
   get scene() {
     return this.outing || this.place === 'basantapur' ? 'basantapur' : this.business.city;
   }
@@ -600,7 +606,7 @@ export class Game {
     const city = this.scene;
     if (this.street?.userData.city === city) return;
     const open = city === 'basantapur';
-    this.view.setSight(open ? { from: 45, to: 190, low: true } : { from: 7, to: 36 });
+    this.view.setSight(SIGHT[city] ?? SIGHT.street);
     this.district?.root.removeFromParent();
     this.explorer?.root.removeFromParent();
     if (this.street) {
@@ -618,6 +624,8 @@ export class Game {
     this.streetLife.root.visible = !open || this.streetLife !== this.roadside;
     if (open) this.#openDistrict();
     else this.#useLife(this.roadside);
+    // No cars drive up to Namche.
+    this.roadside.traffic.close(city === 'namche');
     this.view.refreshShadows();
   }
 
@@ -745,7 +753,7 @@ export class Game {
 
   /** After work, from both stalls in Kathmandu: an evening in Basantapur. */
   async goOut() {
-    if (this.screen !== 'summary' || this.outing || this.scene === 'pokhara') return;
+    if (this.screen !== 'summary' || this.outing || !this.#inKathmandu) return;
     this.outing = true;
     this.#showCity();
     await this.districtLoading?.catch(() => {});

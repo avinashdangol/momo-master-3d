@@ -89,6 +89,11 @@ export class Business {
     return order;
   }
 
+  /** The cities with a stall of one's own where one is not at the moment. */
+  get otherCities() {
+    return Object.keys(CITIES).filter((city) => city !== this.city && (city === 'kathmandu' || this.owns(city)));
+  }
+
   travel(city) {
     if (city === this.city || !(city in CITIES) || (city !== 'kathmandu' && !this.owns(city))) return false;
     this.city = city;
@@ -98,7 +103,7 @@ export class Business {
   /** Pays the helpers, collects from the other stall and turns the page. Never takes more than there is. */
   endDay() {
     const due = SHOP.reduce((sum, { id, wage = 0 }) => sum + (this.owns(id) ? wage : 0), 0);
-    const otherStall = this.owns('pokhara') ? OTHER_STALL_INCOME : 0;
+    const otherStall = this.otherCities.length * OTHER_STALL_INCOME;
     if (otherStall) this.economy.earn(otherStall);
     const wages = Math.min(due, this.economy.money);
     if (wages) this.economy.spend(wages);

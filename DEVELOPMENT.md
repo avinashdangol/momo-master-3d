@@ -3,9 +3,9 @@
 ## Current state
 
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
-- **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and a second stall in Pokhara, at the roadside or in Basantapur with walks, rides and rests in the town. Everything is saved.
+- **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and more stalls in Pokhara, Chitwan and Namche, at the roadside or in Basantapur with walks, rides and rests in the town. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** own characters and traditional dress, customers who speak Nepali, open shops in Basantapur, then balancing after real play.
+- **Next milestone:** more details in Basantapur, a link to the real square, then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -365,3 +365,23 @@ The project owner asked for vehicles and places to relax on breaks and after wor
 | Browser tests | 31 of 32 passed in the final round, in groups. "A customer who waits too long leaves" ran out of time once, and passed twice when repeated without any change. The cause is not proven: the test runs at eight times the speed and looks for a message that is visible only briefly |
 | Turned picture on an imitated upright phone | Buttons, sliders and swipes follow the picture |
 | Real phone, iPhone, Nepali voice | Not tested |
+
+## 2027-01-02: Chitwan and Namche
+
+The project owner asked for more cities. Chitwan (Rs. 12,000) and Namche (Rs. 20,000) follow Pokhara.
+
+- **Scenery:** `scenes/cityViews.js`, with shared parts in `scenes/streetParts.js`. Each view sets its own mist, and `SIGHT` in `Game.js` says how far one can see.
+- **Rules:** a new city is one line in `SHOP`, one in `CITIES`, its texts, and a view. `Business.otherCities` lists where one can travel, and every stall left behind brings its share.
+- **Namche has no road:** `StreetFlow.close` keeps vehicles, and so their sounds, away.
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Mountains and animals could not be seen | They were hidden by houses, the sign and haze | Lower houses, an open valley, animals nearer to the road, clearer air |
+| Many separate drawing jobs in Chitwan (232) | Every tree and animal had a material of its own | Shared materials, now about as many as in Pokhara |
+| The travel buttons did nothing | The chosen city was not passed on | Passed on, and a browser test travels twice |
+
+| Check | Result |
+|---|---|
+| `npm test` | 188 of 188 passed |
+| Browser tests | 33 of 33 passed, in two groups |
+| Real phone | Not tested. Both screens looked at in the size of a phone, 740 x 360 |
