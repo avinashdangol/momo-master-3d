@@ -77,10 +77,10 @@ const TARGETS = {
 
 /** Connects the rules, the 3D scene, the interface and the input. */
 /** From where to where things fade away in the distance. The river and the mountains lie in clearer air than a narrow street. */
-const SIGHT = { lakeside: { from: 70, to: 190, low: true }, street: { from: 7, to: 36 }, basantapur: { from: 45, to: 190, low: true }, chitwan: { from: 16, to: 75 }, namche: { from: 16, to: 90 } };
+const SIGHT = { riverside: { from: 60, to: 190, low: true }, lakeside: { from: 70, to: 190, low: true }, street: { from: 7, to: 36 }, basantapur: { from: 45, to: 190, low: true }, chitwan: { from: 16, to: 75 }, namche: { from: 16, to: 90 } };
 
 /** The wide scenes that one can walk through, and the city each belongs to. */
-const OPEN = { basantapur: 'kathmandu', lakeside: 'pokhara' };
+const OPEN = { basantapur: 'kathmandu', lakeside: 'pokhara', riverside: 'chitwan' };
 const openScene = (city) => Object.keys(OPEN).find((scene) => OPEN[scene] === city);
 
 export class Game {
@@ -695,6 +695,7 @@ export class Game {
     if (this.street?.userData.city === city) return;
     const open = this.#open;
     this.view.setSight(SIGHT[city] ?? SIGHT.street);
+    this.stall.root.visible = true;
     this.district?.root.removeFromParent();
     this.explorer?.root.removeFromParent();
     if (this.street) {
@@ -1322,6 +1323,7 @@ export class Game {
     const { mover } = explorer, { x, z } = mover;
     this.keeperSpeaks = Math.max(0, (this.keeperSpeaks ?? 0) - step);
     this.district.keepers.update(step, explorer.mode === 'sit' ? explorer.spot : mover, this.shopping, this.keeperSpeaks > 0);
+    this.district.wildlife?.update(step, x, z);
     const floor = this.district.ground.height(x, z);
     view.shineOn(x, z, floor);
     this.#showCityAround(x, z);
@@ -1352,6 +1354,8 @@ export class Game {
   #showCityAround(x, z, most = 1) {
     const { city, hills } = this.district;
     hills.position.set(x, 0, z);
+    // The stall has many small parts. Far away in the haze nobody sees them.
+    this.stall.root.visible = Math.hypot(x, z) < 150;
     this.district.life.follow?.(x, z, this.view.free ? this.explorer.yaw : 0);
     city?.update(x, z, most);
   }

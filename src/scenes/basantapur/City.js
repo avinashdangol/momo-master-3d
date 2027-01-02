@@ -27,8 +27,8 @@ const key = (i, j) => `${i}:${j}`;
  */
 export class City {
   /** `toMap` turns a place in the scene into map metres. `reach` is how far one can see. */
-  constructor(data, { material, obstacles, toMap, toScene, reach = 200, skip, monuments = [], eateries = [], ground = new Ground(), old = OLD_TOWN, base = 'dust', slope = null, villages = [] }) {
-    Object.assign(this, { material, obstacles, toMap, toScene, reach, skip, ground, limits: data.limits, data, old, base, slope, villages });
+  constructor(data, { material, obstacles, toMap, toScene, reach = 200, skip, monuments = [], eateries = [], ground = new Ground(), old = OLD_TOWN, base = 'dust', slope = null, villages = [], jungle = [] }) {
+    Object.assign(this, { material, obstacles, toMap, toScene, reach, skip, ground, limits: data.limits, data, old, base, slope, villages, jungle });
     /** Woods that are too large for a few single trees. They get trees block by block. */
     this.woods = data.areas.filter((area) => AREA_KINDS[area.kind] === 'green' && wrap(area.map).long > 260);
     this.root = new THREE.Group();
@@ -183,6 +183,8 @@ export class City {
     }
     shaper.lift = 0;
     for (const eatery of block.eateries ?? []) buildEatery(shaper, eatery);
+    const wild = (map) => contains(map, l + CHUNK / 2, t + CHUNK / 2) || [[0, 0], [CHUNK, 0], [CHUNK, CHUNK], [0, CHUNK]].some(([x, y]) => contains(map, l + x, t + y));
+    if (this.jungle.some(wild)) this.#jungle(shaper, l, t);
     if (hilly || this.woods.some(({ map }) => contains(map, l + CHUNK / 2, t + CHUNK / 2) || map.some(([x, y]) => x > l && x < l + CHUNK && y > t && y < t + CHUNK))) this.#forest(shaper, l, t, hilly);
     for (const area of block.areas) if (area.kind === AREA_KINDS.indexOf('green')) this.#trees(shaper, area);
     block.mesh = shaper.build(this.material);
@@ -254,6 +256,23 @@ export class City {
   }
 
   /** The slopes of a hill are covered with trees, as at Swayambhu. */
+  /** Tall trees, bushes and grass as high as a person. The trails and the clearings stay free. */
+  #jungle(shaper, left, top) {
+    const random = seededRandom(Math.abs(left * 13 + top * 29) + 5);
+    for (let i = 0; i < 150; i++) {
+      const spot = [left + random() * CHUNK, top + random() * CHUNK], [x, z] = this.toScene(...spot), high = i < 34;
+      if (!this.jungle.some((map) => contains(map, ...spot)) || this.obstacles.wet(x, z) || (this.nearestWay(x, z)?.far ?? 99) < (high ? 3.4 : 2) || this.obstacles.near(x, z, high ? 4 : 2)) continue;
+      if (high) { tree(shaper, x, z, 7 + random() * 6, random); continue; }
+      // A tuft of thin blades that lean to all sides.
+      const size = 0.9 + random() * 1.1, color = i % 3 ? [0.34, 0.4, 0.1] : [0.13, 0.3, 0.08];
+      for (let blade = 0; blade < 8; blade++) {
+        const angle = blade * 0.785 + random(), lean = 0.15 + random() * 0.4, high = size * (0.6 + random() * 0.5), bx = x + Math.cos(angle) * 0.16, bz = z + Math.sin(angle) * 0.16, wx = -Math.sin(angle) * 0.075, wz = Math.cos(angle) * 0.075;
+        const shape = [[bx - wx, GROUND, bz - wz], [bx + wx, GROUND, bz + wz], [bx + Math.cos(angle) * lean + wx * 0.2, high, bz + Math.sin(angle) * lean + wz * 0.2], [bx + Math.cos(angle) * lean - wx * 0.2, high, bz + Math.sin(angle) * lean - wz * 0.2]], shade = 0.75 + random() * 0.5;
+        for (const side of [shape, [shape[1], shape[0], shape[3], shape[2]]]) shaper.quad(side, 'plain', tint(...color.map((value) => value * shade * 1.35)), null, tint(...color.map((value) => value * shade * 0.6)));
+      }
+    }
+  }
+
   #forest(shaper, left, top, hilly) {
     const random = seededRandom(Math.abs(left * 31 + top * 17) + 1);
     for (let i = 0; i < 46; i++) {

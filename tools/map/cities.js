@@ -17,6 +17,8 @@ export const CITIES = {
   /** Sauraha in Chitwan, with the East Rapti river and the edge of the national park. The rivers are so wide that the map has their shores. */
   chitwan: {
     south: 27.5680, west: 84.4800, north: 27.5890, east: 84.5090, middle: { lat: 27.5785, lon: 84.4950 },
+    // The tracks in the jungle are for walking.
+    tracks: 'path',
     lakes: [348811704, 1014516131, 543301956, 543303213, 1007974618],
   },
 };

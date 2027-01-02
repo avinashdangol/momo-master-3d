@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import pokharaUrl from '../../assets/pokhara.city.gz?url';
+import chitwanUrl from '../../assets/chitwan.city.gz?url';
+import { CHITWAN } from '../../data/chitwan.js';
 import { POKHARA } from '../../data/pokhara.js';
 import { BASANTAPUR_PASSERSBY, CITY_VEHICLES } from '../../data/street.js';
 import { CityFlow } from '../../street/CityFlow.js';
@@ -16,10 +18,11 @@ import { createMeals, eateryPlaces } from './eateries.js';
 import { Keepers } from './keepers.js';
 import { createRings, createSpots, placeSpots, solidsOf } from './spots.js';
 import { townMaterial } from './tiles.js';
+import { Wildlife } from './wildlife.js';
 import { AROUND_THE_STALL, createHills, createPeaks, limitsOf, loadCity } from './townParts.js';
 
 /** The towns outside Kathmandu that one can walk through. */
-export const TOWNS = { pokhara: [POKHARA, pokharaUrl] };
+export const TOWNS = { pokhara: [POKHARA, pokharaUrl], chitwan: [CHITWAN, chitwanUrl] };
 
 /** A whole town from its map. It has the same parts as the district of Basantapur, see district.js. */
 export async function createTown(name, { size, pause, reach }) {
@@ -35,13 +38,15 @@ export async function createTown(name, { size, pause, reach }) {
   for (const lake of outlines('lake')) obstacles.addWater(lake, outlines('island'));
   // On an island stands only what we build there ourselves.
   data.houses = data.houses.filter(({ points }) => !outlines('island').some((island) => contains(island, ...points[0])));
-  const city = new City(data, { material, obstacles, toMap, toScene, reach, skip: null, monuments: plan.monuments, eateries, ground, old: null, base: plan.base, slope: plan.slope, villages: plan.villages });
+  const city = new City(data, { material, obstacles, toMap, toScene, reach, skip: null, monuments: plan.monuments, eateries, ground, old: null, base: plan.base, slope: plan.slope, villages: plan.villages, jungle: plan.jungle });
   await pause?.();
-  const root = new THREE.Group(), town = new THREE.Group(), hills = createHills(20, plan.hillColor), benches = createSpots(spots, ground);
+  const root = new THREE.Group(), town = new THREE.Group(), hills = createHills(plan.hillHeight ?? 20, plan.hillColor), benches = createSpots(spots, ground);
   town.userData.material = material;
   const [nx, nz] = [toScene(0, -1)[0] - toScene(0, 0)[0], toScene(0, -1)[1] - toScene(0, 0)[1]];
   hills.add(createPeaks(plan.peaks, Math.atan2(nx, nz)));
   const boats = plan.boats.map((boat) => ({ ...boat, kind: 'boat', ...place(boat), to: toScene(...boat.to) }));
+  const wildlife = plan.animals && new Wildlife(plan.animals.map((animal) => ({ ...animal, ...place(animal), turn: ((animal.turn + plan.stall.turn) * Math.PI) / 180 })), { ground, obstacles });
+  if (wildlife) root.add(wildlife.root);
   const keepers = new Keepers(eateries.map(({ shop }) => shop)), meals = createMeals(), sign = createHomeSign();
   root.add(town, hills, benches.root, city.root, createRings(eateries.map(({ x, z }) => [x, z]), 0xff8f4a), createRings(boats.map(({ x, z }) => [x, z]), 0x4aa8ff, ground), keepers.root, ...Object.values(meals), sign);
   const life = new StreetLife({ vehicles: [], passersby: BASANTAPUR_PASSERSBY, riding: [], walking: [], guests: CITY_VEHICLES });
@@ -49,7 +54,7 @@ export async function createTown(name, { size, pause, reach }) {
   life.walking = new CityFlow(city, life.walkers, { most: 9, aside: (width) => (width > 7 ? width / 2 + 0.45 : width * 0.3) });
   life.follow = (x, z, turn) => { for (const flow of [life.traffic, life.walking]) flow.follow(x, z, turn); };
   return {
-    name, toScene, toMap, root, town, hills, city, ground, obstacles, meals, keepers, sign, life, boats, shops: [], square: [], rings: benches.rings,
+    name, toScene, toMap, root, town, hills, city, ground, obstacles, meals, keepers, sign, life, boats, wildlife, shops: [], square: [], rings: benches.rings,
     home: { kind: 'home', x: 0, z: 0, turn: 0 },
     landmarks: plan.landmarks.map((each) => ({ kind: 'sight', id: each.id, ...place(each) })),
     sights: plan.quarters.map(({ id, x, y, reach: wide }) => ({ name: t(`quarter.${id}`), at: toScene(x, y), reach: wide })),

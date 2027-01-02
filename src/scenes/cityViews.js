@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { box, createRidge, createTree, flatBox, lit } from './streetParts.js';
 import { seededRandom } from './textures.js';
 import { Builder } from './vehicles.js';
+import { deer, rhino } from './animals.js';
 
 /** The views behind the stalls outside Kathmandu. Both are our own design, inspired by the places and not copies of them. */
 const flat = (color) => new THREE.MeshBasicMaterial({ color, fog: false });
@@ -24,27 +25,6 @@ const waves = (z, height, seed, rough, color) => {
   for (let x = -44; x <= 44; x += 1) points.push([x, height + Math.sin(x * 0.21 + seed) * 0.5 + Math.sin(x * 0.9 + seed) * rough + Math.sin(x * 2.3 + seed * 2) * rough * 0.7]);
   return createRidge([...points, [44, 0]], z, flat(color));
 };
-
-function rhino() {
-  const b = new Builder(), skin = 0x85817c, dark = 0x6f6b67;
-  b.ball(0.62, skin, 0, 0.98, 0, [1.5, 0.86, 0.9]).ball(0.5, skin, 0.62, 1.02, 0, [1, 0.98, 0.95]).ball(0.5, skin, -0.62, 1, 0, [1, 1, 0.98]);
-  b.ball(0.3, skin, 1.18, 0.86, 0, [1.35, 0.85, 0.78]).ball(0.19, dark, 1.52, 0.72, 0, [1.1, 0.85, 0.95]);
-  b.add(new THREE.ConeGeometry(0.075, 0.3, 14).rotateZ(-0.2), 0x4d4843, 1.6, 0.95, 0);
-  for (const z of [-0.17, 0.17]) b.ball(0.085, dark, 0.98, 1.17, z, [0.6, 1.2, 0.5]).ball(0.022, 0x1d1a18, 1.34, 0.93, z * 1.25);
-  for (const x of [-0.68, 0.6]) for (const z of [-0.27, 0.27]) b.add(new THREE.CylinderGeometry(0.17, 0.15, 0.72, 16), skin, x, 0.36, z).add(new THREE.CylinderGeometry(0.165, 0.17, 0.08, 16), dark, x, 0.04, z);
-  // Folds of the skin that look like plates.
-  for (const [x, size] of [[0.33, 0.56], [-0.3, 0.56]]) b.add(new THREE.TorusGeometry(size, 0.035, 10, 30).rotateY(Math.PI / 2).scale(1, 0.95, 0.94), dark, x, 0.99, 0);
-  return b.bar(v(-1.08, 1.2, 0), v(-1.17, 0.8, 0), 0.03, dark);
-}
-
-function deer() {
-  const b = new Builder(), coat = 0xb0703c, light = 0xe9d8bd;
-  b.ball(0.24, coat, 0, 0.74, 0, [1.6, 0.9, 0.8]).bar(v(0.3, 0.8, 0), v(0.46, 1.12, 0), 0.075, coat).ball(0.1, coat, 0.52, 1.18, 0, [1.4, 0.85, 0.8]).ball(0.045, 0x3a2a20, 0.66, 1.16, 0);
-  for (const z of [-0.08, 0.08]) b.ball(0.05, coat, 0.44, 1.27, z, [0.5, 1.3, 0.6]);
-  for (const x of [-0.26, 0.24]) for (const z of [-0.09, 0.09]) b.bar(v(x, 0.62, z), v(x, 0.05, z), 0.032, coat);
-  for (let i = 0; i < 14; i++) b.ball(0.018, light, -0.3 + (i % 7) * 0.09, 0.8 + (i > 6 ? 0.07 : 0), (i % 2 ? 1 : -1) * 0.19);
-  return b.ball(0.06, light, -0.38, 0.78, 0);
-}
 
 /** Half earth, half grass: a house as in the villages of the Tharu, with patterns of our own on the wall. */
 function mudHouse(width, seed) {

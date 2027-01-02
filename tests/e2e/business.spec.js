@@ -93,7 +93,8 @@ test('a stall in Chitwan is bought, and one travels from there to Namche', async
     await expect(page.locator('.summary-travel button')).toHaveCount(3);
     await page.locator('.summary-travel').getByRole('button', { name: city }).click();
     await shot(page, `cities-travel-${city}`);
-    await expect(page.getByRole('button', { name: 'Go out and relax' })).toBeHidden();
+    // Chitwan has a town to walk through, Namche not yet.
+    await expect(page.getByRole('button', { name: 'Go out and relax' })).toBeVisible({ visible: city === 'Chitwan' });
     await page.getByRole('button', { name: `Start day ${day}, ${city}` }).click();
     await waitForOrder(page);
     await shot(page, city.toLowerCase());

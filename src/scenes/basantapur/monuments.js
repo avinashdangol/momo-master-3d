@@ -121,7 +121,7 @@ function lakeTemple(shaper, place, { size }) {
   buildTemple(shaper, place, { steps: [[size * 1.3, 0.35], [size * 1.1, 0.7]], body: size * 0.6, roofs: [[size * 1.12, 3.5, 5.3], [size * 0.66, 6.2, 8.4]], stairs: 'south' });
 }
 
-const PAINTS = [[0.16, 0.42, 0.7], [0.78, 0.2, 0.14], [0.92, 0.7, 0.14], [0.16, 0.52, 0.34], [0.9, 0.9, 0.86], [0.84, 0.42, 0.14]];
+const PAINTS = [[0.16, 0.42, 0.7], [0.78, 0.2, 0.14], [0.92, 0.7, 0.14], [0.16, 0.52, 0.34], [0.9, 0.9, 0.86], [0.84, 0.42, 0.14], [0.3, 0.19, 0.11]];
 /** A painted wooden boat as they wait at the landings of Phewa Lake. */
 function boat(shaper, { x, z }, { size, turn, color }) {
   const frame = frameAt(x, z, (turn * Math.PI) / 180), paint = tint(...PAINTS[color % PAINTS.length]), half = size / 2, rim = [];
@@ -134,9 +134,21 @@ function boat(shaper, { x, z }, { size, turn, color }) {
   for (const at of [-0.5, 0, 0.5]) shaper.box(frame, at * half, 0.3, 0, 0.26, 0.05, 1.2, 'wood', { faces: 'fklrt', tint: tint(1.2) });
 }
 
-const BUILDERS = { tower, stupa, shikhara, pond_temple: pondTemple, pagoda, lake_temple: lakeTemple, boat };
+/** A wooden tower from which one looks for animals, with a roof of grass. */
+function watchtower(shaper, { x, z, turn }, { size }) {
+  const frame = frameAt(x, z, turn), half = size / 2 - 0.25, sides = { faces: 'fklrt' };
+  for (const a of [-half, half]) for (const b of [-half, half]) shaper.box(frame, a, 0, b, 0.26, 7.6, 0.26, 'wood', { faces: 'fklr' });
+  for (const y of [1.8, 3.6]) for (const s of [-half, half]) { shaper.box(frame, 0, y, s, size - 0.5, 0.14, 0.14, 'wood', sides); shaper.box(frame, s, y, 0, 0.14, 0.14, size - 0.5, 'wood', sides); }
+  shaper.box(frame, 0, 5, 0, size + 0.5, 0.2, size + 0.5, 'wood', { faces: 'fklrtb' });
+  for (const s of [-half, half]) for (const y of [5.6, 6.1]) { shaper.box(frame, 0, y, s, size, 0.1, 0.1, 'wood', sides); shaper.box(frame, s, y, 0, 0.1, 0.1, size, 'wood', sides); }
+  shaper.round(frameAt(x, z, turn + Math.PI / 4), 0, 0, [[size * 0.86, 7.4], [size * 0.46, 8.6], [0.05, 9.7]], 4, 'plain', tint(0.55, 0.43, 0.24));
+  for (let i = 0; i < 12; i++) shaper.box(frame, half + 0.3, 0.35 + i * 0.4, 0, 0.1, 0.09, 0.8, 'wood', sides);
+  for (const s of [-0.42, 0.42]) shaper.box(frame, half + 0.3, 0, s, 0.1, 5.2, 0.1, 'wood', { faces: 'fklr' });
+}
+
+const BUILDERS = { watchtower, tower, stupa, shikhara, pond_temple: pondTemple, pagoda, lake_temple: lakeTemple, boat };
 export function buildMonument(shaper, place, design) {
   BUILDERS[design.kind](shaper, place, design);
 }
 /** How far from its middle one cannot walk. */
-export const closedAround = ({ kind, size }) => ({ tower: size * 1.05, stupa: size * 0.56, shikhara: size * 0.5, pond_temple: size, pagoda: size * 0.52, lake_temple: size * 0.68, boat: 0 })[kind];
+export const closedAround = ({ kind, size }) => ({ tower: size * 1.05, stupa: size * 0.56, shikhara: size * 0.5, pond_temple: size, pagoda: size * 0.52, lake_temple: size * 0.68, watchtower: size * 0.6, boat: 0 })[kind];

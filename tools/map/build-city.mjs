@@ -86,6 +86,7 @@ for (const element of elements) {
   }
   const { tags = {} } = element, geometry = outer(element);
   if (!geometry) continue;
+  if (tags.highway === 'track' && city.tracks) tags.highway = city.tracks;
   const label = tags['name:en'] ?? tags.name ?? '', closed = geometry.length > 3 && geometry[0].lat === geometry.at(-1).lat && geometry[0].lon === geometry.at(-1).lon;
   if (tags.building && closed) {
     const points = ring(geometry, 0.35), at = middleOf(points);

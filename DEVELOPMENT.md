@@ -5,7 +5,7 @@
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
 - **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and more stalls in Pokhara, Chitwan and Namche, at the roadside or in Basantapur with walks, rides and rests in the town. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** Chitwan and Namche from OpenStreetMap, more details in Basantapur, a link to the real square, then balancing after real play.
+- **Next milestone:** Namche from OpenStreetMap, more details in Basantapur, a link to the real square, then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -436,3 +436,16 @@ The project owner asked for more cities. Chitwan (Rs. 12,000) and Namche (Rs. 20
 | `npm test` | 204 of 204 passed |
 | Browser tests | 42 of 43 in one run. The one that failed found graphics messages that come when a place is left while the browser still prepares its shaders. The old place is now cleared after that. Then the 24 tests that change places or stalls passed, and the two Pokhara tests three times each; the other 17 were not run again |
 | Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Barahi Ghat 30 pictures a second, hotels 18, pagoda hill 25, Lakeside Road only 9 to 15. In the same minutes the square of Kathmandu had 10 instead of its usual 24 to 36, so this PC was busy. No real phone was used |
+
+## 2027-01-02: Chitwan from OpenStreetMap, and faster roads
+
+- **Map:** `build-city.mjs chitwan <download>` writes `src/assets/chitwan.city.gz` (39 KB). The rivers are so wide that the map has their shores, so they work like the lake of Pokhara. Jungle tracks are for walking only.
+- **Jungle:** `data/chitwan.js` says where it grows, `City.js` plants it block by block. `scenes/animals.js` has the shapes, `basantapur/wildlife.js` lets them breathe and the deer run.
+- **Speed:** the stall with its 70 parts was drawn in every town, however far away. Further than 150 metres it is hidden now.
+
+| Check | Result |
+|---|---|
+| `npm test` | 209 of 209 passed |
+| Browser tests | 43 of 44 in one run. The first one ran out of time while a measurement was still using the PC, and passed alone |
+| Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Lakeside Road in Pokhara 50 pictures a second instead of 9 to 15. Chitwan: river 23, street 41, in the jungle most pictures after 26 ms, with pauses of up to 3 seconds. This PC had only 0.5 GB of memory free, so the pauses need another measurement. No real phone was used |
+| Long trips | After 16 jumps across Pokhara the number of shapes and the memory stay level |
