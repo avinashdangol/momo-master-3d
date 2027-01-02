@@ -147,7 +147,8 @@ test.describe('on a phone held sideways', () => {
     const fingers = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
     await fingers('touchStart', middle);
     await fingers('touchMove', { ...middle, x: middle.x + 60 });
-    await expect.poll(async () => looked - await yaw(), { timeout: 20_000 }).toBeGreaterThan(0.3);
+    // Away from the tables. In other directions something stands in the way after four metres.
+    await expect.poll(async () => looked - await yaw(), { timeout: 20_000 }).toBeGreaterThan(1.5);
     await fingers('touchEnd');
     let start = await owner(page);
     await hold(page, touch, 'Go forward', () => expect.poll(async () => distance(start, await owner(page)), { timeout: 20_000 }).toBeGreaterThan(3));

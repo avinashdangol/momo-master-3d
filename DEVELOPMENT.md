@@ -5,7 +5,7 @@
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
 - **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and more stalls in Pokhara, Chitwan and Namche, at the roadside or in Basantapur with walks, rides and rests in the town. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** Namche from OpenStreetMap, more details in Basantapur, a link to the real square, then balancing after real play.
+- **Next milestone:** more details in Basantapur, a link to the real square, then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -447,5 +447,19 @@ The project owner asked for more cities. Chitwan (Rs. 12,000) and Namche (Rs. 20
 |---|---|
 | `npm test` | 209 of 209 passed |
 | Browser tests | 43 of 44 in one run. The first one ran out of time while a measurement was still using the PC, and passed alone |
-| Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Lakeside Road in Pokhara 50 pictures a second instead of 9 to 15. Chitwan: river 23, street 41, in the jungle most pictures after 26 ms, with pauses of up to 3 seconds. This PC had only 0.5 GB of memory free, so the pauses need another measurement. No real phone was used |
+| Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Lakeside Road in Pokhara 50 pictures a second instead of 9 to 15. Chitwan: river 23, street 41, in the jungle pauses of up to 3 seconds. This PC had only 0.5 GB of memory free then. Measured again with more free memory: river 43, jungle 45, street 49, longest pause in the jungle 0.1 seconds. No real phone was used |
 | Long trips | After 16 jumps across Pokhara the number of shapes and the memory stay level |
+
+## 2027-01-02: Namche from OpenStreetMap, on its real slope
+
+- **Map:** `build-city.mjs namche <download>` writes `src/assets/namche.city.gz` (11 KB), `build-heights.mjs namche <tiles>` writes `src/assets/namche.heights.gz` (15 KB).
+- **Slope:** `world/Slope.js` gives the height of every place in flat triangles of 5 metres, and makes level places for the stall, the benches and the food stalls. Zero is the height of the stall. `City.js` puts houses, trails and trees on it, and the camera looks along the slope.
+- **Village:** `alpine` in the plan asks for lodges with stone walls and metal roofs, pines and dry grass. `gompas` marks monasteries. Yaks with a `trail` walk up and down together.
+- **On foot:** `onFoot` in the plan hides the vehicles.
+
+| Check | Result |
+|---|---|
+| `npm test` | 214 of 214 passed |
+| Measured heights against the map | Museum 3,516 m (map 3,517), heritage center 3,553 m (3,563), Sagarmatha Next 3,764 m (3,775), a view point at 3,885 m is 45 metres too low |
+| Browser tests | 44 of 45 in one run. The joystick test failed once: it could turn the player towards something that stands four metres away. It turns further now |
+| Imitated phone, 844 x 390, processor slowed down 4 times | Bazaar 38 to 50 pictures a second, once 17 right after a build. No real phone was used |

@@ -202,7 +202,7 @@ export class WalkPanel {
     this.act.hidden = !action;
     if (action) write(this.act, action);
     write(this.rideButton, t(this.riding ? 'ride.off' : 'ride.choose'));
-    this.rideButton.hidden = mode === 'sit';
+    this.rideButton.hidden = mode === 'sit' || this.onFoot;
     write(this.back, t(evening ? 'walk.home' : 'walk.back'));
     write(this.place, place ?? '');
     this.place.hidden = !place;

@@ -15,15 +15,18 @@ export const AROUND_THE_STALL = [
   rectangle(-5.7, -3.3, 0.6, 0.6), rectangle(3.9, -3.2, 0.6, 0.6),
 ].map((points) => ({ points, height: 1 }));
 
+/** A packed file. Some servers unpack it on the way. */
+export async function loadFile(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`The file answered ${response.status}`);
+  const file = await response.arrayBuffer(), [first, second] = new Uint8Array(file, 0, 2);
+  return first === 0x1f && second === 0x8b ? new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : file;
+}
+
 /** The houses, roads and waters of a city. Null when they could not be loaded. */
 export async function loadCity(url, toScene) {
   try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`The city answered ${response.status}`);
-    let file = await response.arrayBuffer();
-    const [first, second] = new Uint8Array(file, 0, 2);
-    if (first === 0x1f && second === 0x8b) file = await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    return readCity(file, toScene);
+    return readCity(await loadFile(url), toScene);
   } catch (error) {
     console.warn(error);
     return null;
@@ -37,12 +40,12 @@ export function limitsOf({ limits }) {
 }
 
 /** The hills around the valley, far behind the roofs. Their colour follows the haze. */
-export function createHills(base = 34, tint = null) {
+export function createHills(base = 34, tint = null, depth = 2) {
   const points = [], index = [], steps = 90;
   for (let i = 0; i <= steps; i++) {
     const angle = (i / steps) * Math.PI * 2, x = Math.sin(angle) * 330, z = Math.cos(angle) * 330;
     const height = base + (Math.sin(angle * 3 + 1) * 12 + Math.sin(angle * 7) * 7 + Math.sin(angle * 17) * 3) * (base / 34);
-    points.push(x, -2, z, x, height, z);
+    points.push(x, -depth, z, x, height, z);
     if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
   const geometry = new THREE.BufferGeometry();

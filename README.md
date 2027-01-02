@@ -27,6 +27,7 @@ A stylized 3D cooking game set at a Kathmandu momo stall, built with Three.js, J
 - **All of old Kathmandu:** around the square stands the real city from OpenStreetMap, 22,600 houses from Swayambhu to Dharahara and Rani Pokhari. On a break or after closing, go wherever you like on foot or by scooter. A map shows the way.
 - **Pokhara at the lake:** take a break or go out after closing in Pokhara. Walk along Phewa Lake and Lakeside Road on the real map, take a boat to Tal Barahi, climb to the World Peace Pagoda, and have tea with the snow mountains in view.
 - **Chitwan at the river:** take a canoe from Sauraha over the East Rapti into the jungle. Rhinos, elephants and gharials live there, and deer run away when you come too near.
+- **Namche on its mountain:** walk up and down the real slope, between lodges with blue, green and red roofs. Yaks carry loads along the steps, and snow mountains stand all around. No road leads there, so everybody walks.
 - **Food:** dal bhat, tea, chatpate and pani puri at 14 stalls in the city. After a good meal the next guests tip more.
 - **Home:** choose your house on the map, go home after closing, go inside and sleep until the next day. The button for the next day is still there.
 - **Music:** Newar drums, cymbals and a flute near Kal Bhairab and the temples, and a slow "Om Mani Padme Hum" at the stupa of Swayambhu. The nearer, the louder.
@@ -134,7 +135,7 @@ tests/
   e2e/       Browser tests (Playwright)
 tools/people/  Sculpts the customers' bodies
 tools/map/     Turns OpenStreetMap data into src/assets/basantapur.json, and shows the town without the game
-               build-city.mjs makes the map of the wide cities, src/assets/kathmandu.city.gz, pokhara.city.gz and chitwan.city.gz
+               build-city.mjs makes the map of the wide cities, src/assets/kathmandu.city.gz, pokhara.city.gz, chitwan.city.gz and namche.city.gz
 docs/        Testing notes and known issues
 ```
 

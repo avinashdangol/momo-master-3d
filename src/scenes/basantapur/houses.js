@@ -99,12 +99,14 @@ function buildAwning(shaper, frame, x, y, width, random) {
 }
 
 /** Two slopes of clay tiles with wide eaves, held up by slanted struts. */
-export function buildGable(shaper, { x, z, turn, long, short }, eaves, { look, color, old = true, base = 0 }) {
-  const frame = frameAt(x, z, turn, base), out = old ? 0.85 : 0.5, side = 0.35;
+export function buildGable(shaper, { x, z, turn, long, short }, eaves, { look, color, old = true, base = 0, roof = ['roof', tint(1)] }) {
+  const [tile, paint] = roof, frame = frameAt(x, z, turn, base), out = old ? 0.85 : 0.5, side = 0.35;
   const half = short / 2, rise = half * 0.62 + 0.25, l = long / 2 + side, drop = (out / half) * rise, top = eaves + rise;
   for (const way of [1, -1]) {
     const f = frameAt(x, z, turn + (way < 0 ? Math.PI : 0), base), q = (px, py, pz) => point(f, px, py, pz);
-    shaper.quad([q(-l, eaves - drop, half + out), q(l, eaves - drop, half + out), q(l, top, 0), q(-l, top, 0)], 'roof', tint(1), null, tint(0.94));
+    shaper.quad([q(-l, eaves - drop, half + out), q(l, eaves - drop, half + out), q(l, top, 0), q(-l, top, 0)], tile, paint, null, paint.map((value) => value * 0.94));
+    // From below, as on a steep slope, one sees the boards under the roof.
+    if (tile === 'plain') shaper.quad([q(l, eaves - drop - 0.02, half + out), q(-l, eaves - drop - 0.02, half + out), q(-l, top - 0.02, 0), q(l, top - 0.02, 0)], 'wood', tint(0.6));
     shaper.quad([q(-l, eaves - drop - 0.14, half + out), q(l, eaves - drop - 0.14, half + out), q(l, eaves - drop, half + out), q(-l, eaves - drop, half + out)], 'wood');
     shaper.quad([q(-l, eaves - 0.14, half), q(l, eaves - 0.14, half), q(l, eaves - drop - 0.14, half + out), q(-l, eaves - drop - 0.14, half + out)], 'wood', tint(0.55));
     if (old) for (let sx = -long / 2 + 0.5; sx < long / 2; sx += 1.9) shaper.bar(f, [sx, eaves - 1.15, half + 0.04], [sx, eaves - drop - 0.1, half + out * 0.86], 0.11, 'wood', tint(1.15));
@@ -116,7 +118,7 @@ export function buildGable(shaper, { x, z, turn, long, short }, eaves, { look, c
     shaper.quad([g(-far, low - 0.16, side), g(0, top - 0.16, side), g(0, top + 0.02, side), g(-far, low + 0.02, side)], 'wood', tint(1.1));
     shaper.quad([g(0, top - 0.16, side), g(far, low - 0.16, side), g(far, low + 0.02, side), g(0, top + 0.02, side)], 'wood', tint(1.1));
   }
-  shaper.box(frame, 0, top - 0.06, 0, long + side * 2, 0.16, 0.26, 'roof', { faces: 'fkt', tint: tint(0.8) });
+  shaper.box(frame, 0, top - 0.06, 0, long + side * 2, 0.16, 0.26, tile, { faces: 'fkt', tint: paint.map((value) => value * 0.8) });
 }
 
 /** A roof that slopes up from every wall to a flat part in the middle. Fits any outline. */

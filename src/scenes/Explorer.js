@@ -193,7 +193,7 @@ export class Explorer {
   /** `wish` is what the player wants: right, ahead, turn and run. `people` are those one must not run over. */
   update(delta, wish, people) {
     this.time += delta;
-    for (const [id, ride] of Object.entries(this.rides)) ride.visible = id === this.ride;
+    for (const [id, ride] of Object.entries(this.rides)) ride.visible = id === this.ride && !this.onFoot;
     this.helmet.visible = this.mode === 'ride' && Boolean(RIDES[this.ride].helmet);
     if (this.cap) this.cap.visible = !this.helmet.visible;
     if (this.mode === 'ride') this.#rideOn(delta, wish, people);
@@ -252,10 +252,16 @@ export class Explorer {
 
   /** Where the camera is when it looks from this far away. */
   #behind({ x, z }, yaw, far) {
-    const flat = Math.cos(this.pitch) * far;
+    const flat = Math.cos(this.pitch) * far, slope = this.ground.steep ? this.#slope(x, z, yaw) : 0;
     this.target.set(x, { walk: LOOK.height, ride: RIDING.height, sit: 1.05 }[this.mode] + this.ground.height(x, z), z);
     const cx = x - Math.sin(yaw) * flat, cz = z - Math.cos(yaw) * flat;
-    return this.goal.set(cx, Math.max(0.25 + this.ground.height(cx, cz), this.target.y + Math.sin(this.pitch) * far), cz);
+    return this.goal.set(cx, Math.max(0.25 + this.ground.height(cx, cz), this.target.y + Math.sin(this.pitch - slope) * far), cz);
+  }
+
+  /** On a mountain the camera looks along the slope: up when it rises ahead, and down when it falls. */
+  #slope(x, z, yaw) {
+    const ahead = (metres) => this.ground.height(x + Math.sin(yaw) * metres, z + Math.cos(yaw) * metres);
+    return THREE.MathUtils.clamp(Math.atan2(ahead(9) - ahead(-3), 12) * 0.6, -0.25, 0.4);
   }
 
   /** How far away the camera can stand before a wall is in the way. */

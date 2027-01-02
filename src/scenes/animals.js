@@ -48,7 +48,19 @@ function gharial() {
   return b;
 }
 
-const SHAPES = { rhino, deer, elephant, gharial }, geometries = {};
+/** With a load on both sides, as they carry everything up to Namche. */
+export function yak(load) {
+  const b = new Builder(), coat = 0x2f2622, light = 0x4a3c34;
+  b.ball(0.5, coat, 0, 0.95, 0, [1.55, 0.85, 0.85]).ball(0.4, coat, 0.48, 1.15, 0, [1, 0.95, 0.9]).ball(0.22, coat, 1.02, 0.95, 0, [1.3, 0.95, 0.9]).ball(0.13, 0x9b8a7c, 1.25, 0.86, 0, [0.9, 0.85, 1]);
+  // Long hair hangs down at the sides.
+  for (let i = 0; i < 11; i++) for (const z of [-1, 1]) b.add(new THREE.ConeGeometry(0.11, 0.62, 8).rotateX(Math.PI), i % 2 ? coat : light, -0.68 + i * 0.13, 0.62, z * 0.34);
+  for (const x of [-0.5, 0.5]) for (const z of [-0.2, 0.2]) b.add(new THREE.CylinderGeometry(0.09, 0.075, 0.5, 12), coat, x, 0.25, z);
+  for (const z of [-1, 1]) b.bar(v(1, 1.12, z * 0.14), v(1.02, 1.2, z * 0.36), 0.032, 0xd9ccb4).bar(v(1.02, 1.2, z * 0.36), v(1.08, 1.42, z * 0.4), 0.022, 0xd9ccb4).ball(0.022, 0x0f0c0b, 1.17, 1.03, z * 0.17).ball(0.03, load, 0.9, 1.1, z * 0.2);
+  b.ball(0.16, light, -0.85, 0.75, 0, [0.7, 1.9, 0.7]);
+  return b.box(0.62, 0.07, 0.95, 0xb5342b, 0, 1.4, 0).box(0.55, 0.42, 0.3, load, 0, 1.2, 0.52).box(0.55, 0.42, 0.3, load, 0, 1.2, -0.52).box(0.45, 0.24, 0.6, 0xd9b36a, 0, 1.54, 0);
+}
+
+const SHAPES = { rhino, deer, elephant, gharial, yak: () => yak(0xb5522b) }, geometries = {};
 let material = null;
 export function createAnimal(kind) {
   material ??= lit({ vertexColors: true });

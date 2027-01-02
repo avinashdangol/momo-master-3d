@@ -19,7 +19,8 @@ export function shopPlaces(market) {
 
 /** The people behind the market stalls. */
 export class Keepers {
-  constructor(shops) {
+  constructor(shops, ground = null) {
+    this.ground = ground;
     this.root = new THREE.Group();
     this.time = 0;
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
@@ -30,7 +31,7 @@ export class Keepers {
   #create(entry) {
     const { who, dress } = entry.shop.keeper, { behind, turn } = entry.shop;
     const person = (entry.person = new Person({ type: { accessory: null }, look: wear(dressUp(CHARACTERS.find(({ name }) => name === who)), dress) }));
-    person.root.position.set(behind.x, 0, behind.z);
+    person.root.position.set(behind.x, this.ground?.height(behind.x, behind.z) ?? 0, behind.z);
     person.root.rotation.y = turn;
     person.setSimple(true);
     this.root.add(person.root);

@@ -5,6 +5,7 @@ import { centre, contains, facingOut, Grid, grow, normal, toLine, wrap } from '.
 import { seededRandom } from '../textures.js';
 import { buildGable, planHouse } from './houses.js';
 import { Ground } from '../../world/Ground.js';
+import { CELL } from '../../world/Slope.js';
 import { frameAt, Shaper, tint } from './Shaper.js';
 import { buildEatery } from './eateries.js';
 import { buildMonument, closedAround } from './monuments.js';
@@ -27,8 +28,8 @@ const key = (i, j) => `${i}:${j}`;
  */
 export class City {
   /** `toMap` turns a place in the scene into map metres. `reach` is how far one can see. */
-  constructor(data, { material, obstacles, toMap, toScene, reach = 200, skip, monuments = [], eateries = [], ground = new Ground(), old = OLD_TOWN, base = 'dust', slope = null, villages = [], jungle = [] }) {
-    Object.assign(this, { material, obstacles, toMap, toScene, reach, skip, ground, limits: data.limits, data, old, base, slope, villages, jungle });
+  constructor(data, { material, obstacles, toMap, toScene, reach = 200, skip, monuments = [], eateries = [], ground = new Ground(), old = OLD_TOWN, base = 'dust', slope = null, villages = [], jungle = [], alpine = false }) {
+    Object.assign(this, { material, obstacles, toMap, toScene, reach, skip, ground, limits: data.limits, data, old, base, slope, villages, jungle, alpine });
     /** Woods that are too large for a few single trees. They get trees block by block. */
     this.woods = data.areas.filter((area) => AREA_KINDS[area.kind] === 'green' && wrap(area.map).long > 260);
     this.root = new THREE.Group();
@@ -43,7 +44,7 @@ export class City {
       else if (!this.woods.includes(area)) this.#block(...centre(area.map)).areas.push(area);
     }
     // Large parks and ponds reach over many blocks, so they are always there.
-    this.root.add(...this.#buildAreas().children);
+    if (!ground.steep) this.root.add(...this.#buildAreas().children);
     this.monuments = monuments;
     for (const eatery of eateries) (this.#block(...eatery.map).eateries ??= []).push(eatery);
     for (const monument of monuments) this.#block(monument.x, monument.y).monument ??= [];
@@ -158,10 +159,11 @@ export class City {
     this.#close(block);
     const corner = (x, y) => { const [sx, sz] = this.toScene(x, y); return [sx, GROUND, sz]; };
     const [l, t] = [i * CHUNK, j * CHUNK], m = CHUNK / METRES[this.base];
-    const middle = corner(l + CHUNK / 2, t + CHUNK / 2), hilly = this.ground.rises(middle[0], middle[2], CHUNK), cells = hilly ? 16 : 1, cell = CHUNK / cells;
+    const middle = corner(l + CHUNK / 2, t + CHUNK / 2), hilly = this.ground.rises(middle[0], middle[2], CHUNK), cells = hilly ? CHUNK / CELL : 1, cell = CHUNK / cells;
     for (let a = 0; a < cells; a++) for (let b = 0; b < cells; b++) {
       const at = (u, v) => { const [x, , z] = corner(l + (a + u) * cell, t + (b + v) * cell); return [x, GROUND + this.ground.height(x, z), z]; };
       const wild = hilly && this.ground.height(...[0, 2].map((k) => at(0.5, 0.5)[k])) > 0.5, place = (u, v) => [((a + u) / cells) * m, ((b + v) / cells) * m];
+      if (this.ground.steep) { this.#meadow(shaper, [at(0, 1), at(1, 1), at(1, 0), at(0, 0)], [place(0, 0), place(1, 0), place(1, 1), place(0, 1)]); continue; }
       shaper.quad([at(0, 1), at(1, 1), at(1, 0), at(0, 0)], wild && this.slope ? this.slope : wild && Math.abs(at(0, 0)[1] - at(1, 1)[1]) > 0.3 ? 'grass' : wild ? 'stone' : this.base, tint(1), [place(0, 0), place(1, 0), place(1, 1), place(0, 1)]);
     }
     for (const piece of block.water) strip(shaper, piece, RIVER * 2, GROUND + 0.02, 'water');
@@ -173,8 +175,11 @@ export class City {
     }
     for (const house of block.houses) {
       // On a slope a house stands on its lowest corner.
-      if (hilly) shaper.lift = Math.min(...house.points.map(([x, z]) => this.ground.height(x, z)));
-      this.#house(shaper, house);
+      const under = hilly ? house.points.map(([x, z]) => this.ground.height(x, z)) : [0], lowest = Math.min(...under);
+      // On a steep slope it is half cut into the ground, with a stone wall below on the other side.
+      const wall = this.alpine ? (Math.max(...under) - lowest) * 0.5 : 0;
+      shaper.lift = lowest + wall;
+      if (this.alpine) this.#lodge(shaper, house, wall + 0.4); else this.#house(shaper, house);
     }
     for (const monument of block.monument ?? []) {
       const [x, z] = this.toScene(monument.x, monument.y), [nx, nz] = this.toScene(monument.x + 1, monument.y);
@@ -182,7 +187,8 @@ export class City {
       buildMonument(shaper, { x, z, turn: Math.atan2(nz - z, nx - x) }, monument);
     }
     shaper.lift = 0;
-    for (const eatery of block.eateries ?? []) buildEatery(shaper, eatery);
+    for (const eatery of block.eateries ?? []) { shaper.lift = this.ground.height(eatery.x, eatery.z); buildEatery(shaper, eatery); }
+    shaper.lift = 0;
     const wild = (map) => contains(map, l + CHUNK / 2, t + CHUNK / 2) || [[0, 0], [CHUNK, 0], [CHUNK, CHUNK], [0, CHUNK]].some(([x, y]) => contains(map, l + x, t + y));
     if (this.jungle.some(wild)) this.#jungle(shaper, l, t);
     if (hilly || this.woods.some(({ map }) => contains(map, l + CHUNK / 2, t + CHUNK / 2) || map.some(([x, y]) => x > l && x < l + CHUNK && y > t && y < t + CHUNK))) this.#forest(shaper, l, t, hilly);
@@ -234,6 +240,39 @@ export class City {
     }
   }
 
+  /** Dry grass of the mountains, with earth and rock where it is steep. */
+  #meadow(shaper, corners, places) {
+    const heights = corners.map(([, y]) => y), steep = (Math.max(...heights) - Math.min(...heights)) / CELL, [x, , z] = corners[0], odd = Math.sin(x * 0.31 + z * 0.17) * 0.06 + Math.sin(x * 1.7 + z * 2.3) * 0.03;
+    const rock = Math.max(0, Math.min(1, (steep - 0.62) / 0.35));
+    shaper.quad(corners, rock > 0.6 ? 'dust' : 'grass', rock > 0.6 ? tint(0.8 + odd, 0.78 + odd, 0.74 + odd) : tint(1.6 + odd + rock * 0.2, 1 + odd - rock * 0.1, 0.85 + odd), places);
+  }
+
+  /** A Sherpa house or a lodge: walls of stone or painted white, colourful windows, and a roof of blue, green or red metal. */
+  #lodge(shaper, house, below) {
+    const random = seededRandom(house.index * 7 + 3), monastery = house.kind === 1;
+    random();
+    const floors = monastery ? 2 : house.floors || 2 + Math.floor(random() * 1.5), plan = planHouse({ id: house.index + 11, levels: floors, points: house.points }), points = facingOut(house.points), { around } = plan;
+    const stones = monastery || random() < 0.4, color = monastery ? tint(0.98, 0.96, 0.92) : [[0.78, 0.76, 0.72], [0.96, 0.94, 0.88], [0.7, 0.68, 0.64], [0.93, 0.88, 0.74], [0.86, 0.9, 0.92]][Math.floor(random() * 5)], low = color.map((value) => value * 0.66);
+    const eaves = FLOORS.ground + (floors - 1) * FLOORS.upper, pitched = around.filled > 0.75 && around.short < 18, top = pitched ? eaves : eaves + 0.5;
+    points.forEach(([ax, az], i) => {
+      const [bx, bz] = points[(i + 1) % points.length], length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.3) return;
+      const wall = (from, to) => [[ax, from, az], [bx, from, bz], [bx, to, bz], [ax, to, az]];
+      shaper.quad(wall(-below, GROUND), 'stone', tint(0.8));
+      if (length < 1.5) return shaper.quad(wall(GROUND, top), stones ? 'stone' : 'plaster', color, null, low);
+      const bays = Math.max(1, Math.round(length / BAY)), shift = Math.floor(random() * 4), near = this.nearestWay((ax + bx) / 2, (az + bz) / 2), shops = !monastery && near && near.far < 6 && random() < 0.7;
+      const across = (count) => [[0, 0], [count, 0], [count, 1], [0, 1]].map(([u, v]) => [u + shift / (shops ? 4 : 2), v]);
+      shaper.quad(wall(GROUND, FLOORS.ground), shops ? 'shopFront' : 'newFront', shops ? tint(1) : color, across(bays / (shops ? 4 : 2)), shops ? tint(0.85) : low);
+      shaper.quad(wall(FLOORS.ground, eaves), 'newFront', color, across(bays / 2).map(([u, v]) => [u, v * (floors - 1)]));
+      // The dark red band below the roof of a monastery.
+      if (monastery) for (const [out, from, to, paint] of [[0.06, eaves - 0.75, eaves, tint(0.42, 0.1, 0.09)], [0.1, eaves - 0.86, eaves - 0.74, tint(0.95, 0.72, 0.2)]]) { const [nx, nz] = normal(ax, az, bx, bz).map((value) => value * out); shaper.quad(wall(from, to).map(([x, y, z]) => [x + nx, y, z + nz]), 'plain', paint); }
+      if (!pitched) shaper.quad(wall(eaves, top), 'plaster', color);
+    });
+    const paint = monastery ? tint(0.78, 0.56, 0.16) : [[0.16, 0.4, 0.68], [0.16, 0.4, 0.68], [0.18, 0.5, 0.36], [0.66, 0.2, 0.15], [0.42, 0.46, 0.5]][Math.floor(random() * 5)];
+    if (pitched) buildGable(shaper, around, eaves, { look: 'plaster', color, old: false, roof: ['plain', paint] });
+    else shaper.floor(points, [], eaves + 0.05, 'stone', tint(0.8));
+  }
+
   /** A small temple with two roofs, as they stand at many corners. Our own design on the real place. */
   #temple(shaper, { x, z, turn, short }) {
     const w = Math.min(short, 9);
@@ -250,7 +289,9 @@ export class City {
     for (let i = 0; i < Math.min(70, ((r - l) * (f - b)) / 150); i++) {
       const x = l + random() * (r - l), z = b + random() * (f - b);
       if (!contains(points, x, z) || !contains(inner, x, z) || this.nearestWay(x, z)?.far < 3.5) continue;
-      tree(shaper, x, z, 3.6 + random() * 3.6, random);
+      shaper.lift = this.ground.height(x, z);
+      (this.alpine ? pine : tree)(shaper, x, z, 3.6 + random() * 3.6, random);
+      shaper.lift = 0;
       this.obstacles.add([{ points: [[x - 0.25, z - 0.25], [x + 0.25, z - 0.25], [x + 0.25, z + 0.25], [x - 0.25, z + 0.25]], height: 0.5 }]);
     }
   }
@@ -280,7 +321,7 @@ export class City {
       // Nobody plants trees on the top, where the temples are.
       if (!wood && (!hilly || height < 2 || this.ground.rest(x, z) < 12) || this.obstacles.wet(x, z) || this.nearestWay(x, z)?.far < 4 || this.obstacles.near(x, z, 2)) continue;
       shaper.lift = height - 0.2;
-      tree(shaper, x, z, 5 + random() * 4, random);
+      (this.alpine ? pine : tree)(shaper, x, z, 5 + random() * 4, random);
     }
     shaper.lift = 0;
   }
@@ -338,6 +379,13 @@ export function tree(shaper, x, z, height, random, base = GROUND) {
   shaper.round(frame, 0, 0, [[0.2, base], [0.13, base + height * 0.45]], 5, 'wood', tint(1));
   shaper.round(frame, 0, 0, [[wide * 0.5, base + height * 0.34], [wide, base + height * 0.52]], 7, 'plain', tint(...color.map((value) => value * 0.62)));
   shaper.round(frame, 0, 0, [[wide, base + height * 0.52], [wide * 0.8, base + height * 0.78], [0.02, base + height]], 7, 'plain', tint(...color));
+}
+
+/** A pine or a juniper of the mountains. */
+function pine(shaper, x, z, height, random) {
+  const frame = frameAt(x, z, random() * 6), wide = height * (0.2 + random() * 0.05), shade = 0.8 + random() * 0.4, color = tint(0.16 * shade, 0.3 * shade, 0.17 * shade);
+  shaper.round(frame, 0, 0, [[0.18, GROUND], [0.12, height * 0.3]], 5, 'wood', tint(1));
+  for (const [from, to, share] of [[0.18, 0.56, 1], [0.42, 0.78, 0.76], [0.64, 1, 0.5]]) shaper.round(frame, 0, 0, [[wide * share, height * from], [wide * share * 0.1, height * to]], 7, 'plain', color);
 }
 
 /** A piece of a road or of the river. It reaches a little over its ends, so that curves have no gaps. */

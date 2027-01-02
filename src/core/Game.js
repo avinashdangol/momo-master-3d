@@ -77,10 +77,10 @@ const TARGETS = {
 
 /** Connects the rules, the 3D scene, the interface and the input. */
 /** From where to where things fade away in the distance. The river and the mountains lie in clearer air than a narrow street. */
-const SIGHT = { riverside: { from: 60, to: 190, low: true }, lakeside: { from: 70, to: 190, low: true }, street: { from: 7, to: 36 }, basantapur: { from: 45, to: 190, low: true }, chitwan: { from: 16, to: 75 }, namche: { from: 16, to: 90 } };
+const SIGHT = { highland: { from: 80, to: 200, low: true }, riverside: { from: 60, to: 190, low: true }, lakeside: { from: 70, to: 190, low: true }, street: { from: 7, to: 36 }, basantapur: { from: 45, to: 190, low: true }, chitwan: { from: 16, to: 75 }, namche: { from: 16, to: 90 } };
 
 /** The wide scenes that one can walk through, and the city each belongs to. */
-const OPEN = { basantapur: 'kathmandu', lakeside: 'pokhara', riverside: 'chitwan' };
+const OPEN = { basantapur: 'kathmandu', lakeside: 'pokhara', riverside: 'chitwan', highland: 'namche' };
 const openScene = (city) => Object.keys(OPEN).find((scene) => OPEN[scene] === city);
 
 export class Game {
@@ -872,7 +872,9 @@ export class Game {
     this.view.setFree(true);
     this.explorer.start(this.audio.settings.ride);
     this.setScreen('walking');
-    this.ui.walk.choose(true, this.audio.settings.ride);
+    // No road leads to Namche: everybody walks there.
+    this.ui.walk.onFoot = this.explorer.onFoot = Boolean(district.onFoot);
+    this.ui.walk.choose(!district.onFoot, this.audio.settings.ride);
     if (this.outing && district.city && !home.door) this.ui.showToast(t('home.none'), 5000);
   }
 
@@ -1052,7 +1054,7 @@ export class Game {
     if (boat) return ['boat.go', () => this.#sail(boat), { place: t(`quarter.${boat.id}`), price: rupees(BOAT_PRICE) }];
     const shop = explorer.nearShop(this.district.shops);
     if (shop) return ['market.talk', () => this.#enterShop(shop)];
-    if (explorer.nearRide) return ['walk.get_on', () => this.ride(explorer.ride)];
+    if (explorer.nearRide && !this.district.onFoot) return ['walk.get_on', () => this.ride(explorer.ride)];
     return null;
   }
 
@@ -1148,6 +1150,7 @@ export class Game {
     this.ui.walk.choose(false);
     this.explorer.stop();
     this.view.setFree(false);
+    this.view.effects.floor = 0;
     this.view.refreshShadows();
   }
 
@@ -1237,7 +1240,7 @@ export class Game {
       if (this.ui.map.open) return false;
       if (event.code === 'KeyB') return event.repeat || this.backToWork(), true;
       if (event.code === 'KeyE') return event.repeat || this.act(), true;
-      if (event.code === 'KeyR') return event.repeat || walk.rideButton.click(), true;
+      if (event.code === 'KeyR') return event.repeat || this.district.onFoot || walk.rideButton.click(), true;
       return this.ui.walk.key(event.code, true);
     }
     if (this.screen !== 'playing') return false;
@@ -1325,6 +1328,7 @@ export class Game {
     this.district.keepers.update(step, explorer.mode === 'sit' ? explorer.spot : mover, this.shopping, this.keeperSpeaks > 0);
     this.district.wildlife?.update(step, x, z);
     const floor = this.district.ground.height(x, z);
+    view.effects.floor = floor;
     view.shineOn(x, z, floor);
     this.#showCityAround(x, z);
     // The lamp of the stall goes along, so that nobody is in the dark in the evening.
@@ -1353,7 +1357,7 @@ export class Game {
   /** The blocks of the city come and go with the player, and the hills on the horizon stay on the horizon. */
   #showCityAround(x, z, most = 1) {
     const { city, hills } = this.district;
-    hills.position.set(x, 0, z);
+    hills.position.set(x, this.district.onFoot ? this.district.ground.height(x, z) : 0, z);
     // The stall has many small parts. Far away in the haze nobody sees them.
     this.stall.root.visible = Math.hypot(x, z) < 150;
     this.district.life.follow?.(x, z, this.view.free ? this.explorer.yaw : 0);

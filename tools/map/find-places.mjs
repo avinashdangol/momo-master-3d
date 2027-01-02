@@ -9,14 +9,17 @@ import { Obstacles } from '../../src/world/Obstacles.js';
 import { toLine } from '../../src/world/shapes.js';
 import { HILL, MONUMENTS as OF_KATHMANDU } from '../../src/data/kathmandu.js';
 import { CHITWAN } from '../../src/data/chitwan.js';
+import { NAMCHE } from '../../src/data/namche.js';
 import { POKHARA } from '../../src/data/pokhara.js';
 
-const name = process.argv[2] ?? 'kathmandu', plan = { kathmandu: { hills: [HILL], monuments: OF_KATHMANDU }, pokhara: POKHARA, chitwan: CHITWAN }[name], { hills, monuments: MONUMENTS } = plan;
+const name = process.argv[2] ?? 'kathmandu', plan = { kathmandu: { hills: [HILL], monuments: OF_KATHMANDU }, pokhara: POKHARA, chitwan: CHITWAN, namche: NAMCHE }[name], { hills, monuments: MONUMENTS } = plan;
 
 const file = gunzipSync(await readFile(new URL(`../../src/assets/${name}.city.gz`, import.meta.url)));
 const city = readCity(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)), walls = new Obstacles(city.houses.map(({ points }) => ({ points, height: 7 })));
 const ways = city.lanes.flatMap(({ kind, name, points }) => points.slice(1).map((to, i) => ({ from: points[i], to, name, wide: LANES[LANE_KINDS[kind]][0] })));
-const WANTED = { chitwan: [
+const WANTED = { namche: [
+  ['dalbhat', -160, 110], ['dalbhat', 180, 20], ['dalbhat', 290, 200], ['tea', -290, 30], ['tea', 110, -20], ['chatpate', -130, 60], ['panipuri', -90, 110],
+], chitwan: [
   ['dalbhat', -75, 60], ['dalbhat', 130, 430], ['dalbhat', 900, 100],
   ['tea', -150, 440], ['tea', -60, -300], ['chatpate', -80, 170], ['chatpate', 540, 440], ['panipuri', -60, -80],
 ], pokhara: [
@@ -30,12 +33,12 @@ const WANTED = { chitwan: [
   ['chatpate', 560, 470], ['chatpate', 760, -290], ['chatpate', -40, 180],
   ['panipuri', 585, 400], ['panipuri', 250, -130], ['panipuri', 430, 110],
 ] }[name];
-const taken = [];
+const taken = [], name_ = name;
 for (const [kind, x, y] of WANTED) {
   let best = null;
   for (const { from, to, wide, name } of ways) {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (wide < 3.5 || toLine(x, y, ...from, ...to) > 110) continue;
+    if (wide < (name_ === 'namche' ? 1.5 : 3.5) || toLine(x, y, ...from, ...to) > 110) continue;
     const ux = (to[0] - from[0]) / length, uy = (to[1] - from[1]) / length;
     for (let along = 2; along < length - 2; along += 2) for (const side of [1, -1]) {
       const off = wide / 2 + 1.9, px = from[0] + ux * along - uy * side * off, py = from[1] + uy * along + ux * side * off, far = Math.hypot(px - x, py - y);

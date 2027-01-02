@@ -21,6 +21,10 @@ export const CITIES = {
     tracks: 'path',
     lakes: [348811704, 1014516131, 543301956, 543303213, 1007974618],
   },
+  /** Namche Bazaar in its bowl on the mountain side. */
+  namche: {
+    south: 27.7975, west: 86.7035, north: 27.8125, east: 86.7235, middle: { lat: 27.8050, lon: 86.7120 },
+  },
 };
 
 /** The question for the Overpass API, https://overpass-api.de. */

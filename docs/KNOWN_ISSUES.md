@@ -15,8 +15,8 @@
 | Fog and reflections are mostly tested on one laptop with Intel UHD graphics | They switch off by themselves when the frame rate stays low |
 | Phones were only imitated on a laptop, never tested for real. Firefox and Safari were not tested | Feedback from players |
 | On a phone held upright, the page around the game turns the picture with a frame. The bars of the browser stay at the short side, and messages of the browser itself stay upright | Full screen hides the bars on Android. On iPhones, "Add to Home Screen" does |
-| The evening trip does not exist in Namche yet | Later, with surroundings of their own |
-| Chitwan and Namche are our own design, inspired by the places. They do not show real houses or the exact shape of real mountains | A person who knows the places should review them |
+| Namche: the heights were measured every 30 metres or so, so small terraces and steps are missing. At one view point they are 45 metres lower than the number on the map, in the village at most 20. The snow mountains stand roughly in their real directions, but their shape is invented | Later |
+| While one works at the stall, the views of Chitwan and Namche are our own design, inspired by the places. Real houses stand there only on a break or in the evening | A person who knows the places should review them |
 | The intro has no sound, because browsers allow sound only after the first tap | None |
 | iPhones do not vibrate, because their browser does not offer it | None |
 | Basantapur: outlines and places are real, but only 38 of 394 buildings have a height or floors on the map. The other heights, and how temples and the palace look, are our own simplified design | A person who knows the square should review it |
@@ -27,7 +27,7 @@
 | Pokhara: the map has no heights. The pagoda's hill is much lower than the real one, and the lake cannot be seen from the top, because everything further than about 190 metres is in the haze | Later |
 | Pokhara: the mountains, Tal Barahi and the pagoda are simplified. The pagoda has no statues. Boats lie still, and a ride is shown only as a short fade | Later |
 | Chitwan: large animals stand in one place and only breathe. The watchtower cannot be climbed, and the museum is an ordinary house | Later |
-| Kathmandu, Pokhara and Chitwan: the food stalls and their prices are invented. Real shops and restaurants are not shown | On purpose |
+| Kathmandu, Pokhara, Chitwan and Namche: the food stalls and their prices are invented. Real shops and restaurants are not shown | On purpose |
 | Kathmandu: walkers and vehicles can touch each other at crossings | Later phase |
 | Kathmandu: the music was checked by measuring, not by ear, and a person who knows Newar music has not heard it | Needs a listener |
 | Traditional dresses are simplified, one example for each community. Most were made from written descriptions. For Rai and Madhesi no good source was found | People of each community should review them |

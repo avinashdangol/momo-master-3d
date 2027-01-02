@@ -13,7 +13,7 @@ const fragmentShader = /* glsl */`
   uniform highp sampler2D depths;
   uniform mat4 toWorld, toScreen;
   uniform vec3 eye, haze, sunDirection, sunColor, lampPosition, lampColor, horizon;
-  uniform float mist, wet, lake, time;
+  uniform float mist, wet, lake, time, ground;
   uniform vec2 pixel;
   varying vec2 vUv;
 
@@ -86,7 +86,7 @@ const fragmentShader = /* glsl */`
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 
     float shine = 0.0;
-    if (!sky && place.y < 0.06) {
+    if (!sky && place.y < 0.06 && place.y > -0.3) {
       float puddles = smoothstep(0.38, 0.62, noise(vec3(place.xz * 0.75, 3.0)) * 0.7 + noise(vec3(place.xz * 2.6, 9.0)) * 0.3);
       shine = lake > 0.0 && place.z < -11.2 ? lake : wet * mix(0.35, 1.0, puddles);
     }
@@ -111,7 +111,7 @@ const fragmentShader = /* glsl */`
         // Little mist over the counter, so that the food stays easy to see.
         float street = smoothstep(1.2, -3.5, p.z);
         float drift = noise(p * vec3(0.32, 0.6, 0.32) + vec3(time * 0.09, -time * 0.02, 0.0));
-        float density = mist * mix(0.18, 1.0, street) * exp(-max(p.y, 0.0) * 0.42) * smoothstep(0.12, 0.85, drift) * 0.16;
+        float density = mist * mix(0.18, 1.0, street) * exp(-max(p.y - ground, 0.0) * 0.42) * smoothstep(0.12, 0.85, drift) * 0.16;
         vec3 toLamp = lampPosition - p;
         vec3 light = haze * 0.85 + sunColor * forward * 0.1 + lampColor / (1.0 + dot(toLamp, toLamp) * 1.4);
         float kept = exp(-density * size);
@@ -132,6 +132,8 @@ export class ScreenEffects {
   resting = false;
   /** How strong the weather is, from 0 to 1. */
   mist = 0;
+  /** How high the ground is where the player walks. */
+  floor = 0;
   wet = 0;
   lake = 0;
 
@@ -140,7 +142,7 @@ export class ScreenEffects {
     // Small numbers per pixel and no multisampling: three times cheaper on a laptop. The pass smooths the edges itself.
     this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat });
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
-    const names = ['mist', 'wet', 'lake', 'time'], colors = ['haze', 'sunColor', 'lampColor', 'horizon'], points = ['eye', 'sunDirection', 'lampPosition'];
+    const names = ['mist', 'wet', 'lake', 'time', 'ground'], colors = ['haze', 'sunColor', 'lampColor', 'horizon'], points = ['eye', 'sunDirection', 'lampPosition'];
     this.uniforms = {
       picture: { value: this.target.texture }, depths: { value: this.target.depthTexture },
       toWorld: { value: new THREE.Matrix4() }, toScreen: { value: new THREE.Matrix4() },
@@ -214,6 +216,7 @@ export class ScreenEffects {
     u.time.value = (u.time.value + delta) % 1000;
     u.mist.value = this.fog ? this.mist * working : 0;
     u.wet.value = this.reflections ? this.wet * working : 0;
+    u.ground.value = this.floor;
     u.lake.value = this.reflections ? this.lake * working : 0;
     u.toWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     u.toScreen.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

@@ -35,7 +35,8 @@ function tower(shaper, { x, z }, { size, height }) {
 
 /** The great stupa: a white mound, a golden cube with painted eyes as on the real one, and thirteen rings. */
 function stupa(shaper, { x, z, turn }, { size }) {
-  const frame = frameAt(x, z, turn), r = size / 2;
+  // A small one has a low spire.
+  const frame = frameAt(x, z, turn), r = size / 2, tall = Math.min(1, size / 16);
   shaper.round(frame, 0, 0, circle(r * 1.12, 0, 0.9), 32, 'stone', WHITE);
   disc(shaper, frame, r * 1.12, 0.9, 32, 'stone');
   const dome = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI * 0.44; return [Math.cos(a) * r, 0.9 + Math.sin(a) * r * 0.82]; });
@@ -45,11 +46,11 @@ function stupa(shaper, { x, z, turn }, { size }) {
   const above = top + cube * 0.86;
   shaper.box(frame, 0, above, 0, cube * 1.25, 0.3, cube * 1.25, 'gold', { faces: 'fklrtb', tint: tint(1.1) });
   for (let i = 0; i < 13; i++) {
-    const wide = cube * (0.62 - i * 0.036), y = above + 0.3 + i * 0.5;
-    shaper.round(frame, 0, 0, [[wide * 0.86, y], [wide, y + 0.16], [wide, y + 0.36], [wide * 0.84, y + 0.5]], 14, 'gold', tint(1.05));
+    const wide = cube * (0.62 - i * 0.036), y = above + 0.3 + i * 0.5 * tall;
+    shaper.round(frame, 0, 0, [[wide * 0.86, y], [wide, y + 0.16 * tall], [wide, y + 0.36 * tall], [wide * 0.84, y + 0.5 * tall]], 14, 'gold', tint(1.05));
   }
-  const crown = above + 6.8;
-  shaper.round(frame, 0, 0, [[cube * 0.5, crown], [cube * 0.52, crown + 0.3], [cube * 0.3, crown + 0.7], [0.16, crown + 1.5], [0.02, crown + 2.6]], 14, 'gold', tint(1.15));
+  const crown = above + 0.3 + 6.5 * tall;
+  shaper.round(frame, 0, 0, [[cube * 0.5, crown], [cube * 0.52, crown + 0.3], [cube * 0.3, crown + 0.7 * tall], [0.16 * tall, crown + 1.5 * tall], [0.02, crown + 2.6 * tall]], 14, 'gold', tint(1.15));
   flags(shaper, frame, crown + 0.8, r);
 }
 
@@ -146,9 +147,19 @@ function watchtower(shaper, { x, z, turn }, { size }) {
   for (const s of [-0.42, 0.42]) shaper.box(frame, half + 0.3, 0, s, 0.1, 5.2, 0.1, 'wood', { faces: 'fklr' });
 }
 
-const BUILDERS = { watchtower, tower, stupa, shikhara, pond_temple: pondTemple, pagoda, lake_temple: lakeTemple, boat };
+/** Prayer flags between two poles, in the order blue, white, red, green, yellow. */
+function flagLine(shaper, { x, z }, { size, turn }) {
+  const frame = frameAt(x, z, (turn * Math.PI) / 180), half = size / 2, count = Math.round(size / 0.55), drop = (at) => 4.6 - (1 - ((at / half) ** 2)) * 1.1;
+  for (const side of [-half, half]) shaper.round(frame, side, 0, [[0.08, -7], [0.05, 4.8]], 6, 'wood', tint(1));
+  for (let i = 0; i < count; i++) {
+    const l = -half + (i / count) * size, r = l + 0.46, [a, b] = [drop(l), drop(r)], color = tint(...FLAGS[i % 5]), p = (px, py) => point(frame, px, py, 0), four = [p(l, a - 0.42), p(r, b - 0.42), p(r, b), p(l, a)];
+    shaper.quad(four, 'plain', color).quad([four[1], four[0], four[3], four[2]], 'plain', color);
+  }
+}
+
+const BUILDERS = { flag_line: flagLine, watchtower, tower, stupa, shikhara, pond_temple: pondTemple, pagoda, lake_temple: lakeTemple, boat };
 export function buildMonument(shaper, place, design) {
   BUILDERS[design.kind](shaper, place, design);
 }
 /** How far from its middle one cannot walk. */
-export const closedAround = ({ kind, size }) => ({ tower: size * 1.05, stupa: size * 0.56, shikhara: size * 0.5, pond_temple: size, pagoda: size * 0.52, lake_temple: size * 0.68, watchtower: size * 0.6, boat: 0 })[kind];
+export const closedAround = ({ kind, size }) => ({ tower: size * 1.05, stupa: size * 0.56, shikhara: size * 0.5, pond_temple: size, pagoda: size * 0.52, lake_temple: size * 0.68, watchtower: size * 0.6, boat: 0, flag_line: 0 })[kind];

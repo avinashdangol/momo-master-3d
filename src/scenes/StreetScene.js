@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SQUARE, STALL_PLACE } from '../data/basantapur.js';
+import { NAMCHE } from '../data/namche.js';
 import { CHITWAN } from '../data/chitwan.js';
 import { POKHARA } from '../data/pokhara.js';
 import { mapAround } from '../world/mapPlaces.js';
@@ -13,7 +14,7 @@ import { asphaltTexture, brickTexture, latticeTexture, pavingTexture, relief, se
 /** Both edges of the road behind the pavement where customers eat. */
 const ROAD = { near: -4.45, far: -8.05 };
 /** The scenes that one can walk through: where the stall stands, and what is paved around it. */
-const WIDE = { basantapur: { stall: STALL_PLACE, paving: SQUARE }, lakeside: POKHARA, riverside: CHITWAN };
+const WIDE = { basantapur: { stall: STALL_PLACE, paving: SQUARE }, lakeside: POKHARA, riverside: CHITWAN, highland: NAMCHE };
 const SHOP_COLORS = [0xc4452f, 0xe0a63a, 0x4f8f5b, 0x3f6f9c, 0xe8dcc0, 0x8d4f7a];
 
 /** The street behind the stall. Nothing here is interactive. */
