@@ -7,7 +7,7 @@ import { buildBell, buildGrandHall, buildPalace, buildPlinth, buildSpire, buildT
 import { buildMarketStall } from './market.js';
 import { Shaper, tint } from './Shaper.js';
 import { buildPlatform, buildRoof, buildStorey, buildTemple } from './temples.js';
-import { createTiles, createTownMaterial, METRES } from './tiles.js';
+import { METRES, townMaterial } from './tiles.js';
 
 const TURN = THREE.MathUtils.degToRad(STALL_PLACE.turn);
 
@@ -33,8 +33,7 @@ export function readMap(map) {
 
 /** Builds the whole neighbourhood. `pause` lets the page react between the steps. */
 export async function createBasantapur(map, { size = 512, pause } = {}) {
-  const tiles = await createTiles(size, pause);
-  const material = createTownMaterial(tiles), shaper = new Shaper();
+  const material = await townMaterial(size, pause), { tiles } = material.userData, shaper = new Shaper();
   const grid = new Grid(), plans = new Map(), lanes = new Grid(14);
   for (const building of map.buildings) {
     plans.set(building, planHouse(building, building.landmark ?? {}));

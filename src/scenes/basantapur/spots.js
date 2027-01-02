@@ -8,18 +8,20 @@ const WOOD = 0x8a5230, DARK_WOOD = 0x5d3520, STONE = 0x8f887e, CLAY = 0xb4552f, 
 export const BENCH = { width: 1.9, depth: 0.5, height: 0.46 };
 
 /** The places to relax in scene coordinates. `turn` is the direction in which one looks from the bench. */
-export const spots = CHILL_SPOTS.map(({ id, x, y, view, drink }) => {
+export const placeSpots = (places, toScene) => places.map(({ id, x, y, view, drink }) => {
   const [sx, sz] = toScene(x, y), [vx, vz] = toScene(...view);
   return { id, drink, x: sx, z: sz, turn: Math.atan2(vx - sx, vz - sz) };
 });
+export const spots = placeSpots(CHILL_SPOTS, toScene);
 
 /** From the bench to the scene: `side` along the bench, `front` towards the view. */
 const beside = ({ x, z, turn }, side, front) => [x + Math.cos(turn) * side + Math.sin(turn) * front, z - Math.sin(turn) * side + Math.cos(turn) * front];
 
-export const spotSolids = spots.flatMap((spot) => [
+export const solidsOf = (benches) => benches.flatMap((spot) => [
   { points: rectangle(spot.x, spot.z, BENCH.width, BENCH.depth, -spot.turn), height: BENCH.height },
   ...[-1, 1].map((side) => ({ points: rectangle(...beside(spot, side * 1.35, -0.05), 0.42, 0.42, -spot.turn), height: 0.9 })),
 ]);
+export const spotSolids = solidsOf(spots);
 
 /** Where somebody stands who gets up from the bench. */
 export const beforeBench = (spot) => beside(spot, 0, 0.85);
@@ -42,24 +44,24 @@ function bench() {
 }
 
 /** Rings of light on the ground that can be seen from far away. */
-export function createRings(points, color) {
+export function createRings(points, color, ground = null) {
   const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.62, 0.78, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, fog: false }), points.length);
-  points.forEach(([x, z], i) => rings.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.05, z)));
+  points.forEach(([x, z], i) => rings.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.05 + (ground?.height(x, z) ?? 0), z)));
   rings.frustumCulled = false;
   return rings;
 }
 
 /** Benches with flowers, each with a golden ring in front. */
-export function createSpots() {
+export function createSpots(places = spots, ground = null) {
   const root = new THREE.Group(), place = new THREE.Object3D();
-  const benches = new THREE.InstancedMesh(bench(), new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length);
-  spots.forEach((spot, i) => {
-    place.position.set(spot.x, 0, spot.z);
+  const benches = new THREE.InstancedMesh(bench(), new THREE.MeshLambertMaterial({ vertexColors: true }), places.length);
+  places.forEach((spot, i) => {
+    place.position.set(spot.x, ground?.height(spot.x, spot.z) ?? 0, spot.z);
     place.rotation.y = spot.turn;
     place.updateMatrix();
     benches.setMatrixAt(i, place.matrix);
   });
-  const rings = createRings(spots.map(beforeBench), 0xffc93c);
+  const rings = createRings(places.map(beforeBench), 0xffc93c, ground);
   benches.frustumCulled = false;
   benches.castShadow = benches.receiveShadow = true;
   root.add(benches, rings);

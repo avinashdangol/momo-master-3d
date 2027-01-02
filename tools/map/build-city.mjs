@@ -45,8 +45,45 @@ const number = (text) => { const value = Number.parseFloat(text); return Number.
 /** Members of a relation can be pieces of one outline. Only whole ones are used. */
 const outer = ({ geometry, members }) => geometry ?? members?.find(({ role, geometry: piece }) => role === 'outer' && piece?.length > 3 && piece[0].lat === piece.at(-1).lat && piece[0].lon === piece.at(-1).lon)?.geometry;
 
+/** Joins the pieces of an outline, as they come in a relation, to whole rings. */
+function rings(members, wanted) {
+  const same = (a, b) => a.lat === b.lat && a.lon === b.lon, open = members.filter(({ role, geometry }) => role === wanted && geometry?.length > 1).map(({ geometry }) => [...geometry]), done = [];
+  while (open.length) {
+    const line = open.pop();
+    for (let i = 0; i < open.length && !same(line[0], line.at(-1)); i++) {
+      const next = open[i];
+      if (same(line.at(-1), next.at(-1))) next.reverse();
+      if (!same(line.at(-1), next[0])) continue;
+      line.push(...next.slice(1));
+      open.splice(i, 1);
+      i = -1;
+    }
+    if (!same(line[0], line.at(-1))) throw new Error('The outline has a gap');
+    done.push(line);
+  }
+  return done;
+}
+/** Cuts an outline at the edge of the map. */
+function clip(points) {
+  const [west, north, east, south] = limits;
+  for (const [axis, edge, side] of [[0, west, 1], [0, east, -1], [1, north, 1], [1, south, -1]]) {
+    points = points.flatMap((a, i) => {
+      const b = points[(i + 1) % points.length], inA = (a[axis] - edge) * side >= 0, inB = (b[axis] - edge) * side >= 0, share = (edge - a[axis]) / (b[axis] - a[axis] || 1);
+      return [...(inA ? [a] : []), ...(inA === inB ? [] : [[a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]])];
+    });
+  }
+  return points;
+}
+
 const houses = [], lanes = [], areas = [], left = { small: 0, far: 0, centre: 0, flat: 0 };
 for (const element of elements) {
+  if (city.lakes?.includes(element.id)) {
+    for (const [role, kind] of [['outer', 'lake'], ['inner', 'island']]) for (const geometry of element.members ? rings(element.members, role) : kind === 'lake' ? [element.geometry] : []) {
+      const points = clip(ring(geometry, kind === 'lake' ? 1 : 0.5));
+      if (points.length > 2) areas.push({ kind: AREA_KINDS.indexOf(kind), name: element.tags['name:en'] ?? element.tags.name ?? '', points });
+    }
+    continue;
+  }
   const { tags = {} } = element, geometry = outer(element);
   if (!geometry) continue;
   const label = tags['name:en'] ?? tags.name ?? '', closed = geometry.length > 3 && geometry[0].lat === geometry.at(-1).lat && geometry[0].lon === geometry.at(-1).lon;

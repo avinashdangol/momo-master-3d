@@ -202,7 +202,7 @@ export class UIManager {
       element.hidden = id in CITIES && !cities.includes(id);
     });
     this.placeNote.textContent = t(`place.${place}.text`);
-    this.breakButton.hidden = this.mapCredit.hidden = place !== 'basantapur';
+    this.breakButton.hidden = this.mapCredit.hidden = !['basantapur', 'pokhara'].includes(place);
   }
 
   #toggleHow(open) {

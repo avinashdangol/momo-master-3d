@@ -173,7 +173,14 @@ export class ScreenEffects {
     this.uniforms.pixel.value.set(1 / width, 1 / height);
   }
 
-  async compile() {
+  /** Prepares all shaders. `compiling` is the promise of the latest time, for those who want to throw materials away. */
+  compile() {
+    const before = this.compiling, now = this.#compile();
+    this.compiling = Promise.allSettled([before, now]);
+    return now;
+  }
+
+  async #compile() {
     // Shaders are different when they draw into a texture, so prepare the kind that will be used.
     this.renderer.setRenderTarget(this.active ? this.target : null);
     const materials = this.renderer.compile(this.scene, this.camera);
@@ -185,7 +192,9 @@ export class ScreenEffects {
       const program = this.renderer.properties.get(material).currentProgram;
       return program?.program !== undefined && !program.isReady();
     };
-    while ([...materials].some(waits)) await new Promise((done) => setTimeout(done, 10));
+    // After a reset of the graphics card the old programs never become ready. Then they are made while drawing.
+    const latest = performance.now() + 15000;
+    while (performance.now() < latest && [...materials].some(waits)) await new Promise((done) => setTimeout(done, 10));
   }
 
   render(delta) {

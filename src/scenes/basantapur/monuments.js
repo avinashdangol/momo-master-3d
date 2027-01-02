@@ -93,9 +93,50 @@ function disc(shaper, frame, radius, y, sides, tile) {
   shaper.floor(ring, [], y + frame.y, tile, WHITE);
 }
 
-const BUILDERS = { tower, stupa, shikhara, pond_temple: pondTemple };
+/** The World Peace Pagoda above the lake: two white terraces, a white dome and a golden top. Without the statues of the real one. */
+function pagoda(shaper, { x, z, turn }, { size }) {
+  const frame = frameAt(x, z, turn), r = size / 2;
+  for (const [wide, from, to] of [[1, 0, 2.6], [0.72, 2.6, 5.4]]) {
+    shaper.round(frame, 0, 0, circle(r * wide, from, to), 32, 'plaster', WHITE);
+    disc(shaper, frame, r * wide + 0.3, to, 32, 'stone');
+    shaper.round(frame, 0, 0, circle(r * wide + 0.3, to - 0.35, to), 32, 'plain', tint(0.93));
+    shaper.round(frame, 0, 0, circle(r * wide + 0.1, to, to + 0.85), 32, 'plaster', tint(0.95));
+  }
+  for (let side = 0; side < 4; side++) {
+    const f = frameAt(x, z, turn + (side * Math.PI) / 2);
+    // A niche to every side, and stairs at the front.
+    shaper.box(f, 0, 2.6, r * 0.7, 3, 4.2, 0.9, 'plaster', { faces: 'flrt' });
+    shaper.box(f, 0, 2.9, r * 0.7 + 0.47, 1.7, 2.9, 0.06, 'gold', { faces: 'f', tint: tint(0.9) });
+    if (side === 0) for (let i = 0; i < 9; i++) shaper.box(f, 0, 0, r + 0.3 + (8 - i) * 0.34, 4, 0.29 * (i + 1), 0.34, 'stone', { faces: 'flrt' });
+  }
+  const dome = Array.from({ length: 10 }, (_, i) => { const a = (i / 9) * Math.PI * 0.47; return [Math.cos(a) * r * 0.5, 5.4 + Math.sin(a) * r * 0.5]; }), top = dome.at(-1)[1];
+  shaper.round(frame, 0, 0, dome, 32, 'plaster', WHITE);
+  shaper.box(frame, 0, top - 0.1, 0, 1.9, 1.1, 1.9, 'gold', { faces: 'fklrt' });
+  for (let i = 0; i < 7; i++) shaper.round(frame, 0, 0, [[0.95 - i * 0.11, top + 1.1 + i * 0.52], [1 - i * 0.11, top + 1.3 + i * 0.52], [0.5 - i * 0.05, top + 1.6 + i * 0.52]], 14, 'gold', tint(1.1));
+  shaper.round(frame, 0, 0, [[0.2, top + 4.6], [0.02, top + 6.6]], 10, 'gold', tint(1.15));
+}
+
+/** Tal Barahi: a small temple with two roofs on its island. */
+function lakeTemple(shaper, place, { size }) {
+  buildTemple(shaper, place, { steps: [[size * 1.3, 0.35], [size * 1.1, 0.7]], body: size * 0.6, roofs: [[size * 1.12, 3.5, 5.3], [size * 0.66, 6.2, 8.4]], stairs: 'south' });
+}
+
+const PAINTS = [[0.16, 0.42, 0.7], [0.78, 0.2, 0.14], [0.92, 0.7, 0.14], [0.16, 0.52, 0.34], [0.9, 0.9, 0.86], [0.84, 0.42, 0.14]];
+/** A painted wooden boat as they wait at the landings of Phewa Lake. */
+function boat(shaper, { x, z }, { size, turn, color }) {
+  const frame = frameAt(x, z, (turn * Math.PI) / 180), paint = tint(...PAINTS[color % PAINTS.length]), half = size / 2, rim = [];
+  for (let i = 0; i <= 8; i++) { const at = i / 4 - 1, wide = 0.72 * Math.sqrt(1 - Math.abs(at) ** 3); rim.push([at * half, wide, 0.42 + at * at * 0.28]); }
+  for (let i = 0; i < 8; i++) for (const side of [1, -1]) {
+    const [[x1, w1, h1], [x2, w2, h2]] = [rim[i], rim[i + 1]], wall = [point(frame, x1, -0.1, w1 * 0.6 * side), point(frame, x2, -0.1, w2 * 0.6 * side), point(frame, x2, h2, w2 * side), point(frame, x1, h1, w1 * side)];
+    shaper.quad(side > 0 ? wall : [wall[1], wall[0], wall[3], wall[2]], 'plain', paint).quad(side > 0 ? [wall[1], wall[0], wall[3], wall[2]] : wall, 'wood', tint(1.1));
+    if (side > 0) shaper.quad([point(frame, x1, 0.06, w1 * 0.7), point(frame, x2, 0.06, w2 * 0.7), point(frame, x2, 0.06, -w2 * 0.7), point(frame, x1, 0.06, -w1 * 0.7)], 'wood', tint(0.8));
+  }
+  for (const at of [-0.5, 0, 0.5]) shaper.box(frame, at * half, 0.3, 0, 0.26, 0.05, 1.2, 'wood', { faces: 'fklrt', tint: tint(1.2) });
+}
+
+const BUILDERS = { tower, stupa, shikhara, pond_temple: pondTemple, pagoda, lake_temple: lakeTemple, boat };
 export function buildMonument(shaper, place, design) {
   BUILDERS[design.kind](shaper, place, design);
 }
 /** How far from its middle one cannot walk. */
-export const closedAround = ({ kind, size }) => ({ tower: size * 1.05, stupa: size * 0.56, shikhara: size * 0.5, pond_temple: size })[kind];
+export const closedAround = ({ kind, size }) => ({ tower: size * 1.05, stupa: size * 0.56, shikhara: size * 0.5, pond_temple: size, pagoda: size * 0.52, lake_temple: size * 0.68, boat: 0 })[kind];

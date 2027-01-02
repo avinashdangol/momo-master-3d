@@ -40,12 +40,20 @@ export class WalkPanel {
     this.rideButton = button('', () => (this.riding ? ride(null) : this.choose(true)), 'button small');
     this.back = button('', back, 'button small');
     this.#createStick();
+    this.veil = h('div', { class: 'veil' });
     this.element = h('div', { class: 'walk' },
       h('div', { class: 'walk-top' }, h('div', { class: 'walk-where' }, this.guide, this.place), h('div', { class: 'button-row' }, this.rideButton, this.back, button(t('hud.pause'), pause, 'button small'))),
       this.hint, this.ring,
       h('div', { class: 'pad' }, this.#padButton('Brake', 'back'), this.#padButton('Go', 'go')),
-      h('div', { class: 'walk-enter' }, this.act), this.#createPicker(ride));
+      h('div', { class: 'walk-enter' }, this.act), this.#createPicker(ride), this.veil);
     this.element.hidden = true;
+  }
+
+  /** The picture fades out and in again while the boat is on its way. */
+  sail() {
+    this.veil.classList.remove('sailing');
+    void this.veil.offsetWidth;
+    this.veil.classList.add('sailing');
   }
 
   /** A grey disc with a ball: up and down to go, left and right to turn. Keys do the same, so screen readers skip it. */

@@ -503,3 +503,10 @@ export function createTownMaterial(tiles) {
   };
   return material;
 }
+
+let shared = null;
+/** The painted surfaces are the same in every town, so they are made only once. */
+export function townMaterial(size, pause) {
+  shared ??= createTiles(size, pause).then((tiles) => Object.assign(createTownMaterial(tiles), { userData: { tiles } }));
+  return shared;
+}

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { EATERIES, FOODS } from '../../data/food.js';
 import { KEEPERS } from '../../data/market.js';
-import { toScene } from '../../world/mapPlaces.js';
+import { toScene as inKathmandu } from '../../world/mapPlaces.js';
 import { rectangle } from '../../world/Obstacles.js';
 import { Builder } from '../vehicles.js';
 import { frameAt, point, tint } from './Shaper.js';
@@ -13,7 +13,7 @@ const STEEL = tint(0.74, 0.75, 0.78), CREAM = tint(0.95, 0.9, 0.8);
 const CLOTH = { dalbhat: tint(0.72, 0.2, 0.15), tea: tint(0.2, 0.45, 0.4), chatpate: tint(0.88, 0.62, 0.16), panipuri: tint(0.28, 0.36, 0.62) };
 
 /** As the other places to sit, with what there is to eat, and the cook behind the counter. */
-export const eateryPlaces = () => EATERIES.map(({ id, food, x, y, turn }, index) => {
+export const eateryPlaces = (places = EATERIES, toScene = inKathmandu) => places.map(({ id, food, x, y, turn }, index) => {
   const [sx, sz] = toScene(x, y), [nx, nz] = toScene(x + 1, y), frame = frameAt(sx, sz, Math.atan2(nz - sz, nx - sx) + THREE.MathUtils.degToRad(turn));
   const at = (side, front) => { const [px, , pz] = point(frame, side, 0, front); return { x: px, z: pz }; }, seat = at(0, SEAT), behind = at(0, COUNTER - 0.85);
   return {

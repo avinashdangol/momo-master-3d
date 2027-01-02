@@ -76,7 +76,7 @@ export class Atmosphere {
     const cloudy = (a, b) => mix(a, b, share, color).lerp(grey, raining ? 0.75 : 0);
     scene.background.paint(from.colors.map((value, i) => cloudy(value, to.colors[i]).getStyle()));
     scene.fog.color.copy(cloudy(from.fog, to.fog));
-    this.hills?.color.copy(scene.fog.color).multiplyScalar(0.8).lerp(color.set(0x6f8fb0), 0.35 * Math.min(1, sun.intensity / 2.5));
+    this.hills?.color.copy(scene.fog.color).multiplyScalar(0.8).lerp(color.set(this.hills.userData.tint ?? 0x6f8fb0), (this.hills.userData.strength ?? 0.35) * Math.min(1, sun.intensity / 2.5));
     scene.environmentIntensity = 0.12 + 0.05 * sun.intensity;
 
     const after = Math.max(1, MIST.findIndex(([at]) => at >= hour)), [h1, m1] = MIST[after - 1], [h2, m2] = MIST[after];

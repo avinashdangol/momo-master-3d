@@ -25,12 +25,10 @@ const LET_GO = 1.6, TURNING = 1.9;
 /** Exploring Basantapur: the owner on foot, on a vehicle or on a bench, and a camera that follows over the shoulder. */
 export class Explorer {
   constructor(camera, { obstacles, spots, ground }, owner) {
-    this.ground = ground;
     this.camera = camera;
     this.walker = new Walker(obstacles);
     this.rider = new Rider(obstacles);
-    this.obstacles = obstacles;
-    this.spots = spots;
+    this.enter({ obstacles, spots, ground });
     this.root = new THREE.Group();
     restWhileHidden(this.root);
     this.helmet = createHelmet();
@@ -44,6 +42,12 @@ export class Explorer {
     this.mode = 'walk';
     this.goal = new THREE.Vector3();
     this.target = new THREE.Vector3();
+  }
+
+  /** Comes to another town. */
+  enter({ obstacles, spots, ground }) {
+    Object.assign(this, { obstacles, spots, ground });
+    this.walker.obstacles = this.rider.obstacles = obstacles;
   }
 
   /** Who takes the break. `owner` comes from data/owner.js. */

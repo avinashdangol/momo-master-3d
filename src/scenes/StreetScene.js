@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SQUARE, STALL_PLACE } from '../data/basantapur.js';
-import { toScene } from '../world/mapPlaces.js';
+import { POKHARA } from '../data/pokhara.js';
+import { mapAround } from '../world/mapPlaces.js';
 import { SEATS, TABLES } from './places.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
@@ -10,6 +11,8 @@ import { asphaltTexture, brickTexture, latticeTexture, pavingTexture, relief, se
 
 /** Both edges of the road behind the pavement where customers eat. */
 const ROAD = { near: -4.45, far: -8.05 };
+/** The scenes that one can walk through: where the stall stands, and what is paved around it. */
+const WIDE = { basantapur: { stall: STALL_PLACE, paving: SQUARE }, lakeside: POKHARA };
 const SHOP_COLORS = [0xc4452f, 0xe0a63a, 0x4f8f5b, 0x3f6f9c, 0xe8dcc0, 0x8d4f7a];
 
 /** The street behind the stall. Nothing here is interactive. */
@@ -22,15 +25,15 @@ export function createStreet(city = 'kathmandu') {
     street.userData.wet.push(material);
     return material;
   };
-  const open = city === 'basantapur', [width, depth] = open ? [SQUARE.width, SQUARE.depth] : [50, 30];
+  const wide = WIDE[city], open = Boolean(wide), [width, depth] = open ? [wide.paving.width, wide.paving.depth] : [50, 30];
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), stone(pavingTexture([width * 0.28, depth * 0.28]), 'paving', { depth: 0.8, roughness: [0.78, 1] }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   if (open) {
-    // Only the old square is paved with stone. It lies as it does on the map.
-    const [x, z] = toScene(SQUARE.x, SQUARE.y);
+    // Only the old square, or the landing at the lake, is paved with stone. It lies as it does on the map.
+    const [x, z] = mapAround(wide.stall).toScene(wide.paving.x, wide.paving.y);
     ground.position.set(x, 0, z);
-    ground.rotation.z = THREE.MathUtils.degToRad(STALL_PLACE.turn);
+    ground.rotation.z = THREE.MathUtils.degToRad(wide.stall.turn);
   }
   street.add(ground);
 

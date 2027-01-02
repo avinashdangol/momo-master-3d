@@ -5,12 +5,23 @@ export class Obstacles {
   /** `solids` are outlines with a height, `limits` is the outline of the area that can be explored. */
   constructor(solids, limits = null) {
     this.limits = limits;
+    this.waters = [];
     this.grid = new Grid(10);
     this.add(solids);
   }
 
   add(solids) {
     for (const solid of solids) this.grid.add(solid.points, solid, 1);
+  }
+
+  /** A lake. Whoever is on one of its islands stays there, everybody else stays on the shore. */
+  addWater(points, islands = []) {
+    this.waters.push({ points, islands });
+  }
+
+  /** Whether this place is in the water. */
+  wet(x, z) {
+    return this.waters.some(({ points, islands }) => contains(points, x, z) && !islands.some((island) => contains(island, x, z)));
   }
 
   /** The nearest free place for somebody who is `radius` metres wide to each side. */
@@ -20,6 +31,10 @@ export class Obstacles {
       let moved = false;
       for (const { points } of this.grid.near(x, z)) {
         const push = this.#push(points, x, z, radius, 1);
+        if (push) [x, z, moved] = [x + push[0], z + push[1], true];
+      }
+      for (const { points, islands } of this.waters) {
+        const island = islands.find((each) => contains(each, x, z)), push = island ? this.#push(island, x, z, radius, -1) : this.#push(points, x, z, radius, 1);
         if (push) [x, z, moved] = [x + push[0], z + push[1], true];
       }
       if (this.limits) {

@@ -16,6 +16,11 @@ export class Ground {
     return most;
   }
 
+  /** How far below the top of its hill a place is, in metres. */
+  rest(x, z) {
+    return Math.min(Infinity, ...this.hills.filter((hill) => Math.hypot(x - hill.x, z - hill.z) < hill.foot).map((hill) => hill.height - this.height(x, z)));
+  }
+
   /** Whether the ground is uneven within `reach` metres. */
   rises(x, z, reach = 0) {
     return this.hills.some((hill) => Math.hypot(x - hill.x, z - hill.z) < hill.foot + reach);

@@ -27,8 +27,10 @@ const key = (i, j) => `${i}:${j}`;
  */
 export class City {
   /** `toMap` turns a place in the scene into map metres. `reach` is how far one can see. */
-  constructor(data, { material, obstacles, toMap, toScene, reach = 200, skip, monuments = [], eateries = [], ground = new Ground() }) {
-    Object.assign(this, { material, obstacles, toMap, toScene, reach, skip, ground, limits: data.limits, data });
+  constructor(data, { material, obstacles, toMap, toScene, reach = 200, skip, monuments = [], eateries = [], ground = new Ground(), old = OLD_TOWN, base = 'dust', slope = null, villages = [] }) {
+    Object.assign(this, { material, obstacles, toMap, toScene, reach, skip, ground, limits: data.limits, data, old, base, slope, villages });
+    /** Woods that are too large for a few single trees. They get trees block by block. */
+    this.woods = data.areas.filter((area) => AREA_KINDS[area.kind] === 'green' && wrap(area.map).long > 260);
     this.root = new THREE.Group();
     this.blocks = new Map();
     this.lanes = data.lanes;
@@ -38,7 +40,7 @@ export class City {
     for (const lane of data.lanes) this.#cut(lane, 24, (block, piece) => block.pieces.push(piece));
     for (const area of data.areas) {
       if (area.kind === AREA_KINDS.indexOf('river')) this.#cut(area, 40, (block, piece) => block.water.push(piece));
-      else this.#block(...centre(area.map)).areas.push(area);
+      else if (!this.woods.includes(area)) this.#block(...centre(area.map)).areas.push(area);
     }
     // Large parks and ponds reach over many blocks, so they are always there.
     this.root.add(...this.#buildAreas().children);
@@ -122,13 +124,21 @@ export class City {
     missing.sort(([a], [b]) => a - b);
     for (const [, block] of missing.slice(0, most)) this.#build(block);
     for (const block of this.standing ?? []) {
-      if (away(block.i, block.j) < this.reach + CHUNK) continue;
-      block.mesh.removeFromParent();
-      block.mesh.traverse(({ geometry }) => geometry?.dispose());
-      block.mesh = null;
-      this.standing.delete(block);
+      if (away(block.i, block.j) >= this.reach + CHUNK) this.#remove(block);
     }
     return Math.max(0, missing.length - most);
+  }
+
+  /** Takes everything down. It comes back with the next update. */
+  clear() {
+    for (const block of this.standing ?? []) this.#remove(block);
+  }
+
+  #remove(block) {
+    block.mesh.removeFromParent();
+    block.mesh.traverse(({ geometry }) => geometry?.dispose());
+    block.mesh = null;
+    this.standing.delete(block);
   }
 
   #close(block) {
@@ -138,6 +148,7 @@ export class City {
     for (const { solid } of block.eateries ?? []) this.obstacles.add(solid);
     for (const monument of block.monument ?? []) {
       const [x, z] = this.toScene(monument.x, monument.y), reach = closedAround(monument);
+      if (!reach) continue;
       this.obstacles.add([{ points: Array.from({ length: 12 }, (_, i) => [x + Math.sin((i / 6) * Math.PI) * reach, z + Math.cos((i / 6) * Math.PI) * reach]), height: 9 + this.ground.height(x, z) }]);
     }
   }
@@ -146,12 +157,12 @@ export class City {
     const shaper = new Shaper(1e6).at(1, 1), { i, j } = block;
     this.#close(block);
     const corner = (x, y) => { const [sx, sz] = this.toScene(x, y); return [sx, GROUND, sz]; };
-    const [l, t] = [i * CHUNK, j * CHUNK], m = CHUNK / METRES.dust;
+    const [l, t] = [i * CHUNK, j * CHUNK], m = CHUNK / METRES[this.base];
     const middle = corner(l + CHUNK / 2, t + CHUNK / 2), hilly = this.ground.rises(middle[0], middle[2], CHUNK), cells = hilly ? 16 : 1, cell = CHUNK / cells;
     for (let a = 0; a < cells; a++) for (let b = 0; b < cells; b++) {
       const at = (u, v) => { const [x, , z] = corner(l + (a + u) * cell, t + (b + v) * cell); return [x, GROUND + this.ground.height(x, z), z]; };
       const wild = hilly && this.ground.height(...[0, 2].map((k) => at(0.5, 0.5)[k])) > 0.5, place = (u, v) => [((a + u) / cells) * m, ((b + v) / cells) * m];
-      shaper.quad([at(0, 1), at(1, 1), at(1, 0), at(0, 0)], wild && Math.abs(at(0, 0)[1] - at(1, 1)[1]) > 0.3 ? 'grass' : wild ? 'stone' : 'dust', tint(1), [place(0, 0), place(1, 0), place(1, 1), place(0, 1)]);
+      shaper.quad([at(0, 1), at(1, 1), at(1, 0), at(0, 0)], wild && this.slope ? this.slope : wild && Math.abs(at(0, 0)[1] - at(1, 1)[1]) > 0.3 ? 'grass' : wild ? 'stone' : this.base, tint(1), [place(0, 0), place(1, 0), place(1, 1), place(0, 1)]);
     }
     for (const piece of block.water) strip(shaper, piece, RIVER * 2, GROUND + 0.02, 'water');
     for (const piece of block.pieces) {
@@ -172,7 +183,7 @@ export class City {
     }
     shaper.lift = 0;
     for (const eatery of block.eateries ?? []) buildEatery(shaper, eatery);
-    if (hilly) this.#forest(shaper, l, t);
+    if (hilly || this.woods.some(({ map }) => contains(map, l + CHUNK / 2, t + CHUNK / 2) || map.some(([x, y]) => x > l && x < l + CHUNK && y > t && y < t + CHUNK))) this.#forest(shaper, l, t, hilly);
     for (const area of block.areas) if (area.kind === AREA_KINDS.indexOf('green')) this.#trees(shaper, area);
     block.mesh = shaper.build(this.material);
     this.root.add(block.mesh);
@@ -184,18 +195,20 @@ export class City {
   }
 
   #old(x, y) {
-    return Math.hypot(x - OLD_TOWN.x, y - OLD_TOWN.y) < OLD_TOWN.reach;
+    return Boolean(this.old) && Math.hypot(x - this.old.x, y - this.old.y) < this.old.reach;
   }
 
   /** A house with painted windows: every wall is two surfaces. */
   #house(shaper, house) {
     const old = this.#old(...centre(house.map)), random = seededRandom(house.index * 7 + 3);
     random();
-    const floors = house.floors || (old ? 3 + Math.floor(random() * 2.2) : 2 + Math.floor(random() * 3.4));
+    // On the hills and in the villages stand small farm houses, without shops.
+    const [mx, my] = centre(house.map), rural = this.slope === 'grass' && (this.ground.height(...centre(house.points)) > 0.5 || this.villages.some(({ x, y, reach }) => Math.hypot(x - mx, y - my) < reach));
+    const floors = rural ? 1 + Math.round(random()) : house.floors || (old ? 3 + Math.floor(random() * 2.2) : 2 + Math.floor(random() * 3.4));
     const plan = planHouse({ id: house.index + 11, levels: floors, points: house.points });
     const points = facingOut(house.points), { around } = plan, [x, z] = [around.x, around.z];
     if (house.kind === 1 && around.short > 2.5) return this.#temple(shaper, around);
-    const brick = old && plan.old, eaves = FLOORS.ground + (floors - 1) * FLOORS.upper, pitched = brick && plan.pitched && floors < 6;
+    const brick = old && plan.old, eaves = FLOORS.ground + (floors - 1) * FLOORS.upper, pitched = (brick && plan.pitched && floors < 6) || (rural && plan.around.filled > 0.8 && plan.around.short < 15);
     const color = brick ? tint(0.9 + random() * 0.2) : plan.look === 'plaster' ? plan.color : tint(...[[0.95, 0.86, 0.78], [0.9, 0.72, 0.62], [0.97, 0.95, 0.9], [0.8, 0.86, 0.9], [0.98, 0.88, 0.66]][Math.floor(random() * 5)]);
     const low = color.map((value) => value * 0.66), top = pitched ? eaves : eaves + 0.8, front = brick ? 'oldFront' : 'newFront';
     points.forEach(([ax, az], i) => {
@@ -204,7 +217,7 @@ export class City {
       const wall = (from, to) => [[ax, from, az], [bx, from, bz], [bx, to, bz], [ax, to, az]];
       if (length < 1.5) return shaper.quad(wall(GROUND, top), brick ? 'oldBrick' : 'plaster', color, null, low);
       const bays = Math.max(1, Math.round(length / BAY)), shift = Math.floor(random() * 4);
-      const near = this.nearestWay((ax + bx) / 2, (az + bz) / 2), shops = near && near.far < 9 && random() < 0.85;
+      const near = this.nearestWay((ax + bx) / 2, (az + bz) / 2), shops = !rural && near && near.far < 9 && random() < 0.85;
       const across = (count) => [[0, 0], [count, 0], [count, 1], [0, 1]].map(([u, v]) => [u + shift / (shops ? 4 : 2), v]);
       shaper.quad(wall(GROUND, FLOORS.ground), shops ? 'shopFront' : front, shops ? tint(1) : color, across(bays / (shops ? 4 : 2)), shops ? tint(0.85) : low);
       if (floors > 1) shaper.quad(wall(FLOORS.ground, eaves), front, color, across(bays / 2).map(([u, v]) => [u, v * (floors - 1)]));
@@ -241,21 +254,51 @@ export class City {
   }
 
   /** The slopes of a hill are covered with trees, as at Swayambhu. */
-  #forest(shaper, left, top) {
+  #forest(shaper, left, top, hilly) {
     const random = seededRandom(Math.abs(left * 31 + top * 17) + 1);
     for (let i = 0; i < 46; i++) {
-      const [x, z] = this.toScene(left + random() * CHUNK, top + random() * CHUNK), height = this.ground.height(x, z);
-      if (height < 2 || height > 31 || this.nearestWay(x, z)?.far < 4 || this.obstacles.near(x, z, 2)) continue;
+      const place = [left + random() * CHUNK, top + random() * CHUNK], [x, z] = this.toScene(...place), height = this.ground.height(x, z), wood = this.woods.some(({ map }) => contains(map, ...place));
+      // Nobody plants trees on the top, where the temples are.
+      if (!wood && (!hilly || height < 2 || this.ground.rest(x, z) < 12) || this.obstacles.wet(x, z) || this.nearestWay(x, z)?.far < 4 || this.obstacles.near(x, z, 2)) continue;
       shaper.lift = height - 0.2;
       tree(shaper, x, z, 5 + random() * 4, random);
     }
     shaper.lift = 0;
   }
 
+  /** A lake with a stone edge, or an island in it. Where the map ends, the lake goes on. */
+  #shore(shaper, points, island) {
+    const [west, north, east, south] = this.limits, top = island ? 0.16 : 0.07, edge = facingOut(points);
+    shaper.at(...centre(points)).floor(points, [], GROUND + (island ? 0.1 : 0.022), island ? 'stone' : 'water');
+    edge.forEach((a, i) => {
+      const b = edge[(i + 1) % edge.length], [x, y] = this.toMap((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (length < 0.1 || x < west + 1 || x > east - 1 || y < north + 1 || y > south - 1) return;
+      const nx = ((b[1] - a[1]) / length) * 0.55, nz = (-(b[0] - a[0]) / length) * 0.55, turn = [[a, -1], [b, -1], [b, 1], [a, 1]].map(([[px, pz], side]) => [px + nx * side, top, pz + nz * side]);
+      shaper.quad(turn, 'stone', tint(0.9)).quad([...turn].reverse(), 'stone', tint(0.9));
+      for (const side of [-1, 1]) for (const [one, two] of [[a, b], [b, a]]) shaper.quad([[one, GROUND], [two, GROUND], [two, top], [one, top]].map(([[px, pz], h]) => [px + nx * side, h, pz + nz * side]), 'stone', tint(0.75));
+    });
+    if (island) {
+      // Old trees along the shore, with gaps to look at the lake.
+      const random = seededRandom(points.length), middle = centre(points);
+      for (let i = 0; i < edge.length; i += 2) {
+        const inwards = 0.72 + random() * 0.14, x = middle[0] + (edge[i][0] - middle[0]) * inwards, z = middle[1] + (edge[i][1] - middle[1]) * inwards;
+        if (!this.obstacles.near(x, z, 2.6)) tree(shaper, x, z, 5.5 + random() * 2.5, random);
+      }
+      return;
+    }
+    // Beyond the edge of the map the water reaches to the hills.
+    for (const [[x1, y1], [x2, y2]] of [[[west, north], [west, south]], [[west, north], [east, north]], [[east, south], [west, south]]].filter(([a, b]) => points.some((point, i) => { const p = this.toMap(...point), q = this.toMap(...points[(i + 1) % points.length]); return [0, 1].some((k) => a[k] === b[k] && Math.abs(p[k] - a[k]) < 1 && Math.abs(q[k] - a[k]) < 1); }))) {
+      const side = x1 === x2 ? 0 : 1, line = points.map((point) => this.toMap(...point)).filter((p) => Math.abs(p[side] - [x1, y1][side]) < 1).map((p) => p[1 - side]), from = Math.min(...line), to = Math.max(...line), out = (side ? (y1 === north ? -1 : 1) : -1) * 420, at = (along, off) => (side ? [along, y1 + off] : [x1 + off, along]);
+      const corners = [at(from, 0), at(to, 0), at(to, out), at(from, out)].map((p) => { const [sx, sz] = this.toScene(...p); return [sx, GROUND + 0.022, sz]; });
+      for (const quad of [corners, [...corners].reverse()]) shaper.quad(quad, 'water', tint(1), [[0, 0], [(to - from) / METRES.water, 0], [(to - from) / METRES.water, 420 / METRES.water], [0, 420 / METRES.water]]);
+    }
+  }
+
   #buildAreas() {
     const shaper = new Shaper(400);
     for (const { kind, points, index } of this.areas) {
       if (AREA_KINDS[kind] === 'river') continue;
+      if (AREA_KINDS[kind] === 'lake' || AREA_KINDS[kind] === 'island') { this.#shore(shaper, points, AREA_KINDS[kind] === 'island'); continue; }
       const water = AREA_KINDS[kind] === 'water';
       shaper.at(...centre(points)).floor(points, [], GROUND + (water ? 0.02 : 0.008) + (index % 4) * 0.002, water ? 'water' : 'grass');
       if (!water) continue;

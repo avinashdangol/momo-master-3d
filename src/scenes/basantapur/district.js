@@ -4,12 +4,9 @@ import cityUrl from '../../assets/kathmandu.city.gz?url';
 import { TOWERS } from '../../data/basantapur.js';
 import { BASANTAPUR_PASSERSBY, BASANTAPUR_ROUTES, BASANTAPUR_VEHICLES, CITY_VEHICLES } from '../../data/street.js';
 import { HILL, LANDMARKS, MONUMENTS, QUARTERS } from '../../data/kathmandu.js';
-import { readCity } from '../../world/cityFile.js';
 import { Ground } from '../../world/Ground.js';
 import { Obstacles, rectangle } from '../../world/Obstacles.js';
 import { centre, facingOut, grow, wrap } from '../../world/shapes.js';
-import { SHELF } from '../keepsakes.js';
-import { SEATS, TABLES } from '../places.js';
 import { createHomeSign } from '../HomeRoom.js';
 import { CityFlow } from '../../street/CityFlow.js';
 import { StreetLife } from '../StreetLife.js';
@@ -18,6 +15,7 @@ import { createRings, createSpots, spotSolids, spots } from './spots.js';
 import { createBasantapur, isLow, readMap } from './Basantapur.js';
 import { toMap, toScene } from '../../world/mapPlaces.js';
 import { City } from './City.js';
+import { AROUND_THE_STALL, createHills, limitsOf, loadCity } from './townParts.js';
 import { createMeals, eateryPlaces } from './eateries.js';
 import { t } from '../../ui/i18n.js';
 
@@ -25,15 +23,6 @@ import { t } from '../../ui/i18n.js';
 const SQUARE = { west: -150, east: 165, north: -112, south: 126 };
 /** The area that can be explored if the map of the city could not be loaded. */
 const LIMITS = [[-132, -100], [118, -100], [118, 112], [-132, 112]];
-
-/** Things around the stall that nobody can walk through, in scene metres. */
-const AROUND_THE_STALL = [
-  rectangle(0, 0, 5.7, 1.7), rectangle(3.3, 0.3, 0.7, 0.7), rectangle(-3.15, 0.95, 1, 0.35), rectangle(-4.7, -0.9, 1.3, 1, 0.25),
-  ...TABLES.map(({ x, z, width, depth }) => rectangle(x, z, width, depth)),
-  ...SEATS.map(({ x, z }) => rectangle(x, z, 0.36, 0.36)),
-  rectangle(SHELF.x, SHELF.z, SHELF.width, SHELF.depth, -SHELF.turn),
-  rectangle(-5.7, -3.3, 0.6, 0.6), rectangle(3.9, -3.2, 0.6, 0.6),
-].map((points) => ({ points, height: 1 }));
 
 export function createObstacles(map, limits = LIMITS) {
   const solids = map.buildings.map((building) => {
@@ -56,24 +45,9 @@ export function createObstacles(map, limits = LIMITS) {
 export const routes = Object.fromEntries(Object.entries(BASANTAPUR_ROUTES).map(([kind, lanes]) =>
   [kind, lanes.map((lane) => ({ ...lane, points: lane.points.map(([x, y]) => toScene(x, y)) }))]));
 
-/** All of Kathmandu between Swayambhu and Ratna Park. Without it, there is still the square. */
-async function loadCity() {
-  try {
-    const response = await fetch(cityUrl);
-    if (!response.ok) throw new Error(`The city answered ${response.status}`);
-    let file = await response.arrayBuffer();
-    const [first, second] = new Uint8Array(file, 0, 2);
-    if (first === 0x1f && second === 0x8b) file = await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    return readCity(file, toScene);
-  } catch (error) {
-    console.warn(error);
-    return null;
-  }
-}
-
 /** Everything that makes up the second way to play: the town, its people, and where one can walk. */
 export async function createDistrict({ size, pause, reach }) {
-  const loading = loadCity();
+  const loading = loadCity(cityUrl, toScene);
   const map = readMap(data), town = await createBasantapur(map, { size, pause });
   const root = new THREE.Group();
   const benches = createSpots();
@@ -83,8 +57,7 @@ export async function createDistrict({ size, pause, reach }) {
   const life = new StreetLife({ vehicles: BASANTAPUR_VEHICLES, passersby: BASANTAPUR_PASSERSBY, ...routes, guests: CITY_VEHICLES });
   const sights = map.buildings.filter(({ landmark }) => landmark?.name).map(({ landmark, points }) => ({ name: landmark.name, at: centre(points), reach: wrap(points).long / 2 + 9 }));
   const [x, z] = toScene(TOWERS[0].x, TOWERS[0].y), cityData = await loading;
-  const [west, north, east, south] = cityData?.limits.map((value, i) => value + (i < 2 ? 14 : -14)) ?? [];
-  const obstacles = createObstacles(map, cityData ? [[west, north], [east, north], [east, south], [west, south]] : LIMITS);
+  const obstacles = createObstacles(map, cityData ? limitsOf(cityData) : LIMITS);
   const [hx, hz] = toScene(HILL.x, HILL.y), ground = new Ground(cityData ? [{ ...HILL, x: hx, z: hz }] : []);
   await pause?.();
   const eateries = cityData ? eateryPlaces() : [];
@@ -111,20 +84,5 @@ export async function createDistrict({ size, pause, reach }) {
   const landmarks = city ? LANDMARKS.map(({ id, x: mx, y: my }) => { const [lx, lz] = toScene(mx, my); return { kind: 'sight', id, x: lx, z: lz }; }) : [];
   const sign = createHomeSign();
   root.add(sign);
-  return { landmarks, sign, home: { kind: 'home', x: 0, z: 0, turn: 0 }, square: data.buildings, root, town, sights, spots: [...spots, ...eateries], meals, shops, keepers, rings: benches.rings, life, obstacles, city, ground, hills: root.children[1] };
-}
-
-/** The hills around the Kathmandu valley, far behind the roofs. Their colour follows the haze. */
-function createHills() {
-  const points = [], index = [], steps = 90;
-  for (let i = 0; i <= steps; i++) {
-    const angle = (i / steps) * Math.PI * 2, x = Math.sin(angle) * 330, z = Math.cos(angle) * 330;
-    const height = 34 + Math.sin(angle * 3 + 1) * 12 + Math.sin(angle * 7) * 7 + Math.sin(angle * 17) * 3;
-    points.push(x, -2, z, x, height, z);
-    if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  geometry.setIndex(index);
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x8fa3b4, fog: false, side: THREE.DoubleSide }));
+  return { name: 'kathmandu', toScene, toMap, boats: [], landmarks, sign, home: { kind: 'home', x: 0, z: 0, turn: 0 }, square: data.buildings, root, town, sights, spots: [...spots, ...eateries], meals, shops, keepers, rings: benches.rings, life, obstacles, city, ground, hills: root.children[1] };
 }

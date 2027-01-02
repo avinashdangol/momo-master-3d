@@ -15,7 +15,7 @@
 | Fog and reflections are mostly tested on one laptop with Intel UHD graphics | They switch off by themselves when the frame rate stays low |
 | Phones were only imitated on a laptop, never tested for real. Firefox and Safari were not tested | Feedback from players |
 | On a phone held upright, the page around the game turns the picture with a frame. The bars of the browser stay at the short side, and messages of the browser itself stay upright | Full screen hides the bars on Android. On iPhones, "Add to Home Screen" does |
-| The evening trip starts only from the two Kathmandu stalls, not from Pokhara, Chitwan or Namche | Later, with surroundings of their own |
+| The evening trip does not exist in Chitwan and Namche yet | Later, with surroundings of their own |
 | Chitwan and Namche are our own design, inspired by the places. They do not show real houses or the exact shape of real mountains | A person who knows the places should review them |
 | The intro has no sound, because browsers allow sound only after the first tap | None |
 | iPhones do not vibrate, because their browser does not offer it | None |
@@ -24,7 +24,9 @@
 | Basantapur: walkers and the owner walk through each other. The owner's vehicle slows down near people, but does not stop | Later phase |
 | Basantapur: on the walk one can talk only to the 13 shopkeepers. The painted shops in the houses stay closed | Later phase |
 | Kathmandu: the map has hardly any heights, so the floors and looks of most houses are our own. The hill of Swayambhu is about half as high as the real one and has no stairway | Needs better data |
-| Kathmandu: the food stalls and their prices are invented. Real shops and restaurants are not shown | On purpose |
+| Pokhara: the map has no heights. The pagoda's hill is much lower than the real one, and the lake cannot be seen from the top, because everything further than about 190 metres is in the haze | Later |
+| Pokhara: the mountains, Tal Barahi and the pagoda are simplified. The pagoda has no statues. Boats lie still, and a ride is shown only as a short fade | Later |
+| Kathmandu and Pokhara: the food stalls and their prices are invented. Real shops and restaurants are not shown | On purpose |
 | Kathmandu: walkers and vehicles can touch each other at crossings | Later phase |
 | Kathmandu: the music was checked by measuring, not by ear, and a person who knows Newar music has not heard it | Needs a listener |
 | Traditional dresses are simplified, one example for each community. Most were made from written descriptions. For Rai and Madhesi no good source was found | People of each community should review them |

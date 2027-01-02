@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 const COLORS = { paper: '#efe4cd', house: '#c9a98a', old: '#a8644a', road: '#fffdf6', edge: '#cdbd9f', water: '#8fc0cc', green: '#b5cf9a' };
 const WIDE = { trunk: 11, primary: 10, secondary: 9, tertiary: 8, unclassified: 6, residential: 5, living_street: 5, pedestrian: 5, primary_link: 6, secondary_link: 6 };
 /** Dots on the map and in the list. */
-export const DOTS = { sight: '#7d2420', dalbhat: '#c8401f', tea: '#2b7a5f', chatpate: '#d99114', panipuri: '#33589c', bench: '#8a6bb0', home: '#e0218a' };
+export const DOTS = { sight: '#7d2420', dalbhat: '#c8401f', tea: '#2b7a5f', chatpate: '#d99114', panipuri: '#33589c', bench: '#8a6bb0', home: '#e0218a', boat: '#2b8fd6' };
 const CLOSEST = 3.2, TAP = 9;
 
 /** The map of the city: where the player is, where one can eat, and where home is. */
@@ -16,12 +16,15 @@ export class MapPanel {
     this.canvas = h('canvas', { class: 'map-view', 'aria-hidden': 'true' });
     this.hint = h('p', { class: 'map-hint', role: 'status' });
     this.list = h('div', { class: 'map-list' });
+    this.title = h('h2');
+    /** Every city is painted only once. */
+    this.pictures = new Map();
     this.homeButton = button('', () => this.#choosing(!this.choosing), 'button small');
-    this.element = h('div', { class: 'overlay map', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('map.title') },
+    this.element = h('div', { class: 'overlay map', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('walk.guide') },
       h('div', { class: 'card map-card' },
         h('div', { class: 'map-frame' }, this.canvas, this.hint,
           h('div', { class: 'map-zoom' }, ...[['+', 'map.closer', 1.6], ['−', 'map.farther', 1 / 1.6]].map(([text, label, by]) => h('button', { type: 'button', class: 'button small', 'aria-label': t(label), text, on: { click: () => this.#zoom(by) } })))),
-        h('div', { class: 'map-side' }, h('h2', { text: t('map.title') }), this.list, h('div', { class: 'button-row' }, this.homeButton, button(t('map.close'), close, 'button small primary')), h('p', { class: 'setting-note', text: t('place.credit') }))));
+        h('div', { class: 'map-side' }, this.title, this.list, h('div', { class: 'button-row' }, this.homeButton, button(t('map.close'), close, 'button small primary')), h('p', { class: 'setting-note', text: t('place.credit') }))));
     this.element.hidden = true;
     this.#listen();
   }
@@ -35,11 +38,13 @@ export class MapPanel {
   }
 
   /** `places` are { name, kind, map, metres, goal }, nearest first. `here` is [x, y, direction] on the map. */
-  show({ city, square, places, here, home }) {
+  show({ title, city, square, places, here, home }) {
     const first = !this.open;
     Object.assign(this, { city, places, here, home });
     this.element.hidden = false;
-    this.picture ??= paint(city, square);
+    this.title.textContent = title;
+    if (!this.pictures.has(city)) this.pictures.set(city, paint(city, square));
+    this.picture = this.pictures.get(city);
     if (first) {
       this.at = [here[0], here[1]];
       this.scale = Math.max(0.75, this.canvas.clientWidth / 620);
@@ -167,10 +172,10 @@ function paint({ limits: [west, north, east, south], lanes, areas, houses }, squ
   ctx.lineCap = ctx.lineJoin = 'round';
   const line = (points, close) => { points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); if (close) ctx.closePath(); };
   for (const { kind, map } of areas) {
-    const river = AREA_KINDS[kind] === 'river';
+    const name = AREA_KINDS[kind], river = name === 'river';
     ctx.beginPath();
     line(map, !river);
-    ctx.fillStyle = ctx.strokeStyle = AREA_KINDS[kind] === 'green' ? COLORS.green : COLORS.water;
+    ctx.fillStyle = ctx.strokeStyle = name === 'green' ? COLORS.green : name === 'island' ? COLORS.paper : COLORS.water;
     ctx.lineWidth = 18;
     if (river) ctx.stroke();
     else ctx.fill();

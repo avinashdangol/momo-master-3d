@@ -46,6 +46,7 @@ export class SaveManager {
       city: Object.hasOwn(CITIES, data.city) ? data.city : 'kathmandu',
       levels,
       home: data.home ?? null,
+      ...(data.homes && typeof data.homes === 'object' && { homes: data.homes }),
       souvenirs: Array.isArray(data.souvenirs) ? KEEPSAKES.filter((id) => data.souvenirs.includes(id)) : [],
     };
   }

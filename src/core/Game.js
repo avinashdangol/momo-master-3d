@@ -35,12 +35,12 @@ import { rupees } from '../ui/dom.js';
 import { t } from '../ui/i18n.js';
 import { line, orderOf } from '../ui/lines.js';
 import { UIManager } from '../ui/UIManager.js';
-import { toMap, toScene } from '../world/mapPlaces.js';
 import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
 import { CITIES } from '../data/shop.js';
 import { musicAt } from '../data/music.js';
+import { BOAT_PRICE } from '../data/pokhara.js';
 import { fillScreen, isPhone, keepLandscape, ScreenLock, toggleFullScreen, vibrate } from './device.js';
 import { InputManager } from './InputManager.js';
 import { Loop } from './Loop.js';
@@ -77,7 +77,11 @@ const TARGETS = {
 
 /** Connects the rules, the 3D scene, the interface and the input. */
 /** From where to where things fade away in the distance. The river and the mountains lie in clearer air than a narrow street. */
-const SIGHT = { street: { from: 7, to: 36 }, basantapur: { from: 45, to: 190, low: true }, chitwan: { from: 16, to: 75 }, namche: { from: 16, to: 90 } };
+const SIGHT = { lakeside: { from: 70, to: 190, low: true }, street: { from: 7, to: 36 }, basantapur: { from: 45, to: 190, low: true }, chitwan: { from: 16, to: 75 }, namche: { from: 16, to: 90 } };
+
+/** The wide scenes that one can walk through, and the city each belongs to. */
+const OPEN = { basantapur: 'kathmandu', lakeside: 'pokhara' };
+const openScene = (city) => Object.keys(OPEN).find((scene) => OPEN[scene] === city);
 
 export class Game {
   constructor(canvas, uiRoot) {
@@ -451,8 +455,7 @@ export class Game {
     this.ui.summary.show(this.summary, {
       money: economy.money, city: this.scene, otherCities: this.place === 'street' ? business.otherCities : [],
       rankText: this.#rankText(),
-      // Basantapur is in Kathmandu.
-      canGoOut: this.#inKathmandu,
+      canGoOut: Boolean(openScene(business.city)),
       tomorrow: festivalOn(business.day) ?? (rainsOn(business.day) ? 'rain' : null),
     });
     this.setScreen('summary');
@@ -497,8 +500,14 @@ export class Game {
     return best;
   }
 
-  get #inKathmandu() {
-    return ['kathmandu', 'basantapur'].includes(this.scene);
+  /** Whether the stall stands in a town that one can walk through. */
+  get #open() {
+    return this.scene in OPEN;
+  }
+
+  /** Breaks are for the square of Basantapur, and for the cities outside Kathmandu that have a map. */
+  get #hasBreaks() {
+    return this.#open || (this.business.city !== 'kathmandu' && Boolean(openScene(this.business.city)));
   }
 
   travel(city) {
@@ -556,7 +565,7 @@ export class Game {
       dishes: business.board.dishes.map((dish) => ({ ...dish, name: t(`recipe.${dish.id}`), price: t('hud.money', { amount: dish.price }) })),
     });
     this.extras.show(Object.fromEntries(['tables', 'stall', 'tea', 'cook', 'waiter'].map((id) => [id, business.level(id)])));
-    this.shelf.show(this.market.owned, this.scene === 'basantapur');
+    this.shelf.show(this.market.owned, this.#open);
     this.ui.setSauces(business.sauces);
     this.ui.setExtras(business.extras);
     this.ui.refreshPrompt(this.cooking);
@@ -568,9 +577,10 @@ export class Game {
     return this.audio.settings.place;
   }
 
-  /** What is around the stall: a city from CITIES, or basantapur. */
+  /** What is around the stall: a city from CITIES, or a wide scene from OPEN. */
   get scene() {
-    return this.outing || this.place === 'basantapur' ? 'basantapur' : this.business.city;
+    if (this.place === 'basantapur') return 'basantapur';
+    return ((this.outing || this.away) && openScene(this.business.city)) || this.business.city;
   }
 
   /** The stall the start screen shows: street, basantapur, or a city where one has been bought. */
@@ -631,21 +641,30 @@ export class Game {
 
   /** Slow devices get by with fewer people and vehicles. */
   #thinOut(life) {
-    life.traffic.limit = life.walking.limit = this.scene === 'basantapur' ? 5 : 2;
+    life.traffic.limit = life.walking.limit = this.#open ? 5 : 2;
   }
 
-  /** The houses of Basantapur are built the first time somebody goes there. */
+  /** The houses of a town are built the first time somebody goes there. */
   async #openDistrict() {
+    const { scene } = this, name = OPEN[scene];
+    this.loadings ??= {};
     this.opening = true;
     this.ui.setLoading(true);
     try {
-      this.districtLoading ??= import('../scenes/basantapur/district.js')
-        .then(({ createDistrict }) => createDistrict({ size: this.phone ? 256 : 512, pause: nextFrame, reach: this.phone ? 130 : 190 }));
-      this.district = await this.districtLoading;
+      const options = { size: this.phone ? 256 : 512, pause: nextFrame, reach: this.phone ? 130 : 190 };
+      this.districtLoading = this.loadings[name] ??= name === 'kathmandu'
+        ? import('../scenes/basantapur/district.js').then(({ createDistrict }) => createDistrict(options))
+        : import('../scenes/basantapur/town.js').then(({ createTown }) => createTown(name, options));
+      const district = await this.districtLoading;
+      if (this.scene !== scene) return;
+      // Only one town at a time keeps its houses in memory.
+      if (this.district !== district) this.district?.city?.clear();
+      this.district = district;
       this.explorer ??= new Explorer(this.view.camera, this.district, createOwner(this.audio.settings));
+      this.explorer.enter(this.district);
       // What can be seen from the stall is there from the start.
-      while (this.scene === 'basantapur' && this.district.city?.update(0, 0, 2)) await nextFrame();
-      if (this.scene !== 'basantapur') return;
+      while (this.scene === scene && this.district.city?.update(0, 0, 2)) await nextFrame();
+      if (this.scene !== scene) return;
       this.view.scene.add(this.district.root, this.district.life.root, this.explorer.root);
       this.street.userData.glowing.push(this.district.town.userData.material);
       this.#useLife(this.district.life);
@@ -654,7 +673,7 @@ export class Game {
     } catch (error) {
       // Without the town there is still the stall on an empty square.
       console.error(error);
-      this.districtLoading = null;
+      this.districtLoading = this.loadings[name] = null;
       this.ui.showToast(t('error.place'));
     } finally {
       this.opening = false;
@@ -674,17 +693,19 @@ export class Game {
   #showCity() {
     const city = this.scene;
     if (this.street?.userData.city === city) return;
-    const open = city === 'basantapur';
+    const open = this.#open;
     this.view.setSight(SIGHT[city] ?? SIGHT.street);
     this.district?.root.removeFromParent();
     this.explorer?.root.removeFromParent();
     if (this.street) {
-      this.view.scene.remove(this.street);
-      this.street.traverse((object) => {
+      const old = this.street;
+      this.view.scene.remove(old);
+      // The browser may still be preparing its shaders, when somebody comes and goes quickly.
+      Promise.resolve(this.view.effects.compiling).then(() => old.traverse((object) => {
         object.geometry?.dispose();
         for (const kind of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) object.material?.[kind]?.dispose();
         object.material?.dispose();
-      });
+      }));
     }
     this.street = createStreet(city);
     this.street.userData.city = city;
@@ -805,8 +826,16 @@ export class Game {
   }
 
   /** Leaves the stall for a walk. The day stands still, so no customer waits in vain. */
-  takeBreak() {
-    if (this.screen !== 'playing' || this.scene !== 'basantapur') return;
+  async takeBreak() {
+    if (this.screen !== 'playing' || this.away || !this.#hasBreaks) return;
+    if (!this.#open) {
+      // The day waits while the town comes.
+      this.away = true;
+      this.cooking.setMixing(false);
+      if (await this.#arrive('playing')) this.#startWalk();
+      else this.#endOuting();
+      return;
+    }
     // The town could not be loaded before. Perhaps the connection is back.
     if (!this.district?.root.parent) {
       if (!this.districtLoading) this.#openDistrict();
@@ -816,20 +845,26 @@ export class Game {
     this.#startWalk();
   }
 
-  /** After work, from both stalls in Kathmandu: an evening in Basantapur. */
-  async goOut() {
-    if (this.screen !== 'summary' || this.outing || !this.#inKathmandu) return;
-    this.outing = true;
+  /** Brings the town around the stall. Returns false when it could not be loaded, or the player is no longer on this `screen`. */
+  async #arrive(screen) {
     this.#showCity();
     await this.districtLoading?.catch(() => {});
     // The people of the district move in a moment after it has loaded.
-    while (this.districtLoading && !this.district?.root.parent && this.screen === 'summary') await nextFrame();
-    if (this.screen !== 'summary' || !this.district?.root.parent) return this.#endOuting();
-    this.#startWalk();
+    while (this.districtLoading && !this.district?.root.parent && this.screen === screen) await nextFrame();
+    return this.screen === screen && Boolean(this.district?.root.parent);
+  }
+
+  /** After work: an evening in town. */
+  async goOut() {
+    if (this.screen !== 'summary' || this.outing || !openScene(this.business.city)) return;
+    this.outing = true;
+    if (await this.#arrive('summary')) this.#startWalk();
+    else this.#endOuting();
   }
 
   #startWalk() {
     const { district, home } = this;
+    home.city = district.name;
     this.#showHome();
     this.goal = this.outing && home.door && district.city ? district.home : district.spots[0];
     this.walked = 0;
@@ -844,12 +879,13 @@ export class Game {
 
   /** Everything that can be found on the map of the city. */
   get #places() {
-    const { spots, landmarks, home } = this.district;
-    return [...(this.home.door ? [home] : []), ...landmarks, ...spots];
+    const { spots, landmarks, home, boats } = this.district;
+    return [...(this.home.door ? [home] : []), ...landmarks, ...spots, ...boats];
   }
 
   #nameOf(place) {
     if (place.kind === 'home') return t('home.title');
+    if (place.kind === 'boat') return t('boat.to', { place: t(`quarter.${place.id}`) });
     if (place.kind === 'sight') return t(`quarter.${place.id}`);
     return place.food ? t('food.at', { food: t(`food.${place.food}`), place: t(`quarter.${place.place}`) }) : t(`spot.${place.id}`);
   }
@@ -864,12 +900,12 @@ export class Game {
   }
 
   #drawMap() {
-    const { district, explorer: { mover } } = this, [x, y] = toMap(mover.x, mover.z), [ax, ay] = toMap(mover.x + Math.sin(mover.turn), mover.z + Math.cos(mover.turn));
+    const { district, explorer: { mover } } = this, { toMap } = district, [x, y] = toMap(mover.x, mover.z), [ax, ay] = toMap(mover.x + Math.sin(mover.turn), mover.z + Math.cos(mover.turn));
     const places = this.#places.map((place) => ({
       target: place, name: this.#nameOf(place), kind: place.kind ?? place.food ?? 'bench', map: toMap(place.x, place.z), goal: place === this.goal,
       metres: Math.round(Math.hypot(place.x - mover.x, place.z - mover.z) / 10) * 10,
     })).sort((a, b) => a.metres - b.metres);
-    this.ui.map.show({ city: district.city.data, square: district.square, places, here: [x, y, Math.atan2(ax - x, ay - y)], home: this.home.door });
+    this.ui.map.show({ title: t('map.title', { city: t(`city.${district.name}`) }), city: district.city.data, square: district.square, places, here: [x, y, Math.atan2(ax - x, ay - y)], home: this.home.door });
   }
 
   closeMap() {
@@ -901,7 +937,7 @@ export class Game {
     const { district } = this, { door } = this.home;
     district.sign.visible = Boolean(door && district.city);
     if (!district.sign.visible) return;
-    const [x, z] = toScene(door[0], door[1]), [ax, az] = toScene(door[0] + Math.sin(door[2]), door[1] + Math.cos(door[2]));
+    const { toScene } = district, [x, z] = toScene(door[0], door[1]), [ax, az] = toScene(door[0] + Math.sin(door[2]), door[1] + Math.cos(door[2]));
     Object.assign(district.home, { x, z, turn: Math.atan2(ax - x, az - z) });
     district.sign.position.set(x, district.ground.height(x, z), z);
     district.sign.rotation.y = district.home.turn;
@@ -964,6 +1000,26 @@ export class Game {
     this.#saveProgress();
   }
 
+  /** A boat to the other shore. The own vehicle waits at the landing. */
+  #sail({ id, to, x, z }) {
+    const { explorer, district } = this;
+    if (explorer.mode === 'ride' && !explorer.dismount()) return this.ui.showToast(t('walk.too_fast'));
+    if (this.economy.money < BOAT_PRICE) {
+      this.audio.play('wrong');
+      return this.ui.showToast(t('boat.poor'));
+    }
+    this.economy.spend(BOAT_PRICE);
+    this.audio.play('coins');
+    this.audio.play('pour');
+    this.ui.walk.release();
+    this.ui.walk.sail();
+    const turn = Math.atan2(to[0] - x, to[1] - z);
+    explorer.walker.place(...district.obstacles.free(...to, 0.34), turn);
+    explorer.yaw = turn;
+    this.ui.showToast(t('boat.there', { place: t(`quarter.${id}`) }), 3000);
+    this.#saveProgress();
+  }
+
   /** Gets on one of the own vehicles, or off with null. 'foot' leaves them at the stall. */
   ride(id) {
     if (this.screen !== 'walking') return;
@@ -991,6 +1047,8 @@ export class Game {
     if (spot) return ['walk.sit', () => this.#relax(spot)];
     const { home } = this.district;
     if (this.district.sign.visible && Math.hypot(home.x - explorer.mover.x, home.z - explorer.mover.z) < 3) return [this.outing ? 'home.enter' : 'home.visit', () => this.#enterHome()];
+    const boat = this.district.boats.find((each) => Math.hypot(each.x - explorer.mover.x, each.z - explorer.mover.z) < 2.6);
+    if (boat) return ['boat.go', () => this.#sail(boat), { place: t(`quarter.${boat.id}`), price: rupees(BOAT_PRICE) }];
     const shop = explorer.nearShop(this.district.shops);
     if (shop) return ['market.talk', () => this.#enterShop(shop)];
     if (explorer.nearRide) return ['walk.get_on', () => this.ride(explorer.ride)];
@@ -1041,7 +1099,7 @@ export class Game {
       this.changeSettings({ extra: good.id });
       this.explorer.dress(createOwner(this.audio.settings));
     }
-    if (this.shelf.show(this.market.owned, this.scene === 'basantapur')) this.view.refreshShadows();
+    if (this.shelf.show(this.market.owned, this.#open)) this.view.refreshShadows();
     this.ui.showToast(t({ eat: 'market.eaten', wear: 'market.worn', keep: 'market.kept' }[good.use]), 3200);
     this.#saveProgress();
   }
@@ -1076,8 +1134,8 @@ export class Game {
   }
 
   #endOuting() {
-    if (!this.outing) return;
-    this.outing = false;
+    if (!this.outing && !this.away) return;
+    this.outing = this.away = false;
     this.#showCity();
   }
 
@@ -1182,7 +1240,7 @@ export class Game {
       return this.ui.walk.key(event.code, true);
     }
     if (this.screen !== 'playing') return false;
-    if (event.code === 'KeyB' && !event.repeat && this.scene === 'basantapur') return this.takeBreak(), true;
+    if (event.code === 'KeyB' && !event.repeat && this.#hasBreaks) return this.takeBreak(), true;
     // The number keys mean ingredients, then drinks and sides, or sauces once the momos are on the plate.
     const sauce = this.cooking.stage === Stage.FINISHING ? SAUCES[Number(event.key) - 1]?.id : null;
     if (sauce && this.business.sauces.includes(sauce) && !event.repeat) return this.cooking.addAchar(sauce), true;
@@ -1225,7 +1283,7 @@ export class Game {
     }
     if (this.screen === 'wardrobe') return this.mirror.render(this.view.renderer, delta, this.view.size, this.ui.wardrobe.covered(), this.view.scene.environment);
     // Pausing freezes every timer and animation, because they all use this value.
-    const step = ['paused', 'shop', 'board', 'wardrobe'].includes(this.screen) ? 0 : delta * this.speed;
+    const step = ['paused', 'shop', 'board', 'wardrobe'].includes(this.screen) || (this.away && this.screen === 'playing') ? 0 : delta * this.speed;
     if (this.screen === 'playing') {
       this.helpers.update(step, this.cooking, { cook: this.business.owns('cook'), waiter: this.business.owns('waiter') });
       this.cooking.update(step);
@@ -1320,11 +1378,11 @@ export class Game {
   /** On the square, vehicles can also be far away in front. Then only their distance counts. */
   #streetSounds(step) {
     let { items } = this.streetLife.traffic, music;
-    if (this.scene === 'basantapur') {
+    if (this.#open && this.district) {
       const { x, z } = this.view.free ? this.explorer.mover : { x: 0, z: 0 };
       items = items.map((item) => ({ ...item, x: Math.hypot(item.x - x, item.z - z) * (item.x < x ? -1 : 1), z: 0 }));
-      const turn = this.view.free ? this.explorer.yaw : Math.PI, here = toMap(x, z), right = toMap(x - Math.cos(turn), z + Math.sin(turn));
-      music = musicAt(...here, [right[0] - here[0], right[1] - here[1]]);
+      const turn = this.view.free ? this.explorer.yaw : Math.PI, { toMap } = this.district, here = toMap(x, z), right = toMap(x - Math.cos(turn), z + Math.sin(turn));
+      if (this.district.name === 'kathmandu') music = musicAt(...here, [right[0] - here[0], right[1] - here[1]]);
       // The own engine is always close.
       const own = this.view.free && this.explorer.mode === 'ride' && RIDES[this.explorer.ride];
       if (own) items.push({ id: `own ${this.explorer.ride}`, variant: { engine: own.engine, speed: own.top, quiet: 0.5 }, x: 0, z: 0, direction: 1, speed: Math.abs(this.explorer.rider.speed) });

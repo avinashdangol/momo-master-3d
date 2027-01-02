@@ -12,7 +12,8 @@ export const LANES = {
   primary_link: [6, 'asphalt'], secondary_link: [6, 'asphalt'], residential: [4.6, 'asphalt'], living_street: [4.4, 'lane'], pedestrian: [5, 'lane'],
   service: [3.6, 'asphalt'], footway: [2, 'stone'], path: [1.8, 'stone'], steps: [2.4, 'stone'], cycleway: [2, 'asphalt'], track: [2.6, 'dust'],
 };
-export const AREA_KINDS = ['water', 'green', 'river'];
+/** A lake is so large that it reaches over the edge of the map. Its islands lie on top of it. */
+export const AREA_KINDS = ['water', 'green', 'river', 'lake', 'island'];
 const LISTS = { houses: ['floors', 'kind'], lanes: ['kind', 'name'], areas: ['kind', 'name'] };
 
 export function writeCity({ source, middle, limits, ...lists }) {

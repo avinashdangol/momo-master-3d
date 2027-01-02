@@ -5,7 +5,7 @@
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
 - **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and more stalls in Pokhara, Chitwan and Namche, at the roadside or in Basantapur with walks, rides and rests in the town. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** Pokhara, Chitwan and Namche from OpenStreetMap, more details in Basantapur, a link to the real square, then balancing after real play.
+- **Next milestone:** Chitwan and Namche from OpenStreetMap, more details in Basantapur, a link to the real square, then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -422,3 +422,17 @@ The project owner asked for more cities. Chitwan (Rs. 12,000) and Namche (Rs. 20
 | `npm test` | 196 of 196 passed |
 | Browser tests | 40 of 41 in one run. The one that failed found the late music. After the fix the 5 city tests and the 5 sound and recovery tests passed; the other 31 were not run again |
 | Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Between 24 and 36 pictures a second on the square, 28 to 50 on New Road, 32 to 60 in Asan, 22 to 60 at Swayambhu. The same build varied that much with how busy this PC was. No real phone was used |
+
+## 2027-01-02: Pokhara from OpenStreetMap
+
+- **Map:** `build-city.mjs pokhara <download>` writes `src/assets/pokhara.city.gz` (106 KB). Lakes made of many pieces are joined and cut at the edge of the map.
+- **Any town:** `scenes/basantapur/town.js` builds a town from its map and one data file, here `data/pokhara.js`. `world/mapPlaces.js` turns places for any stall. Only one town keeps its houses in memory.
+- **Water:** `world/Obstacles.js` keeps people on the shore, or on the island once they are there. The boat costs money and takes them over.
+- **Breaks:** outside Kathmandu the stall keeps its own view while cooking. A break stops the day, and the real town takes its place.
+- **Homes:** one in each city. Saved games keep the one in Kathmandu.
+
+| Check | Result |
+|---|---|
+| `npm test` | 204 of 204 passed |
+| Browser tests | 42 of 43 in one run. The one that failed found graphics messages that come when a place is left while the browser still prepares its shaders. The old place is now cleared after that. Then the 24 tests that change places or stalls passed, and the two Pokhara tests three times each; the other 17 were not run again |
+| Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Barahi Ghat 30 pictures a second, hotels 18, pagoda hill 25, Lakeside Road only 9 to 15. In the same minutes the square of Kathmandu had 10 instead of its usual 24 to 36, so this PC was busy. No real phone was used |

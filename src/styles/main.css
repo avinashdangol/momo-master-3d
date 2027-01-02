@@ -420,6 +420,9 @@ button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; t
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px;
 }
 .walk-top .button-row { margin-left: auto; }
+.veil { position: fixed; inset: 0; background: #17384a; opacity: 0; pointer-events: none; }
+.veil.sailing { animation: sail 1.6s ease-out; }
+@keyframes sail { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 .walk-place { padding: 10px 16px; color: #fff; background: rgb(45 18 12 / 0.72); border-radius: 12px; }
 .walk-hint {
   position: absolute; left: 50%; bottom: calc(14px + var(--safe-bottom, env(safe-area-inset-bottom))); transform: translateX(-50%); width: max-content; max-width: 92vw;
