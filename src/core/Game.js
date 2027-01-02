@@ -6,9 +6,11 @@ import { CUSTOMERS } from '../data/config.js';
 import { DAY } from '../data/day.js';
 import { EXTRAS, INGREDIENTS, SAUCES } from '../data/recipes.js';
 import { REPLIES } from '../data/replies.js';
-import { RIDES } from '../data/rides.js';
+import { FOODS } from '../data/food.js';
+import { REST, RIDES } from '../data/rides.js';
 import { Business } from '../economy/Business.js';
 import { EconomyManager } from '../economy/EconomyManager.js';
+import { Home } from '../progress/Home.js';
 import { Goals } from '../progress/Goals.js';
 import { Rest } from '../progress/Rest.js';
 import { Streak } from '../progress/Streak.js';
@@ -22,19 +24,23 @@ import { StallExtras } from '../scenes/StallExtras.js';
 import { StallScene } from '../scenes/StallScene.js';
 import { StreetLife } from '../scenes/StreetLife.js';
 import { Explorer } from '../scenes/Explorer.js';
+import { HomeRoom } from '../scenes/HomeRoom.js';
 import { Mirror } from '../scenes/Mirror.js';
 import { createOwner } from '../data/owner.js';
 import { Market } from '../economy/Market.js';
 import { Shelf } from '../scenes/keepsakes.js';
 import { createStreet } from '../scenes/StreetScene.js';
 import { Helpers } from '../staff/Helpers.js';
+import { rupees } from '../ui/dom.js';
 import { t } from '../ui/i18n.js';
 import { line, orderOf } from '../ui/lines.js';
 import { UIManager } from '../ui/UIManager.js';
+import { toMap, toScene } from '../world/mapPlaces.js';
 import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
 import { CITIES } from '../data/shop.js';
+import { musicAt } from '../data/music.js';
 import { fillScreen, isPhone, keepLandscape, ScreenLock, toggleFullScreen, vibrate } from './device.js';
 import { InputManager } from './InputManager.js';
 import { Loop } from './Loop.js';
@@ -82,6 +88,7 @@ export class Game {
     this.streak = new Streak(this.bus);
     this.goals = new Goals(this.bus, this.streak);
     this.rest = new Rest(this.bus);
+    this.home = new Home();
     this.market = new Market(this.economy);
     this.phone = isPhone();
     this.screenLock = new ScreenLock();
@@ -134,7 +141,12 @@ export class Game {
       look: (dx, dy) => this.explorer?.look(dx, dy),
       act: () => this.act(),
       ride: (id) => this.ride(id),
-      nextGoal: () => { this.goal = (this.goal + 1) % this.district.spots.length; },
+      openMap: () => this.openMap(),
+      go: (target) => this.goTo(target),
+      settle: (x, y) => this.settle(x, y),
+      closeMap: () => this.closeMap(),
+      sleep: () => this.sleep(),
+      leaveRoom: () => this.leaveRoom(),
       goOut: () => this.goOut(),
       openWardrobe: () => this.openWardrobe(),
       dress: (choice) => this.dress(choice),
@@ -379,6 +391,7 @@ export class Game {
     this.streak.load(progress);
     this.goals.load(progress);
     this.rest.load(progress);
+    this.home.load(progress);
     this.market.load(progress);
     this.#showCity();
     this.#showBusiness();
@@ -627,14 +640,16 @@ export class Game {
     this.ui.setLoading(true);
     try {
       this.districtLoading ??= import('../scenes/basantapur/district.js')
-        .then(({ createDistrict }) => createDistrict({ size: this.phone ? 256 : 512, pause: nextFrame }));
+        .then(({ createDistrict }) => createDistrict({ size: this.phone ? 256 : 512, pause: nextFrame, reach: this.phone ? 130 : 190 }));
       this.district = await this.districtLoading;
-      this.explorer ??= new Explorer(this.view.camera, this.district.obstacles, this.district.spots, createOwner(this.audio.settings));
+      this.explorer ??= new Explorer(this.view.camera, this.district, createOwner(this.audio.settings));
+      // What can be seen from the stall is there from the start.
+      while (this.scene === 'basantapur' && this.district.city?.update(0, 0, 2)) await nextFrame();
       if (this.scene !== 'basantapur') return;
       this.view.scene.add(this.district.root, this.district.life.root, this.explorer.root);
       this.street.userData.glowing.push(this.district.town.userData.material);
       this.#useLife(this.district.life);
-      this.atmosphere.setStreet(this.street, this.stall, this.district.hills);
+      this.atmosphere.setStreet(this.street, this.stall, this.district.hills.material);
       if (this.graphicsReady) await this.view.effects.compile();
     } catch (error) {
       // Without the town there is still the stall on an empty square.
@@ -730,7 +745,7 @@ export class Game {
 
   #saveProgress() {
     // Say so once, so the player is not surprised later.
-    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress, ...this.streak.progress, ...this.goals.progress, ...this.rest.progress, ...this.market.progress }) && !this.saveWarned) {
+    if (!this.save.saveProgress({ ...this.economy.progress, ...this.business.progress, ...this.streak.progress, ...this.goals.progress, ...this.rest.progress, ...this.market.progress, ...this.home.progress }) && !this.saveWarned) {
       this.saveWarned = true;
       this.ui.showToast(t('error.save'));
     }
@@ -814,12 +829,139 @@ export class Game {
   }
 
   #startWalk() {
-    this.goal = 0;
+    const { district, home } = this;
+    this.#showHome();
+    this.goal = this.outing && home.door && district.city ? district.home : district.spots[0];
     this.walked = 0;
     this.view.setFree(true);
     this.explorer.start(this.audio.settings.ride);
     this.setScreen('walking');
     this.ui.walk.choose(true, this.audio.settings.ride);
+    if (this.outing && district.city && !home.door) this.ui.showToast(t('home.none'), 5000);
+  }
+
+  // ---------- The map, food and home ----------
+
+  /** Everything that can be found on the map of the city. */
+  get #places() {
+    const { spots, landmarks, home } = this.district;
+    return [...(this.home.door ? [home] : []), ...landmarks, ...spots];
+  }
+
+  #nameOf(place) {
+    if (place.kind === 'home') return t('home.title');
+    if (place.kind === 'sight') return t(`quarter.${place.id}`);
+    return place.food ? t('food.at', { food: t(`food.${place.food}`), place: t(`quarter.${place.place}`) }) : t(`spot.${place.id}`);
+  }
+
+  openMap() {
+    if (this.screen !== 'walking' || this.shopping) return;
+    const { city } = this.district;
+    // Without the city the arrow simply goes on to the next bench.
+    if (!city) { const { spots } = this.district; this.goal = spots[(spots.indexOf(this.goal) + 1) % spots.length]; return; }
+    this.ui.walk.talk(true);
+    this.#drawMap();
+  }
+
+  #drawMap() {
+    const { district, explorer: { mover } } = this, [x, y] = toMap(mover.x, mover.z), [ax, ay] = toMap(mover.x + Math.sin(mover.turn), mover.z + Math.cos(mover.turn));
+    const places = this.#places.map((place) => ({
+      target: place, name: this.#nameOf(place), kind: place.kind ?? place.food ?? 'bench', map: toMap(place.x, place.z), goal: place === this.goal,
+      metres: Math.round(Math.hypot(place.x - mover.x, place.z - mover.z) / 10) * 10,
+    })).sort((a, b) => a.metres - b.metres);
+    this.ui.map.show({ city: district.city.data, square: district.square, places, here: [x, y, Math.atan2(ax - x, ay - y)], home: this.home.door });
+  }
+
+  closeMap() {
+    if (!this.ui.map.open) return;
+    this.ui.map.close();
+    this.ui.walk.talk(false);
+  }
+
+  goTo(target) {
+    this.goal = target;
+    this.closeMap();
+  }
+
+  /** The player lives here from now on, if there is a house. */
+  settle(mx, my) {
+    const door = this.district.city.doorNear(mx, my);
+    if (!door) return this.ui.showToast(t('home.no_house'));
+    this.home.move(...door);
+    this.#showHome();
+    this.goal = this.district.home;
+    this.#saveProgress();
+    this.audio.play('goal');
+    this.ui.showToast(t('home.chosen'), 4000);
+    this.#drawMap();
+  }
+
+  /** The golden sign above the own door. */
+  #showHome() {
+    const { district } = this, { door } = this.home;
+    district.sign.visible = Boolean(door && district.city);
+    if (!district.sign.visible) return;
+    const [x, z] = toScene(door[0], door[1]), [ax, az] = toScene(door[0] + Math.sin(door[2]), door[1] + Math.cos(door[2]));
+    Object.assign(district.home, { x, z, turn: Math.atan2(ax - x, az - z) });
+    district.sign.position.set(x, district.ground.height(x, z), z);
+    district.sign.rotation.y = district.home.turn;
+  }
+
+  #enterHome() {
+    if (this.explorer.mode === 'ride' && !this.explorer.dismount()) return this.ui.showToast(t('walk.too_fast'));
+    this.room ??= new HomeRoom();
+    this.room.show(this.audio.settings);
+    this.ui.home.show(this.outing);
+    this.audio.play('door');
+    this.setScreen('home');
+  }
+
+  /** In the evening until the next morning, on a break only for a moment. */
+  sleep() {
+    if (this.screen !== 'home' || this.room.asleep) return;
+    this.room.sleep();
+    this.ui.home.sleep();
+    this.audio.play('happy');
+  }
+
+  #wakeUp() {
+    this.room.hide();
+    if (this.outing) {
+      this.#endWalk();
+      this.rest.relax('home', REST.guests);
+      this.startDay();
+      return this.ui.showToast(t('home.morning'), 4000);
+    }
+    this.setScreen('walking');
+    const fresh = this.rest.relax('home');
+    this.ui.showToast(fresh ? t('walk.rested', { count: this.rest.guests }) : t('walk.calm'), 3600);
+    this.#saveProgress();
+  }
+
+  leaveRoom() {
+    if (this.screen !== 'home' || this.room.asleep) return;
+    this.room.hide();
+    this.audio.play('door');
+    this.setScreen('walking');
+  }
+
+  /** Pays and sits down at the counter. */
+  #eat(spot) {
+    const { price } = FOODS[spot.food];
+    if (this.economy.money < price) {
+      this.audio.play('wrong');
+      return this.ui.showToast(t('food.poor'));
+    }
+    if (!this.explorer.sit(spot)) return this.ui.showToast(t('walk.too_fast'));
+    this.economy.spend(price);
+    this.audio.play('coins');
+    this.relaxed = false;
+    this.ui.walk.release();
+    const meal = this.district.meals[spot.food];
+    meal.position.set(spot.plate.x, this.district.ground.height(spot.x, spot.z) + meal.userData.height, spot.plate.z);
+    meal.rotation.y = spot.turn + Math.PI;
+    meal.visible = true;
+    this.#saveProgress();
   }
 
   /** Gets on one of the own vehicles, or off with null. 'foot' leaves them at the stall. */
@@ -845,7 +987,10 @@ export class Game {
     // Not right at the start, when one has only just left.
     if (explorer.nearStall && this.walked > 2) return [this.outing ? 'walk.home' : 'walk.enter', () => this.backToWork()];
     const spot = explorer.nearSpot;
+    if (spot?.food) return ['food.order', () => this.#eat(spot), { food: t(`food.${spot.food}`), price: rupees(FOODS[spot.food].price) }];
     if (spot) return ['walk.sit', () => this.#relax(spot)];
+    const { home } = this.district;
+    if (this.district.sign.visible && Math.hypot(home.x - explorer.mover.x, home.z - explorer.mover.z) < 3) return [this.outing ? 'home.enter' : 'home.visit', () => this.#enterHome()];
     const shop = explorer.nearShop(this.district.shops);
     if (shop) return ['market.talk', () => this.#enterShop(shop)];
     if (explorer.nearRide) return ['walk.get_on', () => this.ride(explorer.ride)];
@@ -911,7 +1056,7 @@ export class Game {
   }
 
   act() {
-    if (this.screen === 'walking' && !this.ui.walk.choosing && !this.shopping) this.offer?.[1]();
+    if (this.screen === 'walking' && !this.ui.walk.choosing && !this.shopping && !this.ui.map.open) this.offer?.[1]();
   }
 
   #relax(spot) {
@@ -940,6 +1085,7 @@ export class Game {
     this.#endOuting();
     if (!this.view.free) return;
     this.leaveShop();
+    this.closeMap();
     this.ui.walk.choose(false);
     this.explorer.stop();
     this.view.setFree(false);
@@ -1010,6 +1156,8 @@ export class Game {
     if (event.key === 'Escape') {
       if (event.repeat || this.ui.closeDialog()) return true;
       if (this.screen === 'walking' && this.ui.walk.choosing) return this.ui.walk.choose(false), true;
+      if (this.ui.map.open) return this.closeMap(), true;
+      if (this.screen === 'home') return this.leaveRoom(), true;
       if (this.screen === 'walking' && this.shopping) return this.leaveShop(), true;
       if (this.screen === 'shop') this.closeShop();
       else if (this.screen === 'board') this.setScreen('playing');
@@ -1026,6 +1174,8 @@ export class Game {
         if (choice && !event.repeat) choice.click();
         return Boolean(choice);
       }
+      if (event.code === 'KeyM') return event.repeat || (this.ui.map.open ? this.closeMap() : this.openMap()), true;
+      if (this.ui.map.open) return false;
       if (event.code === 'KeyB') return event.repeat || this.backToWork(), true;
       if (event.code === 'KeyE') return event.repeat || this.act(), true;
       if (event.code === 'KeyR') return event.repeat || walk.rideButton.click(), true;
@@ -1068,6 +1218,11 @@ export class Game {
   // ---------- Every frame ----------
 
   frame(delta) {
+    if (this.screen === 'home') {
+      this.room.render(this.view.renderer, delta * Math.max(1, this.speed), this.view.size, this.view.scene.environment);
+      if (this.room.rested) this.#wakeUp();
+      return;
+    }
     if (this.screen === 'wardrobe') return this.mirror.render(this.view.renderer, delta, this.view.size, this.ui.wardrobe.covered(), this.view.scene.environment);
     // Pausing freezes every timer and animation, because they all use this value.
     const step = ['paused', 'shop', 'board', 'wardrobe'].includes(this.screen) ? 0 : delta * this.speed;
@@ -1086,6 +1241,7 @@ export class Game {
       if (this.receiptTime <= 0) this.ui.hideReceipt();
     }
     if (this.screen === 'walking') this.#walk(step);
+    else if (this.district?.root.parent && !this.view.free) this.#showCityAround(0, 0);
     if (this.introTime !== null) this.#playIntro();
     this.stall.arrowTarget = this.#guideTarget();
     this.stall.update(step, this.cooking, this.streetLife.wind);
@@ -1108,10 +1264,12 @@ export class Game {
     const { mover } = explorer, { x, z } = mover;
     this.keeperSpeaks = Math.max(0, (this.keeperSpeaks ?? 0) - step);
     this.district.keepers.update(step, explorer.mode === 'sit' ? explorer.spot : mover, this.shopping, this.keeperSpeaks > 0);
-    view.shineOn(x, z);
+    const floor = this.district.ground.height(x, z);
+    view.shineOn(x, z, floor);
+    this.#showCityAround(x, z);
     // The lamp of the stall goes along, so that nobody is in the dark in the evening.
     const lit = explorer.mode === 'sit' ? explorer.spot : mover;
-    view.lights.lamp.position.set(lit.x + Math.sin(lit.turn) * 1.9, 2.3, lit.z + Math.cos(lit.turn) * 1.9);
+    view.lights.lamp.position.set(lit.x + Math.sin(lit.turn) * 1.9, floor + 2.3, lit.z + Math.cos(lit.turn) * 1.9);
     this.#streetSounds(step);
     const far = ({ at, reach }) => Math.hypot(at[0] - x, at[1] - z) - reach;
     const sight = this.district.sights.filter((each) => far(each) < 0).sort((a, b) => far(a) - far(b))[0];
@@ -1120,41 +1278,58 @@ export class Game {
     if (mover.careful && !this.wasCareful) this.audio.play('bell');
     this.wasCareful = mover.careful;
     if (explorer.rested && !this.relaxed) this.#refreshed(explorer.spot);
-    const goal = this.district.spots[this.goal], wide = Math.atan2(goal.x - x, goal.z - z);
+    const { sign, city, meals } = this.district;
+    sign.children[0].position.y = 3.3 + Math.sin(explorer.time * 1.8) * 0.12;
+    if (explorer.mode !== 'sit') for (const meal of Object.values(meals)) meal.visible = false;
+    // Chewing can be heard.
+    if (explorer.mode === 'sit' && explorer.spot.food && Math.floor(explorer.sitting / 1.7) !== this.bites) this.audio.play((this.bites = Math.floor(explorer.sitting / 1.7)) % 2 ? 'eat' : 'plate');
+    const { goal } = this, wide = Math.atan2(goal.x - x, goal.z - z);
     ui.walk.show({
-      mode: explorer.mode, evening: outing, moved: this.walked, place: sight?.name, action: this.#offerText(),
-      goal: { name: t(`spot.${goal.id}`), metres: Math.round(Math.hypot(goal.x - x, goal.z - z) / 5) * 5, direction: explorer.yaw - wide },
+      mode: explorer.mode, evening: outing, moved: this.walked, place: sight?.name ?? city?.nearestWay(x, z)?.name, action: this.#offerText(),
+      goal: { name: this.#nameOf(goal), metres: Math.round(Math.hypot(goal.x - x, goal.z - z) / 5) * 5, direction: explorer.yaw - wide },
     });
+  }
+
+  /** The blocks of the city come and go with the player, and the hills on the horizon stay on the horizon. */
+  #showCityAround(x, z, most = 1) {
+    const { city, hills } = this.district;
+    hills.position.set(x, 0, z);
+    this.district.life.follow?.(x, z, this.view.free ? this.explorer.yaw : 0);
+    city?.update(x, z, most);
   }
 
   #offerText() {
     const { offer } = this;
-    return offer && (this.phone ? t(offer[0]) : t('walk.key', { action: t(offer[0]) }));
+    return offer && (this.phone ? t(offer[0], offer[2]) : t('walk.key', { action: t(offer[0], offer[2]) }));
   }
 
-  #refreshed({ id }) {
+  #refreshed({ id, food }) {
     this.relaxed = true;
-    const fresh = this.rest.relax(id);
+    const fresh = this.rest.relax(id, FOODS[food]?.guests);
+    if (food) this.district.meals[food].visible = false;
     this.ui.showToast(fresh ? t('walk.rested', { count: this.rest.guests }) : t('walk.calm'), 3600);
     this.audio.play(fresh ? 'goal' : 'happy');
     if (!fresh) return;
     this.#saveProgress();
     // The arrow goes on to a place that is still new today.
-    const next = this.district.spots.findIndex((spot) => !this.rest.visited.has(spot.id));
-    if (next >= 0) this.goal = next;
+    const next = this.district.spots.find((spot) => !spot.food && !this.rest.visited.has(spot.id));
+    if (this.outing && this.home.door && this.district.city) this.goal = this.district.home;
+    else if (next && !food) this.goal = next;
   }
 
   /** On the square, vehicles can also be far away in front. Then only their distance counts. */
   #streetSounds(step) {
-    let { items } = this.streetLife.traffic;
+    let { items } = this.streetLife.traffic, music;
     if (this.scene === 'basantapur') {
       const { x, z } = this.view.free ? this.explorer.mover : { x: 0, z: 0 };
       items = items.map((item) => ({ ...item, x: Math.hypot(item.x - x, item.z - z) * (item.x < x ? -1 : 1), z: 0 }));
+      const turn = this.view.free ? this.explorer.yaw : Math.PI, here = toMap(x, z), right = toMap(x - Math.cos(turn), z + Math.sin(turn));
+      music = musicAt(...here, [right[0] - here[0], right[1] - here[1]]);
       // The own engine is always close.
       const own = this.view.free && this.explorer.mode === 'ride' && RIDES[this.explorer.ride];
       if (own) items.push({ id: `own ${this.explorer.ride}`, variant: { engine: own.engine, speed: own.top, quiet: 0.5 }, x: 0, z: 0, direction: 1, speed: Math.abs(this.explorer.rider.speed) });
     }
-    this.audio.update(step, items, this.clock);
+    this.audio.update(step, items, this.clock, music);
     if (this.screen !== 'walking' || this.explorer.mode !== 'walk') return;
     const foot = Math.floor(this.explorer.stride / Math.PI);
     if (foot !== this.foot) this.audio.play('step', foot % 2);

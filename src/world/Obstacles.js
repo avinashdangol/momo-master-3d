@@ -6,6 +6,10 @@ export class Obstacles {
   constructor(solids, limits = null) {
     this.limits = limits;
     this.grid = new Grid(10);
+    this.add(solids);
+  }
+
+  add(solids) {
     for (const solid of solids) this.grid.add(solid.points, solid, 1);
   }
 
@@ -40,6 +44,11 @@ export class Obstacles {
     if (!wrong && least >= radius - 1e-6) return null;
     const scale = (wrong ? -(radius + least) : radius - least) / (least || 1);
     return least ? [px * scale, pz * scale] : [radius, 0];
+  }
+
+  /** Whether anything stands within `reach` metres. */
+  near(x, z, reach) {
+    return this.grid.near(x, z).some(({ points }) => contains(points, x, z) || points.some((point, i) => toLine(x, z, ...point, ...points[(i + 1) % points.length]) < reach));
   }
 
   /** Whether something stands at this place that is higher than `y`. Used by the camera. */

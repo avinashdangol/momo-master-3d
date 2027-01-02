@@ -1,4 +1,5 @@
 import { StreetSounds } from './StreetSounds.js';
+import { TempleMusic } from './TempleMusic.js';
 
 const ROOT = 293.66;
 const note = (semitones) => ROOT * 2 ** (semitones / 12);
@@ -25,6 +26,7 @@ export class AudioManager {
       this.noise = this.#createNoise();
       this.apply(this.settings);
       this.surroundings = new StreetSounds(this.context, this.street);
+      this.music = new TempleMusic(this.context, this.street);
     }
     if (this.playing && this.context.state === 'suspended') this.context.resume().catch(() => {});
   }
@@ -44,9 +46,11 @@ export class AudioManager {
     (playing ? this.context.resume() : this.context.suspend()).catch(() => {});
   }
 
-  /** `vehicles` is the traffic on the road, so that every engine is heard where it is seen. */
-  update(delta, vehicles, { hour, raining }) {
-    if (this.playing && this.context?.state === 'running') this.surroundings.update(delta, vehicles, { night: hour > 18.5, raining });
+  /** `vehicles` is the traffic on the road, so that every engine is heard where it is seen. `music` is what can be heard of the temples. */
+  update(delta, vehicles, { hour, raining }, music = {}) {
+    if (!this.playing || this.context?.state !== 'running') return;
+    this.surroundings.update(delta, vehicles, { night: hour > 18.5, raining });
+    this.music.update(music);
   }
 
   /** `step` raises the pitch for successes in a row, tells the feet apart, and is the heat of boiling water from 0 to 1. */

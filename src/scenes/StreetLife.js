@@ -9,7 +9,8 @@ const STREET = { vehicles: VEHICLES, passersby: PASSERSBY, riding: ROAD_LANES, w
 
 /** Traffic on the road and people on the pavement behind the stall. */
 export class StreetLife {
-  constructor({ vehicles, passersby, riding, walking } = STREET) {
+  /** `guests` are vehicles that only drive elsewhere, see CityFlow.js. */
+  constructor({ vehicles, passersby, riding, walking, guests = [] } = STREET) {
     const walkers = passersby.map((person) => ({ ...person, length: 0.6 }));
     this.root = new THREE.Group();
     this.traffic = new StreetFlow(riding, vehicles, STREET_EDGE);
@@ -18,7 +19,8 @@ export class StreetLife {
 
     // Two materials, because people with a skeleton and vehicles without one are drawn by different programs.
     const material = new THREE.MeshLambertMaterial({ vertexColors: true }), cloth = material.clone();
-    this.vehicles = new Map(vehicles.map((variant) => {
+    this.walkers = walkers;
+    this.vehicles = new Map([...vehicles, ...guests].map((variant) => {
       const mesh = new THREE.Mesh(createVehicleGeometry(variant), material);
       this.root.add(mesh);
       return [variant, mesh];
@@ -30,7 +32,7 @@ export class StreetLife {
     }));
 
     // Soft dark patches on the ground are far cheaper than real shadows.
-    this.shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial(), vehicles.length + walkers.length);
+    this.shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial(), vehicles.length + guests.length + walkers.length);
     this.shadows.frustumCulled = false;
     this.root.add(this.shadows);
     this.matrix = new THREE.Matrix4();
@@ -59,8 +61,8 @@ export class StreetLife {
     this.traffic.update(delta);
     this.walking.update(delta);
     let shadow = 0;
-    const drop = ({ x, z, angle }, length, width) => {
-      this.matrix.makeRotationY(angle - Math.PI / 2).scale(this.size.set(length, 1, width)).setPosition(x, 0.04, z);
+    const drop = ({ x, z, angle, y = 0 }, length, width) => {
+      this.matrix.makeRotationY(angle - Math.PI / 2).scale(this.size.set(length, 1, width)).setPosition(x, y + 0.04, z);
       this.shadows.setMatrixAt(shadow++, this.matrix);
     };
 
@@ -68,7 +70,7 @@ export class StreetLife {
     for (const item of this.traffic.items) {
       const mesh = this.vehicles.get(item.variant);
       mesh.visible = true;
-      mesh.position.set(item.x, 0.02 + Math.sin(this.time * 17 + item.id) * 0.004, item.z);
+      mesh.position.set(item.x, (item.y ?? 0) + 0.02 + Math.sin(this.time * 17 + item.id) * 0.004, item.z);
       mesh.rotation.y = item.angle - Math.PI / 2;
       const narrow = item.variant.type === 'scooter' || item.variant.type === 'bicycle';
       drop(item, item.variant.length * 1.2, narrow ? 0.9 : 2.1);
@@ -77,10 +79,10 @@ export class StreetLife {
     this.people.forEach(({ root }) => { root.visible = false; });
     for (const item of this.walking.items) {
       const passerby = this.people.get(item.variant);
-      this.bounds.center.set(item.x, 0.9, item.z);
+      this.bounds.center.set(item.x, (item.y ?? 0) + 0.9, item.z);
       if (camera && !this.sight.intersectsSphere(this.bounds)) continue;
       passerby.root.visible = true;
-      passerby.root.position.set(item.x, 0, item.z);
+      passerby.root.position.set(item.x, item.y ?? 0, item.z);
       passerby.root.rotation.y = item.angle;
       passerby.update(delta, item.speed * delta);
       drop(item, 0.75, 0.6);

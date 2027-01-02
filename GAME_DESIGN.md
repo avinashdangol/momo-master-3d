@@ -174,6 +174,10 @@ Progression: street stall, popular corner, small restaurant, Kathmandu Momo Hous
 - Setting: a brick street with carved lattice windows inspired by Newah woodwork, tiled eaves and string lights.
 - **Two places to play (built, wish of the project owner):** the street stall, and the same stall in Basantapur. There the outlines of houses, temples and lanes come from OpenStreetMap, and their look is our own design in brick, carved wood and tiled roofs. Temples are buildings that one walks around, never a target, a shop or a joke.
 - **Taking a break (built):** in Basantapur the owner leaves the stall and explores on foot, seen from behind. The day, the cooking and the patience of customers stand still, so a walk never costs anything.
+- **The wide city (built, wish of the project owner):** outlines of houses, roads, rivers and parks come from OpenStreetMap. Houses stand only around the player, so phones stay smooth. The look of the houses, the food stalls and the height of the hill of Swayambhu are our own.
+- **Eating out (built):** dal bhat Rs. 320, chatpate 60, pani puri 80, tea 30. A meal makes the next 1 to 4 guests tip 15% more.
+- **Home (built):** a house chosen on the map. After closing, the owner can go there and sleep until the next day. During a break, lying down for a moment is a rest like a bench.
+- **Music of the places (built):** two pieces of our own, `src/audio/tunes.js`. They are heard only near temples, never as background music of the whole game.
 - **Rides and rest (built, wish of the project owner):** the player owns a bicycle, a scooter and an electric scooter from the start, each with its own speed. An arrow shows the way to four benches. Five seconds on a bench and the next 3 guests tip 15% more, once per bench and day, for 12 guests at most. After work the same trip is possible in the evening, from both Kathmandu stalls. The rider wears a helmet, slows down by itself near people, and nobody can be hurt.
 - No religious or sacred symbols as decoration.
 - Interface: warm paper cards on top of the 3D world, large text, and never colour alone to carry meaning.

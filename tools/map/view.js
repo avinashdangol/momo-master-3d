@@ -1,7 +1,8 @@
 /** A page to look at the town without the game: npm run dev, then open /tools/map/view.html. Place the camera with `look([x, y, z], [x, y, z])` in map metres. */
 import * as THREE from 'three';
 import data from '../../src/assets/basantapur.json';
-import { createBasantapur, readMap, toScene } from '../../src/scenes/basantapur/Basantapur.js';
+import { createBasantapur, readMap } from '../../src/scenes/basantapur/Basantapur.js';
+import { toScene } from '../../src/world/mapPlaces.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(innerWidth, innerHeight);

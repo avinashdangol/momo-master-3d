@@ -180,10 +180,10 @@ export class SceneManager {
   }
 
   /** The sun throws clear shadows only around one place. */
-  shineOn(x, z) {
+  shineOn(x, z, y = 0) {
     const { sun } = this.lights;
-    sun.position.set(x - 4.5, 7.5, z + 6.5);
-    sun.target.position.set(x, 0.8, z);
+    sun.position.set(x - 4.5, y + 7.5, z + 6.5);
+    sun.target.position.set(x, y + 0.8, z);
     sun.target.updateMatrixWorld();
   }
 

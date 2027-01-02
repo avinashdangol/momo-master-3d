@@ -5,7 +5,7 @@
 - **Phase:** 0 to 4 complete, with parts of 5 to 7 and 9 to 11 built early.
 - **Playable:** full days with ten momo, four sauces, seven drinks and sides, conversations with customers, daily goals and titles, a shop, rush hour, weather, festivals, helpers and more stalls in Pokhara, Chitwan and Namche, at the roadside or in Basantapur with walks, rides and rests in the town. Everything is saved.
 - **Online:** https://avinashdangol.github.io/momo-master-3d/, served from the `gh-pages` branch.
-- **Next milestone:** more details in Basantapur, a link to the real square, then balancing after real play.
+- **Next milestone:** Pokhara, Chitwan and Namche from OpenStreetMap, more details in Basantapur, a link to the real square, then balancing after real play.
 
 ## 2026-12-31: Setup, first scene and first cooking cycle
 
@@ -403,3 +403,22 @@ The project owner asked for more cities. Chitwan (Rs. 12,000) and Namche (Rs. 20
 - **Voices:** removed on the wish of the project owner, together with the murmur of the crowd, which also sounded like voices. `data/nepali.js` keeps the sentences in Nepali letters.
 - **Sound effects:** `audio/AudioManager.js` has a sound of its own for each ingredient, the lid, boiling water that gets livelier with the heat, pouring, eating, speech bubbles, a shop door, an engine, steps and money. `audio/StreetSounds.js` adds kitchens in the neighbourhood.
 - **Joystick:** `ui/WalkPanel.js`. Left: up and down to go, left and right to turn. Right: Go and Brake. The same while walking and riding, with fingers or the mouse.
+
+## 2027-01-02: All of old Kathmandu, food, a home and temple music
+
+- **Map:** `tools/map/build-city.mjs kathmandu <download>` writes `src/assets/kathmandu.city.gz` (300 KB). `world/cityFile.js` reads it. The detailed square keeps its own file and stays as it was.
+- **City:** `scenes/basantapur/City.js` puts up blocks of 80 metres around the player, 130 metres far on phones and 190 otherwise, and takes them away again. At most one block in each picture, 5 to 16 ms on this PC. `monuments.js` has Dharahara, Swayambhu, the shikharas and Rani Pokhari.
+- **Street life:** `street/CityFlow.js` leads the same people and vehicles along the real lanes, always near the player. On the square the old ways stay.
+- **Food:** `data/food.js`, `eateries.js`. **Map on the screen:** `ui/MapPanel.js`. **Home:** `progress/Home.js`, `scenes/HomeRoom.js`, `ui/HomePanel.js`. The home is saved.
+- **Music:** `audio/tunes.js` writes both pieces, `audio/TempleMusic.js` plays them, `data/music.js` says where.
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Dharahara stood twice | The map has the new tower as plain outlines | Those outlines are left out, and ours stands in their place |
+| The picture jerked for 0.35 s near the temples, and the Newar tune began after more than 20 s | The browser worked on all 2,500 notes of a tune the whole time | Each bar is played into memory alone and then added. Both tunes begin within 3 s |
+
+| Check | Result |
+|---|---|
+| `npm test` | 196 of 196 passed |
+| Browser tests | 40 of 41 in one run. The one that failed found the late music. After the fix the 5 city tests and the 6 sound and recovery tests passed; the other 30 were not run again |
+| Imitated phone, 844 x 390, processor slowed down 4 times, on the scooter | Between 24 and 36 pictures a second on the square, 28 to 50 on New Road, 32 to 60 in Asan, 22 to 60 at Swayambhu. The same build varied that much with how busy this PC was. No real phone was used |

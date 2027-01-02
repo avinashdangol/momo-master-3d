@@ -49,6 +49,14 @@ export const BASANTAPUR_PASSERSBY = [
   { who: 'Prakash', accessory: 'topi', shirt: 0, speed: 1, dress: 'bahun' },
 ];
 
+/** What drives on the roads of the wide city. `least` is the width of the narrowest lane, in metres. */
+export const CITY_VEHICLES = [
+  ...VEHICLES.filter(({ type }) => type === 'scooter').map((vehicle) => ({ ...vehicle, speed: vehicle.speed * 1.25, least: 4.4 })),
+  ...VEHICLES.filter(({ type }) => type === 'car').map((vehicle) => ({ ...vehicle, speed: vehicle.speed * 1.5, least: 5.4 })),
+  { type: 'car', engine: 'car', length: 3.3, speed: 5.4, paint: 0xa32a24, least: 5.4 },
+  ...VEHICLES.filter(({ type }) => type === 'tempo' || type === 'microbus').map((vehicle) => ({ ...vehicle, speed: vehicle.speed * 1.5, least: 7.4 })),
+];
+
 /** Ways through Basantapur, in metres from the middle of the map: x to the east, y to the south. */
 const GANGA_PATH = [[128, 63], [88, 63], [60, 63.5], [33, 58.5], [-8, 54], [-40, 46.5], [-50, 43]];
 const TO_THE_PALACE_GATE = [[-50, 43], [-50, 22], [-45, 5], [-39, -8], [-22, -28.5], [2, -52.5], [22, -72.5], [36, -83], [47, -93], [58, -103]];

@@ -23,6 +23,9 @@ The browser tests run one page at a time, because three at once used up the memo
 9. Buy a drink, wait for an order with it, and add it while the momos cook. It stands next to the plate.
 10. Play until 21:00. The summary appears and the next day starts.
 11. Choose Basantapur on the start screen, press "Take a break", ride the scooter to the bench the arrow shows, rest until "Refreshed" appears, and come back. The customer is still there.
+12. Open the map, choose "Dal bhat, Jhochhen", follow the arrow and eat there. Choose a home on the map.
+13. Close the stall, press "Go out and relax", go home, go inside and sleep. The next day begins.
+14. Walk to Kal Bhairab and ride to Swayambhu. The music gets louder on the way.
 12. On the same walk, go to a turquoise ring at a market stall, ask for a price, and buy something. It stands on the shelf at the stall afterwards.
 13. Choose "My character", take another person and dress, and go for a walk in them.
 14. Turn the sound on and listen to a Nepali guest and to a tourist.

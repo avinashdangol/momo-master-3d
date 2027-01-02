@@ -45,6 +45,7 @@ export class SaveManager {
       day: Number.isSafeInteger(data.day) && data.day > 0 ? data.day : 1,
       city: Object.hasOwn(CITIES, data.city) ? data.city : 'kathmandu',
       levels,
+      home: data.home ?? null,
       souvenirs: Array.isArray(data.souvenirs) ? KEEPSAKES.filter((id) => data.souvenirs.includes(id)) : [],
     };
   }

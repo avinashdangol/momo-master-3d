@@ -34,7 +34,7 @@ export class Keepers {
     person.root.rotation.y = turn;
     person.setSimple(true);
     this.root.add(person.root);
-    GOODS[entry.shop.kind].forEach(({ id }, i) => {
+    GOODS[entry.shop.kind]?.forEach(({ id }, i) => {
       const good = new THREE.Mesh(createGood(id), this.material);
       good.position.set(...entry.shop.table[i]);
       good.rotation.y = turn;

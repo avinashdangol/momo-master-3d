@@ -9,14 +9,18 @@ const BLOCK = 46;
  * `frame` is a place with a direction: x runs along a wall, y up, and z out of it, towards the viewer.
  */
 export class Shaper {
-  constructor() {
+  /** `block` is how large the pieces are, in metres. */
+  constructor(block = BLOCK) {
+    this.size = block;
     this.blocks = new Map();
+    /** Everything is put this much higher, in metres. */
+    this.lift = 0;
     this.at(0, 0);
   }
 
   /** Everything after this belongs to the block around this place. */
   at(x, z) {
-    const key = `${Math.floor(x / BLOCK)}:${Math.floor(z / BLOCK)}`;
+    const key = `${Math.floor(x / this.size)}:${Math.floor(z / this.size)}`;
     if (!this.blocks.has(key)) this.blocks.set(key, { position: [], normal: [], place: [], color: [], layer: [] });
     this.block = this.blocks.get(key);
     return this;
@@ -34,7 +38,7 @@ export class Shaper {
     const length = Math.hypot(nx, ny, nz) || 1;
     nx /= length; ny /= length; nz /= length;
     for (let i = 0; i < 3; i++) {
-      position.push(points[i][0], points[i][1], points[i][2]);
+      position.push(points[i][0], points[i][1] + this.lift, points[i][2]);
       normal.push(nx * 127, ny * 127, nz * 127);
       place.push(places[i][0], places[i][1]);
       const tint = Array.isArray(tints[0]) ? tints[i] : tints;
@@ -57,6 +61,7 @@ export class Shaper {
     }
     this.triangle([a, b, c], name, [places[0], places[1], places[2]], [low, low, tint]);
     this.triangle([a, c, d], name, [places[0], places[2], places[3]], [low, tint, tint]);
+    return this;
   }
 
   /** A box in a frame. `x` and `z` are its middle, `y` its lower side. `faces` leaves out what nobody sees. */

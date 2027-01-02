@@ -291,11 +291,147 @@ const PAINTERS = {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, size, size);
   },
+
+  // For the wide city around the square: a wall with its windows or shops is one picture there.
+  /** Two windows wide and one floor high. */
+  oldFront: (ctx, size, random, glow) => {
+    bricks(ctx, size, random, { rows: 24, columns: 15, joint: shade(24, 20, 36), color: (tone) => shade(14 + tone * 10, 32 + tone * 10, 39 + tone * 11), gap: 2 });
+    for (const x of [0.13, 0.63]) part(ctx, size, [x, 0.17, 0.24, 0.52], () => PAINTERS.window(ctx, size, random, glow));
+    wood(ctx, size, random, [0, size * 0.93, size, size * 0.07], 20, 26);
+    for (const x of [0.1, 0.6]) for (const y of [0.13, 0.69]) wood(ctx, size, random, [x * size, y * size, size * 0.3, size * 0.045], 21, 30);
+  },
+  newFront: (ctx, size, random, glow) => {
+    PAINTERS.plaster(ctx, size, random);
+    for (const x of [0.11, 0.61]) {
+      part(ctx, size, [x, 0.2, 0.28, 0.48], () => PAINTERS.plainWindow(ctx, size, random, glow));
+      ctx.fillStyle = 'rgba(60, 50, 40, 0.35)';
+      ctx.fillRect((x - 0.02) * size, size * 0.68, size * 0.32, size * 0.035);
+      ctx.fillStyle = '#f4f0e6';
+      ctx.fillRect((x - 0.03) * size, size * 0.165, size * 0.34, size * 0.03);
+    }
+    ctx.fillStyle = 'rgba(70, 60, 50, 0.3)';
+    ctx.fillRect(0, size * 0.955, size, size * 0.045);
+  },
+  /** Four bays of a shopping street: open shops, a shutter and a house door, with painted boards above. */
+  shopFront: (ctx, size, random, glow) => {
+    PAINTERS.plaster(ctx, size, random);
+    ctx.fillStyle = 'rgba(90, 50, 35, 0.45)';
+    ctx.fillRect(0, 0, size, size);
+    [[0.015, 'shop'], [0.265, 'shutter'], [0.515, 'shop'], [0.79, 'door']].forEach(([x, what], i) => {
+      const width = what === 'door' ? 0.17 : 0.22;
+      if (what === 'shutter') {
+        for (let y = 0.27; y < 1; y += 0.03) {
+          ctx.fillStyle = shade(200, 16, 42 + ((y * 100) % 2) * 5);
+          ctx.fillRect(x * size, y * size, width * size, size * 0.026);
+        }
+      } else part(ctx, size, [x, 0.27, width, 0.73], () => PAINTERS[what](ctx, size, random, glow));
+      if (what === 'door') return;
+      const { text, back, front } = SIGNS[i * 2 + 1];
+      ctx.fillStyle = back;
+      ctx.fillRect(x * size, size * 0.1, width * size, size * 0.14);
+      ctx.fillStyle = front;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${size * 0.05}px "Nirmala UI", "Noto Sans Devanagari", "Trebuchet MS", sans-serif`;
+      ctx.fillText(text, (x + width / 2) * size, size * 0.172, width * size * 0.9);
+    });
+  },
+  /** Boards above the food stalls, in the order of FOODS in data/food.js. */
+  foodSigns: (ctx, size) => {
+    [['दालभात  ·  DAL BHAT', '#7d2420', '#ffe9b8'], ['चिया  ·  TEA', '#274a3a', '#f2dca0'], ['चटपटे  ·  CHATPATE', '#b5772a', '#2b1508'], ['पानीपुरी  ·  PANI PURI', '#23355c', '#f4e9d2']].forEach(([text, back, front], i) => {
+      ctx.fillStyle = back;
+      ctx.fillRect(0, (i * size) / 4, size, size / 4);
+      ctx.fillStyle = front;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // The board is almost seven times as wide as it is high.
+      ctx.save();
+      ctx.translate(size / 2, ((i + 0.55) * size) / 4);
+      ctx.scale(1, 1.66);
+      ctx.font = `700 ${size * 0.082}px "Nirmala UI", "Noto Sans Devanagari", "Trebuchet MS", sans-serif`;
+      ctx.fillText(text, 0, 0, size * 0.94);
+      ctx.restore();
+    });
+  },
+  /** The golden face of the stupa of Swayambhu: eyes, brows, and the Nepali number one, which stands for unity. */
+  eyes: (ctx, size, random) => {
+    PAINTERS.gold(ctx, size, random);
+    ctx.fillStyle = 'rgba(226, 178, 66, 0.75)';
+    ctx.fillRect(0, 0, size, size);
+    ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      const at = (x, y) => [size * (0.5 + side * x), size * y];
+      const shape = (...[from, ...curves]) => { ctx.beginPath(); ctx.moveTo(...at(...from)); for (const [a, b, c] of curves) ctx.bezierCurveTo(...at(...a), ...at(...b), ...at(...c)); };
+      shape([0.08, 0.5], [[0.16, 0.4], [0.32, 0.38], [0.43, 0.44]], [[0.36, 0.52], [0.2, 0.56], [0.08, 0.5]]);
+      ctx.fillStyle = '#f7f1e2';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#2c5aa0';
+      ctx.beginPath();
+      ctx.arc(...at(0.25, 0.44), size * 0.065, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#14100e';
+      ctx.beginPath();
+      ctx.arc(...at(0.25, 0.44), size * 0.03, 0, 7);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#1c1512';
+      ctx.lineWidth = size * 0.022;
+      shape([0.08, 0.5], [[0.16, 0.4], [0.32, 0.38], [0.43, 0.44]]);
+      ctx.stroke();
+      ctx.lineWidth = size * 0.03;
+      shape([0.06, 0.34], [[0.16, 0.22], [0.34, 0.22], [0.46, 0.32]]);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#b3231c';
+    ctx.lineWidth = size * 0.028;
+    ctx.beginPath();
+    ctx.arc(size * 0.5, size * 0.63, size * 0.05, 0.6, 5.6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(size * 0.54, size * 0.6);
+    ctx.quadraticCurveTo(size * 0.56, size * 0.76, size * 0.47, size * 0.84);
+    ctx.stroke();
+  },
+  asphalt: (ctx, size, random) => {
+    ctx.fillStyle = shade(220, 4, 31);
+    ctx.fillRect(0, 0, size, size);
+    for (const light of [22, 38, 44]) speckle(ctx, size, random, 1500, `hsla(220, 5%, ${light}%, 0.5)`, 3);
+  },
+  /** Trodden earth and dust between houses and road. */
+  dust: (ctx, size, random) => {
+    ctx.fillStyle = shade(32, 13, 50);
+    ctx.fillRect(0, 0, size, size);
+    for (const [hue, light] of [[30, 41], [36, 58], [25, 47]]) speckle(ctx, size, random, 1300, `hsla(${hue}, 15%, ${light}%, 0.45)`, 5);
+  },
+  grass: (ctx, size, random) => {
+    ctx.fillStyle = shade(88, 32, 34);
+    ctx.fillRect(0, 0, size, size);
+    for (const [hue, light] of [[95, 27], [80, 42], [70, 38]]) speckle(ctx, size, random, 2200, `hsla(${hue}, 36%, ${light}%, 0.5)`, 4);
+  },
+  water: (ctx, size, random) => {
+    ctx.fillStyle = shade(178, 24, 33);
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 130; i++) {
+      ctx.fillStyle = `hsla(185, 30%, ${random() < 0.5 ? 26 : 48}%, 0.25)`;
+      ctx.fillRect(random() * size, random() * size, size * (0.05 + random() * 0.15), 2 + random() * 3);
+    }
+  },
 };
+
+/** Paints a smaller picture into a part of a larger one. */
+function part(ctx, size, [x, y, width, height], paint) {
+  ctx.save();
+  ctx.translate(x * size, y * size);
+  ctx.scale(width, height);
+  paint();
+  ctx.restore();
+}
 
 export const TILE = Object.fromEntries(Object.keys(PAINTERS).map((name, index) => [name, index]));
 /** How many metres one picture covers. Pictures of whole things, such as windows, are not listed. */
-export const METRES = { brick: 1.7, oldBrick: 1.7, plaster: 4, wood: 1.6, roof: 2.4, stone: 2.6, lane: 1.5, cornice: 1.6, gold: 1.2, plain: 1 };
+export const METRES = { brick: 1.7, oldBrick: 1.7, plaster: 4, wood: 1.6, roof: 2.4, stone: 2.6, lane: 1.5, cornice: 1.6, gold: 1.2, plain: 1, asphalt: 7, dust: 6, grass: 7, water: 12 };
 
 /** Paints everything once. `pause` lets the page react in between. */
 export async function createTiles(size, pause) {
@@ -348,6 +484,7 @@ export async function createTiles(size, pause) {
 /** Where in a picture light can come from. */
 const inside = (left, top, right, bottom) => (x, y) => x > left && x < right && y > top && y < bottom;
 const GLOWING = {
+  oldFront: () => true, newFront: () => true, shopFront: () => true,
   window: inside(0.23, 0.2, 0.77, 0.8), plainWindow: inside(0.1, 0.1, 0.9, 0.9), shop: inside(0.05, 0.06, 0.95, 0.8), grand: inside(0.3, 0.2, 0.7, 0.9),
 };
 

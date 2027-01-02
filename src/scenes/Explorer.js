@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FOODS } from '../data/food.js';
 import { REST, RIDES } from '../data/rides.js';
 import { Rider } from '../world/Rider.js';
 import { Walker } from '../world/Walker.js';
@@ -23,7 +24,8 @@ const LET_GO = 1.6, TURNING = 1.9;
 
 /** Exploring Basantapur: the owner on foot, on a vehicle or on a bench, and a camera that follows over the shoulder. */
 export class Explorer {
-  constructor(camera, obstacles, spots, owner) {
+  constructor(camera, { obstacles, spots, ground }, owner) {
+    this.ground = ground;
     this.camera = camera;
     this.walker = new Walker(obstacles);
     this.rider = new Rider(obstacles);
@@ -108,9 +110,9 @@ export class Explorer {
     this.spot = spot;
     this.mode = 'sit';
     this.sitting = 0;
-    this.pitch = 0.16;
+    this.pitch = spot.food ? 0.3 : 0.16;
     // From the front, a little to one side: the one where no wall is in the way.
-    const sides = [0.55, -0.55, 0.95, -0.95].map((side) => spot.turn + Math.PI + side);
+    const sides = (spot.food ? [1.95, -1.95, 2.3, -2.3] : [0.55, -0.55, 0.95, -0.95]).map((side) => spot.turn + Math.PI + side);
     this.yaw = sides.reduce((best, yaw) => (this.#room(spot, yaw) > this.#room(spot, best) + 0.3 ? yaw : best));
     this.reach = 1;
     this.sinceLook = 9;
@@ -120,7 +122,9 @@ export class Explorer {
   stand() {
     if (this.mode !== 'sit') return;
     const { x, z, turn } = this.spot;
-    this.walker.place(...this.obstacles.free(x + Math.sin(turn) * 0.85, z + Math.cos(turn) * 0.85, 0.34), turn);
+    // In front of a bench, but behind the stool at a counter.
+    const step = this.spot.food ? -0.95 : 0.85;
+    this.walker.place(...this.obstacles.free(x + Math.sin(turn) * step, z + Math.cos(turn) * step, 0.34), turn);
     this.yaw = turn;
     this.mode = 'walk';
     this.sinceLook = 9;
@@ -128,7 +132,7 @@ export class Explorer {
 
   /** True once, when the rest has been long enough. */
   get rested() {
-    return this.mode === 'sit' && this.sitting > REST.seconds;
+    return this.mode === 'sit' && this.sitting > (FOODS[this.spot.food]?.seconds ?? REST.seconds);
   }
 
   #near({ x, z }, reach) {
@@ -192,7 +196,7 @@ export class Explorer {
     else if (this.mode === 'sit') this.#relax(delta);
     else this.#walk(delta, wish);
     const { rider } = this, mesh = this.rides[this.ride];
-    mesh.position.set(rider.x, 0, rider.z);
+    mesh.position.set(rider.x, this.ground.height(rider.x, rider.z), rider.z);
     mesh.rotation.set(0, rider.turn, this.roll, 'YXZ');
     this.#follow(delta);
   }
@@ -205,7 +209,7 @@ export class Explorer {
     const moving = THREE.MathUtils.smoothstep(walker.speed, 0.15, 1);
     // Parked on its stand.
     this.roll = -0.07;
-    person.root.position.set(walker.x, 0, walker.z);
+    person.root.position.set(walker.x, this.ground.height(walker.x, walker.z), walker.z);
     person.root.rotation.set(0, walker.turn, 0);
     person.pose({ time: this.time, walk: moving * (walker.speed > 3 ? 1.5 : 1), stride: this.stride, mood: 'happy', restless: moving < 0.1 && this.time % 14 > 9 });
   }
@@ -224,7 +228,7 @@ export class Explorer {
     } else feet = [ride.feet, ride.feet];
     feet[1] = [THREE.MathUtils.lerp(feet[1][0], 0.02, standing), THREE.MathUtils.lerp(feet[1][1], 0.09, standing)];
     if (ride.helmet) this.helmet.userData.shell.color.set(ride.helmet);
-    person.root.position.set(rider.x, 0, rider.z);
+    person.root.position.set(rider.x, this.ground.height(rider.x, rider.z), rider.z);
     person.root.rotation.set(0, rider.turn, this.roll, 'YXZ');
     person.pose({ time: this.time, mood: 'happy', look: [-rider.steer * 0.35, 0], ride: { hip: ride.hip, hands: ride.hands, lean: ride.lean, feet } });
   }
@@ -233,24 +237,26 @@ export class Explorer {
     const { spot, person } = this;
     this.sitting += delta;
     this.roll = -0.07;
-    person.root.position.set(spot.x, 0, spot.z);
+    person.root.position.set(spot.x, this.ground.height(spot.x, spot.z), spot.z);
     person.root.rotation.set(0, spot.turn, 0);
+    const bite = spot.food && !spot.drink ? THREE.MathUtils.smoothstep(Math.sin(this.sitting * 1.85 - 0.6), 0.2, 0.85) : 0;
     const sip = spot.drink ? THREE.MathUtils.smoothstep(Math.sin(this.sitting * 0.9 - 0.6), 0.35, 0.8) : 0;
-    person.pose({ time: this.time, sit: 1, drink: sip, mood: 'happy', restless: this.time % 9 > 5 });
+    person.pose({ time: this.time, sit: 1, drink: sip, bite, chewing: Boolean(spot.food) && bite < 0.3, mood: 'happy', restless: this.time % 9 > 5 });
     // The view moves slowly around, as if time had no meaning.
-    if (this.sinceLook > LET_GO) this.yaw += delta * 0.045;
+    if (this.sinceLook > LET_GO && !spot.food) this.yaw += delta * 0.045;
   }
 
   /** Where the camera is when it looks from this far away. */
   #behind({ x, z }, yaw, far) {
     const flat = Math.cos(this.pitch) * far;
-    this.target.set(x, { walk: LOOK.height, ride: RIDING.height, sit: 1.05 }[this.mode], z);
-    return this.goal.set(x - Math.sin(yaw) * flat, Math.max(0.25, this.target.y + Math.sin(this.pitch) * far), z - Math.cos(yaw) * flat);
+    this.target.set(x, { walk: LOOK.height, ride: RIDING.height, sit: 1.05 }[this.mode] + this.ground.height(x, z), z);
+    const cx = x - Math.sin(yaw) * flat, cz = z - Math.cos(yaw) * flat;
+    return this.goal.set(cx, Math.max(0.25 + this.ground.height(cx, cz), this.target.y + Math.sin(this.pitch) * far), cz);
   }
 
   /** How far away the camera can stand before a wall is in the way. */
   #room(place, yaw) {
-    const most = this.mode === 'ride' ? RIDING.distance : LOOK.distance;
+    const most = this.mode === 'ride' ? RIDING.distance : place.food ? 2.5 : LOOK.distance;
     let reach = 0.5;
     while (reach < most) {
       const { x, y, z } = this.#behind(place, yaw, reach + 0.2);

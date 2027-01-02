@@ -14,6 +14,8 @@ import { ShopPanel } from './ShopPanel.js';
 import { SummaryPanel } from './SummaryPanel.js';
 import { MarketPanel } from './MarketPanel.js';
 import { WalkPanel } from './WalkPanel.js';
+import { HomePanel } from './HomePanel.js';
+import { MapPanel } from './MapPanel.js';
 import { WardrobePanel } from './WardrobePanel.js';
 
 /** A word on large screens, a picture on phones. */
@@ -36,16 +38,18 @@ export class UIManager {
     this.shop = new ShopPanel({ buy: actions.buy, close: actions.closeShop });
     this.board = new MenuPanel({ close: actions.closeBoard, shop: actions.openShop });
     this.summary = new SummaryPanel({ nextDay: actions.nextDay, shop: actions.openShop, travel: actions.travel, goOut: actions.goOut });
-    this.walk = new WalkPanel({ back: actions.backToWork, pause: actions.pause, look: actions.look, act: actions.act, ride: actions.ride, guide: actions.nextGoal });
+    this.walk = new WalkPanel({ back: actions.backToWork, pause: actions.pause, look: actions.look, act: actions.act, ride: actions.ride, guide: actions.openMap });
     this.market = new MarketPanel({ ask: actions.askPrice, haggle: actions.haggle, buy: actions.buyGood, leave: actions.leaveShop, words: (said) => this.#words(said) });
     this.walk.element.append(this.market.element);
+    this.map = new MapPanel({ go: actions.go, settle: actions.settle, close: actions.closeMap });
+    this.home = new HomePanel({ sleep: actions.sleep, leave: actions.leaveRoom });
     this.wardrobe = new WardrobePanel({ choose: actions.dress, spin: actions.spin, close: actions.closeWardrobe });
     this.speech = h('div', { class: 'speech', role: 'status' });
     this.label = h('div', { class: 'object-label', 'aria-hidden': 'true' });
     this.toast = h('div', { class: 'toast', role: 'status' });
     this.pops = h('div', { class: 'pops', 'aria-hidden': 'true' });
     this.loading = h('div', { class: 'warming-up', role: 'status' });
-    root.append(this.loading, this.speech, this.hud, this.label, this.pops, this.walk.element, this.toast, this.menu, this.pause, this.summary.element, this.wardrobe.element, this.shop.element, this.board.element, this.settings, this.confirm);
+    root.append(this.loading, this.speech, this.hud, this.label, this.pops, this.walk.element, this.map.element, this.home.element, this.toast, this.menu, this.pause, this.summary.element, this.wardrobe.element, this.shop.element, this.board.element, this.settings, this.confirm);
     this.showScreen('menu');
   }
 
@@ -301,12 +305,13 @@ export class UIManager {
     this.board.element.hidden = name !== 'board';
     this.summary.element.hidden = name !== 'summary';
     this.wardrobe.element.hidden = name !== 'wardrobe';
+    this.home.element.hidden = name !== 'home';
     this.closeDialog();
     this.walk.element.hidden = name !== 'walking';
-    this.speech.hidden = this.hud.hidden = ['menu', 'walking', 'wardrobe'].includes(name);
+    this.speech.hidden = this.hud.hidden = ['menu', 'walking', 'wardrobe', 'home'].includes(name);
     this.hud.inert = name !== 'playing';
     this.setLabel(null);
-    const open = { menu: this.menu, paused: this.pause, shop: this.shop.element, board: this.board.element, summary: this.summary.element, wardrobe: this.wardrobe.element }[name];
+    const open = { menu: this.menu, paused: this.pause, shop: this.shop.element, board: this.board.element, summary: this.summary.element, wardrobe: this.wardrobe.element, home: this.home.element }[name];
     if (open) open.querySelector('.primary:not([hidden])').focus({ preventScroll: true });
     else document.activeElement?.blur();
   }

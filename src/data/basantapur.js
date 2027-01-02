@@ -8,6 +8,9 @@
 /** Where the momo stall stands, on the open square south of the palace. `turn` is in degrees, 0 looks to the north, less than 0 to the west. */
 export const STALL_PLACE = { x: 40, y: 74, turn: -38 };
 
+/** The stone paving of the old square and the lanes around it: its middle and its size. The city begins behind it. */
+export const SQUARE = { x: 7.5, y: 7, width: 315, depth: 238 };
+
 /**
  * How well-known buildings are built, by their number in OpenStreetMap. Everything else becomes a house.
  * `steps` are the stone platform: [width, top]. `roofs` are [width, lower edge, upper edge].

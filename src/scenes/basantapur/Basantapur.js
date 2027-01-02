@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LANDMARKS, MARKET, STALL_PLACE, TOWERS } from '../../data/basantapur.js';
+import { toScene } from '../../world/mapPlaces.js';
 import { centre, contains, Grid, toLine, toPoints, wrap } from '../../world/shapes.js';
 import { buildHouse, planHouse } from './houses.js';
 import { buildBell, buildGrandHall, buildPalace, buildPlinth, buildSpire, buildTower } from './palace.js';
@@ -10,11 +11,6 @@ import { createTiles, createTownMaterial, METRES } from './tiles.js';
 
 const TURN = THREE.MathUtils.degToRad(STALL_PLACE.turn);
 
-/** From the map to the scene, where the stall is always in the middle and looks to the north (-z). */
-export function toScene(x, y) {
-  const dx = x - STALL_PLACE.x, dz = y - STALL_PLACE.y, cos = Math.cos(TURN), sin = Math.sin(TURN);
-  return [dx * cos + dz * sin, -dx * sin + dz * cos];
-}
 /** A direction on the map, in degrees, as a direction in the scene, in radians. */
 const toTurn = (degrees) => THREE.MathUtils.degToRad(degrees) - TURN;
 

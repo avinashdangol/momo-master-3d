@@ -1,0 +1,294 @@
+import * as THREE from 'three';
+import { FLOORS } from '../../data/basantapur.js';
+import { AREA_KINDS, CHUNK, LANE_KINDS, LANES } from '../../world/cityFile.js';
+import { centre, contains, facingOut, Grid, grow, normal, toLine, wrap } from '../../world/shapes.js';
+import { seededRandom } from '../textures.js';
+import { buildGable, planHouse } from './houses.js';
+import { Ground } from '../../world/Ground.js';
+import { frameAt, Shaper, tint } from './Shaper.js';
+import { buildEatery } from './eateries.js';
+import { buildMonument, closedAround } from './monuments.js';
+import { buildTemple } from './temples.js';
+import { METRES } from './tiles.js';
+
+/** The old town, in map metres. Its houses are of brick with carved windows. */
+const OLD_TOWN = { x: 190, y: -170, reach: 620 };
+/** Below the paving of the square, so that the two never mix. */
+const GROUND = -0.07;
+const BAY = 2.4, RIVER = 9;
+const CROWNS = [[0.3, 0.52, 0.22], [0.36, 0.56, 0.2], [0.24, 0.45, 0.24]];
+
+/** What blocks are near: a house belongs to the block of its middle. */
+const key = (i, j) => `${i}:${j}`;
+
+/**
+ * The city around the square. Only the blocks around the player exist as shapes. They are built one at a
+ * time when somebody comes near, and thrown away when they are far behind.
+ */
+export class City {
+  /** `toMap` turns a place in the scene into map metres. `reach` is how far one can see. */
+  constructor(data, { material, obstacles, toMap, toScene, reach = 200, skip, monuments = [], eateries = [], ground = new Ground() }) {
+    Object.assign(this, { material, obstacles, toMap, toScene, reach, skip, ground, limits: data.limits, data });
+    this.root = new THREE.Group();
+    this.blocks = new Map();
+    this.lanes = data.lanes;
+    this.areas = data.areas;
+    this.ways = new Grid(20);
+    for (const house of data.houses) this.#block(...centre(house.map)).houses.push(house);
+    for (const lane of data.lanes) this.#cut(lane, 24, (block, piece) => block.pieces.push(piece));
+    for (const area of data.areas) {
+      if (area.kind === AREA_KINDS.indexOf('river')) this.#cut(area, 40, (block, piece) => block.water.push(piece));
+      else this.#block(...centre(area.map)).areas.push(area);
+    }
+    // Large parks and ponds reach over many blocks, so they are always there.
+    this.root.add(...this.#buildAreas().children);
+    this.monuments = monuments;
+    for (const eatery of eateries) (this.#block(...eatery.map).eateries ??= []).push(eatery);
+    for (const monument of monuments) this.#block(monument.x, monument.y).monument ??= [];
+    for (const monument of monuments) this.#block(monument.x, monument.y).monument.push(monument);
+  }
+
+  #block(x, y) {
+    const i = Math.floor(x / CHUNK), j = Math.floor(y / CHUNK), name = key(i, j);
+    if (!this.blocks.has(name)) this.blocks.set(name, { i, j, houses: [], pieces: [], water: [], areas: [], mesh: null });
+    return this.blocks.get(name);
+  }
+
+  /** Long lines are cut into pieces, each for the block where it lies. */
+  #cut(line, longest, give) {
+    let along = 0;
+    for (let i = 1; i < line.map.length; i++) {
+      const [ax, ay] = line.map[i - 1], [bx, by] = line.map[i], length = Math.hypot(bx - ax, by - ay), count = Math.max(1, Math.ceil(length / longest));
+      for (let k = 0; k < count; k++) {
+        const at = (share) => [ax + (bx - ax) * share, ay + (by - ay) * share], from = at(k / count), to = at((k + 1) / count);
+        const piece = { line, from: this.toScene(...from), to: this.toScene(...to), along: along + (length * k) / count, map: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] };
+        this.ways.add([piece.from, piece.to], piece, 12);
+        give(this.#block(...piece.map), piece);
+      }
+      along += length;
+    }
+  }
+
+  /** The nearest way: its name, how far away it is, and the nearest place on it. */
+  nearestWay(x, z, good = () => true) {
+    let best = null;
+    for (const piece of this.ways.near(x, z)) {
+      if (!('name' in piece.line) || !good(piece.line)) continue;
+      const far = toLine(x, z, ...piece.from, ...piece.to);
+      if (!best || far < best.far) best = { far, piece, name: piece.line.name };
+    }
+    return best;
+  }
+
+  /**
+   * The front door of the house at this place on the map, or of the nearest one: on the wall that is closest to
+   * a lane. Returns [x, y, turn] in map metres, with the direction in which one looks when coming out.
+   */
+  doorNear(mx, my, reach = 45) {
+    const houses = [];
+    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) houses.push(...(this.blocks.get(key(Math.floor(mx / CHUNK) + i, Math.floor(my / CHUNK) + j))?.houses ?? []));
+    const far = ({ map }) => (contains(map, mx, my) ? 0 : Math.min(...map.map(([x, y]) => Math.hypot(x - mx, y - my))));
+    for (const [distance, house] of houses.map((each) => [far(each), each]).sort(([a], [b]) => a - b)) {
+      if (distance > reach) return null;
+      if (house.kind === 1) continue;
+      const points = facingOut(house.points);
+      let best = null;
+      points.forEach((a, i) => {
+        const b = points[(i + 1) % points.length], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (length < 1.8) return;
+        const [nx, nz] = normal(...a, ...b), x = (a[0] + b[0]) / 2 + nx * 0.75, z = (a[1] + b[1]) / 2 + nz * 0.75, way = this.nearestWay(x, z);
+        if (way && way.far < 11 && (!best || way.far < best.far) && !houses.some((other) => other !== house && contains(other.points, x, z))) best = { far: way.far, x, z, ahead: [x + nx, z + nz] };
+      });
+      if (!best) continue;
+      const [x, y] = this.toMap(best.x, best.z), [ax, ay] = this.toMap(...best.ahead);
+      return [x, y, Math.atan2(ax - x, ay - y)];
+    }
+    return null;
+  }
+
+  /** Puts up what is missing around this place, `most` blocks at a time, nearest first. Returns how many are still missing. */
+  update(x, z, most = 1) {
+    const [mx, my] = this.toMap(x, z), steps = Math.ceil(this.reach / CHUNK) + 1, ci = Math.floor(mx / CHUNK), cj = Math.floor(my / CHUNK);
+    const away = (i, j) => Math.hypot(Math.max(i * CHUNK - mx, 0, mx - (i + 1) * CHUNK), Math.max(j * CHUNK - my, 0, my - (j + 1) * CHUNK));
+    const missing = [];
+    for (let i = ci - steps; i <= ci + steps; i++) for (let j = cj - steps; j <= cj + steps; j++) {
+      const far = away(i, j);
+      if (far > this.reach || (i + 1) * CHUNK < this.limits[0] || i * CHUNK > this.limits[2] || (j + 1) * CHUNK < this.limits[1] || j * CHUNK > this.limits[3]) continue;
+      const block = this.#block((i + 0.5) * CHUNK, (j + 0.5) * CHUNK);
+      // Nobody may run through a wall that is not drawn yet.
+      if (far < 30) this.#close(block);
+      if (!block.mesh) missing.push([far, block]);
+    }
+    missing.sort(([a], [b]) => a - b);
+    for (const [, block] of missing.slice(0, most)) this.#build(block);
+    for (const block of this.standing ?? []) {
+      if (away(block.i, block.j) < this.reach + CHUNK) continue;
+      block.mesh.removeFromParent();
+      block.mesh.traverse(({ geometry }) => geometry?.dispose());
+      block.mesh = null;
+      this.standing.delete(block);
+    }
+    return Math.max(0, missing.length - most);
+  }
+
+  #close(block) {
+    if (block.closed) return;
+    block.closed = true;
+    this.obstacles.add(block.houses.map(({ points }) => ({ points, height: 7 + this.ground.height(...points[0]) })));
+    for (const { solid } of block.eateries ?? []) this.obstacles.add(solid);
+    for (const monument of block.monument ?? []) {
+      const [x, z] = this.toScene(monument.x, monument.y), reach = closedAround(monument);
+      this.obstacles.add([{ points: Array.from({ length: 12 }, (_, i) => [x + Math.sin((i / 6) * Math.PI) * reach, z + Math.cos((i / 6) * Math.PI) * reach]), height: 9 + this.ground.height(x, z) }]);
+    }
+  }
+
+  #build(block) {
+    const shaper = new Shaper(1e6).at(1, 1), { i, j } = block;
+    this.#close(block);
+    const corner = (x, y) => { const [sx, sz] = this.toScene(x, y); return [sx, GROUND, sz]; };
+    const [l, t] = [i * CHUNK, j * CHUNK], m = CHUNK / METRES.dust;
+    const middle = corner(l + CHUNK / 2, t + CHUNK / 2), hilly = this.ground.rises(middle[0], middle[2], CHUNK), cells = hilly ? 16 : 1, cell = CHUNK / cells;
+    for (let a = 0; a < cells; a++) for (let b = 0; b < cells; b++) {
+      const at = (u, v) => { const [x, , z] = corner(l + (a + u) * cell, t + (b + v) * cell); return [x, GROUND + this.ground.height(x, z), z]; };
+      const wild = hilly && this.ground.height(...[0, 2].map((k) => at(0.5, 0.5)[k])) > 0.5, place = (u, v) => [((a + u) / cells) * m, ((b + v) / cells) * m];
+      shaper.quad([at(0, 1), at(1, 1), at(1, 0), at(0, 0)], wild && Math.abs(at(0, 0)[1] - at(1, 1)[1]) > 0.3 ? 'grass' : wild ? 'stone' : 'dust', tint(1), [place(0, 0), place(1, 0), place(1, 1), place(0, 1)]);
+    }
+    for (const piece of block.water) strip(shaper, piece, RIVER * 2, GROUND + 0.02, 'water');
+    for (const piece of block.pieces) {
+      // The lanes of the square are in its own file.
+      if (this.#inside(piece.map, this.skip, -2)) continue;
+      const [width, tile] = LANES[LANE_KINDS[piece.line.kind]], old = this.#old(...piece.map) && width < 5;
+      strip(shaper, piece, width, GROUND + 0.03 + width * 0.0016 + (piece.line.index % 5) * 0.002, old ? 'lane' : tile, hilly ? this.ground : null);
+    }
+    for (const house of block.houses) {
+      // On a slope a house stands on its lowest corner.
+      if (hilly) shaper.lift = Math.min(...house.points.map(([x, z]) => this.ground.height(x, z)));
+      this.#house(shaper, house);
+    }
+    for (const monument of block.monument ?? []) {
+      const [x, z] = this.toScene(monument.x, monument.y), [nx, nz] = this.toScene(monument.x + 1, monument.y);
+      shaper.lift = this.ground.height(x, z);
+      buildMonument(shaper, { x, z, turn: Math.atan2(nz - z, nx - x) }, monument);
+    }
+    shaper.lift = 0;
+    for (const eatery of block.eateries ?? []) buildEatery(shaper, eatery);
+    if (hilly) this.#forest(shaper, l, t);
+    for (const area of block.areas) if (area.kind === AREA_KINDS.indexOf('green')) this.#trees(shaper, area);
+    block.mesh = shaper.build(this.material);
+    this.root.add(block.mesh);
+    (this.standing ??= new Set()).add(block);
+  }
+
+  #inside([x, y], area, margin = 0) {
+    return Boolean(area) && x > area.west - margin && x < area.east + margin && y > area.north - margin && y < area.south + margin;
+  }
+
+  #old(x, y) {
+    return Math.hypot(x - OLD_TOWN.x, y - OLD_TOWN.y) < OLD_TOWN.reach;
+  }
+
+  /** A house with painted windows: every wall is two surfaces. */
+  #house(shaper, house) {
+    const old = this.#old(...centre(house.map)), random = seededRandom(house.index * 7 + 3);
+    random();
+    const floors = house.floors || (old ? 3 + Math.floor(random() * 2.2) : 2 + Math.floor(random() * 3.4));
+    const plan = planHouse({ id: house.index + 11, levels: floors, points: house.points });
+    const points = facingOut(house.points), { around } = plan, [x, z] = [around.x, around.z];
+    if (house.kind === 1 && around.short > 2.5) return this.#temple(shaper, around);
+    const brick = old && plan.old, eaves = FLOORS.ground + (floors - 1) * FLOORS.upper, pitched = brick && plan.pitched && floors < 6;
+    const color = brick ? tint(0.9 + random() * 0.2) : plan.look === 'plaster' ? plan.color : tint(...[[0.95, 0.86, 0.78], [0.9, 0.72, 0.62], [0.97, 0.95, 0.9], [0.8, 0.86, 0.9], [0.98, 0.88, 0.66]][Math.floor(random() * 5)]);
+    const low = color.map((value) => value * 0.66), top = pitched ? eaves : eaves + 0.8, front = brick ? 'oldFront' : 'newFront';
+    points.forEach(([ax, az], i) => {
+      const [bx, bz] = points[(i + 1) % points.length], length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.3) return;
+      const wall = (from, to) => [[ax, from, az], [bx, from, bz], [bx, to, bz], [ax, to, az]];
+      if (length < 1.5) return shaper.quad(wall(GROUND, top), brick ? 'oldBrick' : 'plaster', color, null, low);
+      const bays = Math.max(1, Math.round(length / BAY)), shift = Math.floor(random() * 4);
+      const near = this.nearestWay((ax + bx) / 2, (az + bz) / 2), shops = near && near.far < 9 && random() < 0.85;
+      const across = (count) => [[0, 0], [count, 0], [count, 1], [0, 1]].map(([u, v]) => [u + shift / (shops ? 4 : 2), v]);
+      shaper.quad(wall(GROUND, FLOORS.ground), shops ? 'shopFront' : front, shops ? tint(1) : color, across(bays / (shops ? 4 : 2)), shops ? tint(0.85) : low);
+      if (floors > 1) shaper.quad(wall(FLOORS.ground, eaves), front, color, across(bays / 2).map(([u, v]) => [u, v * (floors - 1)]));
+      if (!pitched) shaper.quad(wall(eaves, top), brick ? 'oldBrick' : 'plaster', color);
+    });
+    if (pitched) return buildGable(shaper, around, eaves, { look: 'oldBrick', color, old: false });
+    shaper.floor(points, [], eaves + 0.05, 'stone', tint(0.95, 0.8, 0.7));
+    if (around.short > 5 && random() < 0.6) {
+      const frame = frameAt(x, z, around.turn);
+      shaper.box(frame, 0, eaves, 0, 1.4, 1.1, 1.3, 'plaster', { tint: color, faces: 'fklr' });
+      shaper.round(frame, 0, 0, [[0.6, eaves + 1.1], [0.6, eaves + 2.1], [0.05, eaves + 2.4]], 7, 'plain', random() < 0.7 ? tint(0.09) : tint(0.25, 0.4, 0.6));
+    }
+  }
+
+  /** A small temple with two roofs, as they stand at many corners. Our own design on the real place. */
+  #temple(shaper, { x, z, turn, short }) {
+    const w = Math.min(short, 9);
+    buildTemple(shaper, { x, z, turn }, {
+      steps: [[w, 0.45], [w * 0.84, 0.9]], body: w * 0.52, stairs: 'south',
+      roofs: [[w * 0.98, 0.9 + w * 0.36, 0.9 + w * 0.62], [w * 0.62, 0.9 + w * 0.72, 0.9 + w * 1.05]],
+    });
+  }
+
+  #trees(shaper, { points, map, index }) {
+    const random = seededRandom(index * 13 + 5), xs = points.map(([x]) => x), zs = points.map(([, z]) => z);
+    const [l, r, b, f] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const inner = grow(facingOut(points), -2.5);
+    for (let i = 0; i < Math.min(70, ((r - l) * (f - b)) / 150); i++) {
+      const x = l + random() * (r - l), z = b + random() * (f - b);
+      if (!contains(points, x, z) || !contains(inner, x, z) || this.nearestWay(x, z)?.far < 3.5) continue;
+      tree(shaper, x, z, 3.6 + random() * 3.6, random);
+      this.obstacles.add([{ points: [[x - 0.25, z - 0.25], [x + 0.25, z - 0.25], [x + 0.25, z + 0.25], [x - 0.25, z + 0.25]], height: 0.5 }]);
+    }
+  }
+
+  /** The slopes of a hill are covered with trees, as at Swayambhu. */
+  #forest(shaper, left, top) {
+    const random = seededRandom(Math.abs(left * 31 + top * 17) + 1);
+    for (let i = 0; i < 46; i++) {
+      const [x, z] = this.toScene(left + random() * CHUNK, top + random() * CHUNK), height = this.ground.height(x, z);
+      if (height < 2 || height > 31 || this.nearestWay(x, z)?.far < 4 || this.obstacles.near(x, z, 2)) continue;
+      shaper.lift = height - 0.2;
+      tree(shaper, x, z, 5 + random() * 4, random);
+    }
+    shaper.lift = 0;
+  }
+
+  #buildAreas() {
+    const shaper = new Shaper(400);
+    for (const { kind, points, index } of this.areas) {
+      if (AREA_KINDS[kind] === 'river') continue;
+      const water = AREA_KINDS[kind] === 'water';
+      shaper.at(...centre(points)).floor(points, [], GROUND + (water ? 0.02 : 0.008) + (index % 4) * 0.002, water ? 'water' : 'grass');
+      if (!water) continue;
+      // A low wall around every pond, so that nobody falls in.
+      const edge = facingOut(points);
+      edge.forEach((a, i) => {
+        const b = edge[(i + 1) % edge.length];
+        for (const [one, two] of [[a, b], [b, a]]) shaper.quad([[one[0], GROUND, one[1]], [two[0], GROUND, two[1]], [two[0], 0.55, two[1]], [one[0], 0.55, one[1]]], 'stone', tint(1), null, tint(0.75));
+      });
+      this.obstacles.add([{ points, height: 0.5 }]);
+    }
+    return shaper.build(this.material);
+  }
+}
+
+export function tree(shaper, x, z, height, random, base = GROUND) {
+  const frame = frameAt(x, z, random() * 6), wide = height * (0.26 + random() * 0.1), color = CROWNS[Math.floor(random() * CROWNS.length)];
+  shaper.round(frame, 0, 0, [[0.2, base], [0.13, base + height * 0.45]], 5, 'wood', tint(1));
+  shaper.round(frame, 0, 0, [[wide * 0.5, base + height * 0.34], [wide, base + height * 0.52]], 7, 'plain', tint(...color.map((value) => value * 0.62)));
+  shaper.round(frame, 0, 0, [[wide, base + height * 0.52], [wide * 0.8, base + height * 0.78], [0.02, base + height]], 7, 'plain', tint(...color));
+}
+
+/** A piece of a road or of the river. It reaches a little over its ends, so that curves have no gaps. */
+function strip(shaper, { from: [ax, az], to: [bx, bz], along }, width, y, tile, ground = null) {
+  const length = Math.hypot(bx - ax, bz - az);
+  if (length < 0.05) return;
+  const half = width / 2, size = METRES[tile], ux = (bx - ax) / length, uz = (bz - az) / length, over = half * 0.45, [nx, nz] = [-uz * half, ux * half];
+  const [u, v, w] = [(along - over) / size, (along + length + over) / size, half / size];
+  const corners = [[ax + nx - ux * over, az + nz - uz * over], [bx + nx + ux * over, bz + nz + uz * over], [bx - nx + ux * over, bz - nz + uz * over], [ax - nx - ux * over, az - nz - uz * over]];
+  const parts = ground ? Math.ceil(length / 3) : 1, mix = (one, two, share) => one.map((value, i) => value + (two[i] - value) * share);
+  for (let i = 0; i < parts; i++) {
+    const [f, t] = [i / parts, (i + 1) / parts], [u1, u2] = [u + (v - u) * f, u + (v - u) * t];
+    const four = [mix(corners[0], corners[1], f), mix(corners[0], corners[1], t), mix(corners[3], corners[2], t), mix(corners[3], corners[2], f)];
+    shaper.quad(four.map(([x, z]) => [x, y + (ground ? ground.height(x, z) + 0.16 : 0), z]), tile, tint(1), [[u1, -w], [u2, -w], [u2, w], [u1, w]]);
+  }
+}

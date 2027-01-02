@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CHILL_SPOTS } from '../../data/rides.js';
 import { rectangle } from '../../world/Obstacles.js';
 import { Builder } from '../vehicles.js';
-import { toScene } from './Basantapur.js';
+import { toScene } from '../../world/mapPlaces.js';
 
 const WOOD = 0x8a5230, DARK_WOOD = 0x5d3520, STONE = 0x8f887e, CLAY = 0xb4552f, LEAF = 0x3f7d34, FLOWER = 0xf0a021;
 export const BENCH = { width: 1.9, depth: 0.5, height: 0.46 };

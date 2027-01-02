@@ -23,6 +23,10 @@
 | Basantapur: temple steps cannot be climbed, and courtyards and houses cannot be entered | Later phase |
 | Basantapur: walkers and the owner walk through each other. The owner's vehicle slows down near people, but does not stop | Later phase |
 | Basantapur: on the walk one can talk only to the 13 shopkeepers. The painted shops in the houses stay closed | Later phase |
+| Kathmandu: the map has hardly any heights, so the floors and looks of most houses are our own. The hill of Swayambhu is about half as high as the real one and has no stairway | Needs better data |
+| Kathmandu: the food stalls and their prices are invented. Real shops and restaurants are not shown | On purpose |
+| Kathmandu: walkers and vehicles can touch each other at crossings | Later phase |
+| Kathmandu: the music was checked by measuring, not by ear, and a person who knows Newar music has not heard it | Needs a listener |
 | Traditional dresses are simplified, one example for each community. Most were made from written descriptions. For Rai and Madhesi no good source was found | People of each community should review them |
 | Nepali sentences were written with AI assistance, and no native speaker has checked them | The project owner is asked to read them in `src/data/nepali.js` |
 | The player's own clothes are not seen while cooking, because one looks over the counter with the player's eyes | None |

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { SQUARE, STALL_PLACE } from '../data/basantapur.js';
+import { toScene } from '../world/mapPlaces.js';
 import { SEATS, TABLES } from './places.js';
 import { mergeStatic } from './mergeStatic.js';
 import { COLOR } from './palette.js';
@@ -20,10 +22,16 @@ export function createStreet(city = 'kathmandu') {
     street.userData.wet.push(material);
     return material;
   };
-  const open = city === 'basantapur', [width, depth] = open ? [700, 700] : [50, 30];
+  const open = city === 'basantapur', [width, depth] = open ? [SQUARE.width, SQUARE.depth] : [50, 30];
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), stone(pavingTexture([width * 0.28, depth * 0.28]), 'paving', { depth: 0.8, roughness: [0.78, 1] }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
+  if (open) {
+    // Only the old square is paved with stone. It lies as it does on the map.
+    const [x, z] = toScene(SQUARE.x, SQUARE.y);
+    ground.position.set(x, 0, z);
+    ground.rotation.z = THREE.MathUtils.degToRad(STALL_PLACE.turn);
+  }
   street.add(ground);
 
   // The houses of Basantapur come from the map. They are added when they are ready.

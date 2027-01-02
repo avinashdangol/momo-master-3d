@@ -19,10 +19,10 @@ export class Rest {
   }
 
   /** Returns true when the rest brought something new. */
-  relax(place) {
+  relax(place, guests = REST.guests) {
     if (this.visited.has(place)) return false;
     this.visited.add(place);
-    this.guests = Math.min(REST.most, this.guests + REST.guests);
+    this.guests = Math.min(REST.most, this.guests + guests);
     return true;
   }
 
