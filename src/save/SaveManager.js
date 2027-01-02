@@ -18,7 +18,7 @@ const MIGRATIONS = {
 /** Newer counts. Saves from before they existed start at zero. */
 const LATER_COUNTS = ['streak', 'bestStreak', 'goalsReached', 'restedGuests'];
 const COUNTS = ['money', 'platesServed', 'perfectPlates', 'customersLost'];
-export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, voices: 0.9, meaning: true, landscape: true, muted: false, vibration: true, fog: true, reflections: true, place: 'street', ride: 'bicycle', ...cleanOwner() });
+export const DEFAULT_SETTINGS = Object.freeze({ street: 0.6, effects: 0.8, meaning: true, landscape: true, muted: false, vibration: true, fog: true, reflections: true, place: 'street', ride: 'bicycle', ...cleanOwner() });
 
 /** Saves in the browser. A full, blocked or damaged storage must never stop the game. */
 export class SaveManager {
@@ -59,7 +59,7 @@ export class SaveManager {
     const saved = this.#read(SETTINGS_KEY) ?? {};
     const volume = (name) => (saved[name] >= 0 && saved[name] <= 1 ? Number(saved[name]) : DEFAULT_SETTINGS[name]);
     const choice = (name) => (typeof saved[name] === 'boolean' ? saved[name] : heavy);
-    return { street: volume('street'), effects: volume('effects'), voices: volume('voices'), meaning: saved.meaning !== false, landscape: saved.landscape !== false, muted: saved.muted === true, vibration: saved.vibration !== false, fog: choice('fog'), reflections: choice('reflections'), place: saved.place === 'basantapur' ? 'basantapur' : 'street', ride: RIDE_IDS.includes(saved.ride) ? saved.ride : DEFAULT_SETTINGS.ride, ...cleanOwner(saved) };
+    return { street: volume('street'), effects: volume('effects'), meaning: saved.meaning !== false, landscape: saved.landscape !== false, muted: saved.muted === true, vibration: saved.vibration !== false, fog: choice('fog'), reflections: choice('reflections'), place: saved.place === 'basantapur' ? 'basantapur' : 'street', ride: RIDE_IDS.includes(saved.ride) ? saved.ride : DEFAULT_SETTINGS.ride, ...cleanOwner(saved) };
   }
 
   saveSettings(settings) {

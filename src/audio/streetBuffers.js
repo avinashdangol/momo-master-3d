@@ -18,21 +18,6 @@ function finish(samples, loudness) {
   return samples;
 }
 
-/** Band-pass filter with its own memory. Its tone is set again only now and then, because that is the slow part. */
-function resonator() {
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, alpha = 0, turn = 0, calls = 0;
-  return (x, frequency, width) => {
-    if (calls++ % 24 === 0) {
-      const w = (TAU * frequency) / RATE;
-      alpha = (Math.sin(w) * width) / (2 * frequency);
-      turn = 2 * Math.cos(w);
-    }
-    const y = (alpha * (x - x2) + turn * y1 - (1 - alpha) * y2) / (1 + alpha);
-    x2 = x1; x1 = x; y2 = y1; y1 = y;
-    return y;
-  };
-}
-
 /** Wide, low noise: a city further away. */
 export function rumble(random = Math.random, seconds = 7) {
   const length = Math.round(seconds * RATE), fade = RATE;
@@ -58,52 +43,6 @@ export function rainfall(random = Math.random, seconds = 5) {
   for (let drop = 0; drop < seconds * 70; drop++) {
     const start = Math.floor(random() * length), strength = random(), tone = 500 + random() * 1300;
     for (let i = 0; i < 260; i++) samples[(start + i) % length] += Math.sin((TAU * tone * i) / RATE) * Math.exp(-i / 50) * strength;
-  }
-  return finish(samples, 0.16);
-}
-
-/** Vowels as pairs of the two strongest mouth resonances, in hertz. */
-const VOWELS = [[310, 2100], [420, 1850], [600, 1500], [720, 1180], [500, 900], [360, 820]];
-
-/** People chatting: several voices with their own pitch, rhythm and pauses. No real words. */
-export function chatter(random = Math.random, seconds = 11, voices = 7) {
-  const length = Math.round(seconds * RATE);
-  const samples = new Float32Array(length);
-  const between = (from, to) => from + random() * (to - from);
-  for (let voice = 0; voice < voices; voice++) {
-    const base = voice % 2 ? between(170, 225) : between(100, 140);
-    const size = voice % 2 ? 1.14 : 1;
-    const level = between(0.4, 1);
-    let at = Math.round(random() * length);
-    const end = at + length - RATE;
-    let phase = 0, low = 0, vowel = VOWELS[0];
-    const mouth = [resonator(), resonator(), resonator()];
-    while (at < end) {
-      const syllables = 4 + Math.floor(random() * 9);
-      const melody = between(-0.1, 0.14);
-      for (let s = 0; s < syllables && at < end; s++) {
-        const next = VOWELS[Math.floor(random() * VOWELS.length)];
-        const duration = Math.round(between(0.11, 0.23) * RATE);
-        const stress = between(0.55, 1), breathy = random() < 0.35;
-        for (let i = 0; i < duration; i++) {
-          const share = i / duration;
-          const glide = Math.min(1, share * 3);
-          const pitch = base * (1 + melody * (1 - s / syllables) + 0.05 * Math.sin(share * Math.PI) * stress + 0.012 * Math.sin((at + i) / 640));
-          phase = (phase + pitch / RATE) % 1;
-          low += ((1 - 2 * phase) - low) * 0.35;
-          const noise = random() * 2 - 1;
-          const source = low + noise * 0.05;
-          const f1 = (vowel[0] + (next[0] - vowel[0]) * glide) * size, f2 = (vowel[1] + (next[1] - vowel[1]) * glide) * size;
-          let value = mouth[0](source, f1, 90) + mouth[1](source, f2, 130) * 0.5 + mouth[2](source, 2700 * size, 260) * 0.16;
-          value *= Math.sin(Math.min(1, share * 5) * Math.PI / 2) * Math.cos(Math.max(0, share - 0.6) / 0.4 * Math.PI / 2 * 0.9);
-          if (breathy && share < 0.2) value += noise * 0.05 * Math.sin(share * 5 * Math.PI);
-          samples[(at + i) % length] += value * stress * level;
-        }
-        at += duration;
-        vowel = next;
-      }
-      at += Math.round(between(0.35, 1.9) * RATE);
-    }
   }
   return finish(samples, 0.16);
 }

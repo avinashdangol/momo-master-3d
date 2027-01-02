@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CookingSystem, Stage } from '../cooking/CookingSystem.js';
 import { AudioManager } from '../audio/AudioManager.js';
-import { Voices } from '../audio/Voices.js';
 import { CustomerState, CustomerSystem } from '../customers/CustomerSystem.js';
 import { CUSTOMERS } from '../data/config.js';
 import { DAY } from '../data/day.js';
@@ -25,7 +24,6 @@ import { StreetLife } from '../scenes/StreetLife.js';
 import { Explorer } from '../scenes/Explorer.js';
 import { Mirror } from '../scenes/Mirror.js';
 import { createOwner } from '../data/owner.js';
-import { CHARACTERS } from '../data/characters.js';
 import { Market } from '../economy/Market.js';
 import { Shelf } from '../scenes/keepsakes.js';
 import { createStreet } from '../scenes/StreetScene.js';
@@ -36,9 +34,11 @@ import { UIManager } from '../ui/UIManager.js';
 import { DayClock, festivalOn, rainsOn } from '../world/DayClock.js';
 import { EventBus } from './EventBus.js';
 import { GameEvent } from './events.js';
+import { CITIES } from '../data/shop.js';
 import { fillScreen, isPhone, keepLandscape, ScreenLock, toggleFullScreen, vibrate } from './device.js';
 import { InputManager } from './InputManager.js';
 import { Loop } from './Loop.js';
+import { LENGTH, shotAt } from '../scenes/introShots.js';
 import { PerformanceReadout } from './PerformanceReadout.js';
 
 /** How long the receipt stays on screen, in game seconds. */
@@ -47,6 +47,7 @@ const RECEIPT_SECONDS = 6;
 /** How long an order stays in the speech bubble. After that it is only on the ticket. */
 const ORDER_SECONDS = 6;
 const ANSWER_SECONDS = 3;
+const DRINKS = new Set(['tea', 'coffee', 'soda', 'lassi']);
 /** How long the goals stay on screen when the day begins. */
 const GOAL_SECONDS = 6;
 /** How far a finger may miss an object, in pixels. */
@@ -85,6 +86,8 @@ export class Game {
     this.phone = isPhone();
     this.screenLock = new ScreenLock();
     this.screen = 'menu';
+    /** Seconds since the intro began, or null when it is over. */
+    this.introTime = null;
     /** The row of perfect plates each guest was part of, for the receipt. */
     this.servedStreaks = new WeakMap();
     this.business = new Business(this.economy);
@@ -93,7 +96,6 @@ export class Game {
     this.customers = new CustomerSystem(this.bus, { conditions: this.#conditions() });
     this.save = new SaveManager(browserStorage());
     this.audio = new AudioManager(this.save.loadSettings(!this.phone));
-    this.voices = new Voices(this.audio.settings, window.speechSynthesis);
     this.labelPoint = new THREE.Vector3();
     this.speechPoint = new THREE.Vector3();
 
@@ -121,7 +123,6 @@ export class Game {
       continueGame: () => { fillScreen(this.audio.settings.landscape); this.play(this.save.loadProgress() ?? {}); },
       confirmNew: () => this.play({}),
       settings: (change) => this.changeSettings(change),
-      canSpeak: (language) => this.voices.can(language),
       fullScreen: toggleFullScreen,
       landscape: () => this.changeSettings({ landscape: !this.audio.settings.landscape }),
       menu: () => this.openMenu(),
@@ -161,15 +162,17 @@ export class Game {
         else this.primaryAction();
       },
     });
+    const saved = this.save.loadProgress();
+    if (saved) this.business.load(saved);
     this.#showBusiness();
     this.ui.setMoney(this.economy.money);
     this.ui.showSettings(this.audio.settings);
-    this.ui.showPlace(this.place);
+    this.#showPlaces();
     this.ui.walk.listen(canvas, () => this.screen === 'walking');
-    this.ui.showSave(this.save.loadProgress());
+    this.ui.showSave(saved);
     this.ui.showScreen('menu'); // After showSave, so the keyboard focus lands on a visible button.
     // Browsers allow sound only after the player does something.
-    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => { this.audio.unlock(); this.voices.unlock(); }, true);
+    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.audio.unlock(), true);
     uiRoot.addEventListener('click', (event) => { if (event.target.closest('button')) this.audio.play('click'); });
 
     this.input = new InputManager({
@@ -194,6 +197,8 @@ export class Game {
       this.readout = new PerformanceReadout(this.view.renderer);
       this.speed = Math.min(8, Math.max(1, Number(query.get('speed')) || 1));
     }
+    // Whoever asked their device for less movement goes straight to the start screen, and so do the tests.
+    if (query.has('intro') || !(query.has('debug') || matchMedia('(prefers-reduced-motion: reduce)').matches)) this.#openIntro();
     this.loop = new Loop((delta) => this.frame(delta));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -249,6 +254,7 @@ export class Game {
       // The order is on the ticket, so the bubble no longer needs to cover the steamer.
       if (stage === Stage.MIXING && this.line === 'order') this.#say(null);
       if (stage === Stage.STEAMING) stall.loadSteamer();
+      if (stage === Stage.STEAMING || stage === Stage.PLATING) audio.play('lid');
       if (stage === Stage.PLATING) {
         stall.openSteamer();
         if (cooking.quality === 'perfect') {
@@ -266,7 +272,7 @@ export class Game {
     bus.on(GameEvent.INGREDIENT_SELECTED, ({ id }) => {
       stall.addIngredient(id);
       ui.markIngredient(id);
-      audio.play('ingredient');
+      audio.play(id === 'chicken' || id === 'buffalo' ? 'meat' : id);
       this.#buzz(12);
     });
     bus.on(GameEvent.INGREDIENT_REJECTED, ({ id, reason }) => {
@@ -292,7 +298,7 @@ export class Game {
     });
     bus.on(GameEvent.EXTRA_ADDED, ({ id }) => {
       stall.addExtra(id);
-      audio.play('plate');
+      audio.play(DRINKS.has(id) ? 'pour' : 'plate');
       ui.markExtra();
       ui.refreshPrompt(cooking);
     });
@@ -305,10 +311,8 @@ export class Game {
       if (topic !== 'order') this.#say(visit, topic, ORDER_SECONDS);
       ui.showReplies(Object.fromEntries(REPLIES.tones.map(({ id }) => [id, this.#reply(visit, topic, id)])));
     });
-    bus.on(GameEvent.CUSTOMER_ANSWERED, ({ visit, liked, topic, tone }) => {
-      const { spoken, language } = this.#reply(visit, topic, tone);
-      this.voices.say(spoken, language, this.#ownVoice());
-      this.#say(visit, liked ? 'liked' : 'other', ANSWER_SECONDS, true);
+    bus.on(GameEvent.CUSTOMER_ANSWERED, ({ visit, liked }) => {
+      this.#say(visit, liked ? 'liked' : 'other', ANSWER_SECONDS);
       audio.play(liked ? 'happy' : 'click');
       if (liked) ui.showToast(t('reply.liked', { name: visit.customer.name }));
     });
@@ -556,12 +560,60 @@ export class Game {
     return this.outing || this.place === 'basantapur' ? 'basantapur' : this.business.city;
   }
 
-  choosePlace(place) {
-    if (this.screen !== 'menu' || place === this.place) return;
+  /** The stall the start screen shows: street, basantapur, or a city where one has been bought. */
+  get stallId() {
+    return this.scene === 'kathmandu' ? 'street' : this.scene;
+  }
+
+  #showPlaces() {
+    this.ui.showPlace(this.stallId, Object.keys(CITIES).filter((city) => this.business.owns(city)));
+  }
+
+  choosePlace(id) {
+    if (this.screen !== 'menu' || id === this.stallId) return;
+    const place = id === 'basantapur' ? id : 'street';
     this.audio.apply({ ...this.audio.settings, place });
     this.save.saveSettings(this.audio.settings);
-    this.ui.showPlace(place);
+    const saved = this.save.loadProgress();
+    if (place === 'street' && this.business.travel(id === 'street' ? 'kathmandu' : id) && saved) this.save.saveProgress({ ...saved, city: this.business.city });
+    this.#showPlaces();
     this.#showCity();
+    this.#showBusiness();
+  }
+
+  // ---------- The opening ----------
+
+  #openIntro() {
+    this.introTime = 0;
+    this.skipIntro = (event) => {
+      // Tab and the like belong to the browser.
+      if (event?.type === 'keydown' && !['Enter', ' ', 'Escape'].includes(event.key)) return;
+      event?.preventDefault();
+      event?.stopPropagation();
+      this.#endIntro();
+    };
+    window.addEventListener('keydown', this.skipIntro, true);
+    this.ui.openIntro(this.skipIntro);
+  }
+
+  #endIntro() {
+    if (this.introTime === null) return;
+    this.introTime = null;
+    window.removeEventListener('keydown', this.skipIntro, true);
+    this.view.setShot(null);
+    this.ui.closeIntro();
+  }
+
+  #playIntro() {
+    // By the real clock, so that it takes no longer on a slow device. The houses of Basantapur may still be on their way.
+    const now = performance.now(), passed = (now - (this.introClock ?? now)) / 1000;
+    this.introClock = now;
+    if (!this.opening) this.introTime += Math.min(passed, 0.5);
+    if (this.introTime >= LENGTH) return this.#endIntro();
+    const { shot, share, title, dark } = shotAt(this.introTime);
+    this.view.setShot(shot, share);
+    this.stall.steam.spawn();
+    this.ui.intro.show({ title, dark: this.opening ? 1 : dark, words: shot.words && (shot.words === 'place' ? t(`intro.${this.stallId}`) : t(`intro.${shot.words}`)) });
   }
 
   /** Slow devices get by with fewer people and vehicles. */
@@ -571,6 +623,7 @@ export class Game {
 
   /** The houses of Basantapur are built the first time somebody goes there. */
   async #openDistrict() {
+    this.opening = true;
     this.ui.setLoading(true);
     try {
       this.districtLoading ??= import('../scenes/basantapur/district.js')
@@ -589,6 +642,7 @@ export class Game {
       this.districtLoading = null;
       this.ui.showToast(t('error.place'));
     } finally {
+      this.opening = false;
       this.ui.setLoading(!this.graphicsReady);
       this.view.refreshShadows();
     }
@@ -643,21 +697,15 @@ export class Game {
     return line(`reply.${topic === 'order' ? `order.${type.id}` : topic}.${tone}`, type.speaks);
   }
 
-  #ownVoice() {
-    const { look } = createOwner(this.audio.settings);
-    return { woman: Boolean(look.lashes), age: look.age };
-  }
-
-  /** `next` waits until the player has finished speaking. */
-  #say(visit, words, seconds = words === 'order' ? ORDER_SECONDS : Infinity, next = false) {
+  #say(visit, words, seconds = words === 'order' ? ORDER_SECONDS : Infinity) {
     this.speaker = visit;
     this.line = visit ? words : null;
     this.speechTime = seconds;
     if (!visit) return this.ui.say(null);
     this.customerView.speaks(visit);
-    const { type, look } = visit.customer, said = line(`customer.${type.id}.${words}`, type.speaks, orderOf(visit.customer));
+    const { type } = visit.customer, said = line(`customer.${type.id}.${words}`, type.speaks, orderOf(visit.customer));
     this.ui.say(said);
-    this.voices.say(said.spoken, said.language, { woman: Boolean(look.lashes), age: look.age, next });
+    this.audio.play('bubble');
   }
 
   #customerChanged({ state, visit }) {
@@ -671,6 +719,8 @@ export class Game {
       if (this.speaker === visit) this.#say(null);
       this.ui.hideOrder();
       this.ui.setWaitingText('prompt.customer_served', this.cooking);
+    } else if (state === CustomerState.EATING) {
+      this.audio.play('eat');
     } else if (state === CustomerState.SEATING) {
       this.#clearCounter('prompt.customer_served');
     } else if (this.speaker === visit && (state === CustomerState.GONE || (state === CustomerState.LEAVING && visit.result))) {
@@ -689,7 +739,6 @@ export class Game {
   changeSettings(change) {
     const settings = { ...this.audio.settings, ...change };
     this.audio.apply(settings);
-    this.voices.apply(settings);
     this.save.saveSettings(settings);
     if ('landscape' in change) {
       keepLandscape(settings.landscape);
@@ -713,6 +762,7 @@ export class Game {
     this.#say(null);
     this.#clearCounter(null);
     this.ui.showSave(this.save.loadProgress());
+    this.#showPlaces();
     this.setScreen('menu');
   }
 
@@ -782,7 +832,7 @@ export class Game {
     }
     explorer.mount(id);
     this.walked = 0;
-    this.audio.play(RIDES[id].engine ? 'click' : 'bell');
+    this.audio.play(RIDES[id].engine ? 'engine' : 'bell');
     if (id === this.audio.settings.ride) return;
     this.audio.apply({ ...this.audio.settings, ride: id });
     this.save.saveSettings(this.audio.settings);
@@ -804,41 +854,41 @@ export class Game {
 
   // ---------- At the market ----------
 
-  /** One sentence of the player, and the answer of the shopkeeper. Both are heard, and the answer is shown. */
-  #talk(own, answer, fill = {}) {
-    const { who, woman, age } = this.keeper;
+  /** The answer of the shopkeeper. */
+  #talk(answer, fill = {}) {
+    const { who } = this.keeper;
     const words = (key) => line(key, 'ne', (say) => ({ good: fill.good && say(`goods.${fill.good}`), price: fill.price }));
-    if (own) { const { spoken, language } = words(`market.${own}`); this.voices.say(spoken, language, this.#ownVoice()); }
     const said = words(`market.${answer}`), { market, ui } = this;
-    this.voices.say(said.spoken, said.language, { woman, age, next: Boolean(own) });
+    this.audio.play('bubble');
     this.keeperSpeaks = 2.6;
     ui.market.show({ keeper: who, goods: market.goods, asked: market.asked, price: market.price, haggled: market.haggled, owned: market.owned, money: this.economy.money, said });
   }
 
   #enterShop(shop) {
-    const { who } = shop.keeper, { lashes, age } = CHARACTERS.find(({ name }) => name === who);
+    const { who } = shop.keeper;
     this.shopping = shop;
     this.explorer.talk(shop);
-    this.keeper = { who, woman: Boolean(lashes), age };
+    this.keeper = { who };
     this.market.enter(shop.kind);
     this.ui.walk.talk(true);
-    this.#talk(null, 'welcome');
+    this.#talk('welcome');
+    this.audio.play('door');
   }
 
   askPrice(good) {
     const answer = this.market.ask(good);
-    if (answer) this.#talk('ask', answer, { good, price: this.market.price });
+    if (answer) this.#talk(answer, { good, price: this.market.price });
   }
 
   haggle() {
     const answer = this.market.haggle();
-    if (answer) this.#talk('haggle', answer, { price: this.market.price });
+    if (answer) this.#talk(answer, { price: this.market.price });
   }
 
   buyGood() {
     const { answer, good } = this.market.buy() ?? {};
     if (!answer) return;
-    this.#talk('buy', answer);
+    this.#talk(answer);
     this.audio.play(answer === 'sold' ? 'coins' : 'wrong');
     if (answer !== 'sold') return;
     if (good.use === 'eat') this.rest.snack();
@@ -851,9 +901,8 @@ export class Game {
     this.#saveProgress();
   }
 
-  leaveShop(polite = true) {
+  leaveShop() {
     if (!this.shopping) return;
-    if (polite) { const { spoken, language } = line('market.leave', 'ne'); this.voices.say(spoken, language, this.#ownVoice()); }
     this.shopping = null;
     this.market.leave();
     this.ui.market.close();
@@ -890,7 +939,7 @@ export class Game {
   #endWalk() {
     this.#endOuting();
     if (!this.view.free) return;
-    this.leaveShop(false);
+    this.leaveShop();
     this.ui.walk.choose(false);
     this.explorer.stop();
     this.view.setFree(false);
@@ -913,7 +962,6 @@ export class Game {
     this.screen = name;
     const active = name === 'playing' || name === 'walking';
     this.audio.setPlaying(active);
-    if (!active) this.voices.stop();
     this.screenLock.set(active);
     this.hover(null);
     this.view.setMenu(name === 'menu');
@@ -1038,6 +1086,7 @@ export class Game {
       if (this.receiptTime <= 0) this.ui.hideReceipt();
     }
     if (this.screen === 'walking') this.#walk(step);
+    if (this.introTime !== null) this.#playIntro();
     this.stall.arrowTarget = this.#guideTarget();
     this.stall.update(step, this.cooking, this.streetLife.wind);
     this.customerView.update(step, this.customers);
@@ -1106,6 +1155,10 @@ export class Game {
       if (own) items.push({ id: `own ${this.explorer.ride}`, variant: { engine: own.engine, speed: own.top, quiet: 0.5 }, x: 0, z: 0, direction: 1, speed: Math.abs(this.explorer.rider.speed) });
     }
     this.audio.update(step, items, this.clock);
+    if (this.screen !== 'walking' || this.explorer.mode !== 'walk') return;
+    const foot = Math.floor(this.explorer.stride / Math.PI);
+    if (foot !== this.foot) this.audio.play('step', foot % 2);
+    this.foot = foot;
   }
 
   /** The most important thing about this moment, for the line under the clock. */
@@ -1125,6 +1178,14 @@ export class Game {
     if (this.cooking.mixing && this.mixSound <= 0) {
       this.audio.play('mix');
       this.mixSound = 0.2;
+    }
+    const boiling = this.cooking.stage === Stage.STEAMING && !sizzling;
+    this.boil = boiling ? (this.boil ?? 0) - step : 0;
+    if (boiling && this.boil <= 0) {
+      // The hotter the water, the livelier it bubbles.
+      const heat = Math.max(0, Math.min(1, (this.cooking.temperature - 20) / 80));
+      this.audio.play('boil', heat);
+      this.boil = 0.7 - heat * 0.4;
     }
     const perfect = this.cooking.stage === Stage.STEAMING && this.cooking.currentQuality === 'perfect';
     if (perfect && !this.wasPerfect) this.audio.play('ready');

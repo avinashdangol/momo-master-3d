@@ -73,3 +73,33 @@ test('fog and reflections can be switched off and on while playing, and stay tha
   await waitForOrder(page);
   expect(problems).toEqual([]);
 });
+
+test('every sound of the game can be played, and the game has no voice', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/?debug');
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect.poll(() => page.evaluate(() => game.audio.context?.state)).toBe('running');
+  // Listens to the effects themselves: a sound that is written wrong stays silent.
+  const silent = await page.evaluate(async () => {
+    const { audio } = game, ear = audio.context.createAnalyser(), wave = new Float32Array(ear.fftSize), none = [];
+    audio.effects.connect(ear);
+    await new Promise((done) => setTimeout(done, 300));
+    for (const name of ['click', 'flour', 'vegetables', 'meat', 'spices', 'wrong', 'mix', 'fold', 'lid', 'steam', 'boil', 'fry', 'ready', 'perfect', 'plate', 'achar', 'pour', 'bubble', 'eat', 'coins', 'happy', 'sad', 'arrive', 'bell', 'engine', 'step', 'door', 'goal', 'rush']) {
+      let peak = 0;
+      // A busy computer can miss a short click, so it is played again.
+      for (let i = 0; i < 24 && peak < 0.002; i++) {
+        if (i % 6 === 0) audio.play(name, 1);
+        await new Promise((done) => setTimeout(done, 20));
+        ear.getFloatTimeDomainData(wave);
+        peak = Math.max(peak, ...wave.map(Math.abs));
+      }
+      if (peak < 0.002) none.push(name);
+      if (peak > 1) none.push(`${name} too loud`);
+      await new Promise((done) => setTimeout(done, 60));
+    }
+    return none;
+  });
+  expect(silent).toEqual([]);
+  expect(await page.evaluate(() => 'voices' in game || 'voices' in game.audio.settings)).toBe(false);
+  expect(problems).toEqual([]);
+});

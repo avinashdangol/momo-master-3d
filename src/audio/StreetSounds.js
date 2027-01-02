@@ -5,8 +5,10 @@ const ENGINE_VOLUME = { scooter: 0.3, car: 0.22, bus: 0.34, electric: 0.12 };
 const HORN = { scooter: [[620, 780], 0.13], car: [[415, 520], 0.2], bus: [[310, 392], 0.32], electric: [[540, 660], 0.16] };
 /** Average seconds between birds. */
 const BIRD_PAUSE = 5;
+/** Average seconds between the pressure cookers and pots of the kitchens around. */
+const KITCHEN_PAUSE = 16;
 
-/** The surroundings: a distant city, people talking, birds, and every vehicle where it is on screen. */
+/** The surroundings: a distant city, kitchens nearby, birds, and every vehicle where it is on screen. */
 export class StreetSounds {
   constructor(context, output) {
     this.context = context;
@@ -14,22 +16,10 @@ export class StreetSounds {
     // Everything is a little muffled, as if it came from behind the counter.
     this.engines = new Map(['scooter', 'car', 'bus', 'electric'].map((name) => [name, this.#buffer(engine(name))]));
     this.#loop(this.#buffer(rumble()), 0.2, 420);
-    this.#addCrowd();
     this.rain = this.#loop(this.#buffer(rainfall()), 0, 5200);
     this.running = new Map();
     this.nextBird = 2;
-  }
-
-  /** The crowd joins as soon as its voices are ready. Without it, the street still works. */
-  #addCrowd() {
-    const worker = new Worker(new URL('./chatterWorker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }) => {
-      worker.terminate();
-      const talk = this.#buffer(data);
-      // The same talk twice, shifted and to both sides, sounds like a wider crowd.
-      this.#loop(talk, 0.11, 1900, -0.55);
-      this.#loop(talk, 0.09, 1500, 0.6, 5.3, 0.94);
-    };
+    this.nextKitchen = 9;
   }
 
   #buffer(samples) {
@@ -71,6 +61,11 @@ export class StreetSounds {
     if (this.nextBird <= 0) {
       if (!night && !raining) this.#bird();
       this.nextBird = BIRD_PAUSE * (0.4 + Math.random() * 1.2);
+    }
+    this.nextKitchen -= delta;
+    if (this.nextKitchen <= 0) {
+      Math.random() < 0.4 ? this.#cooker() : this.#pots();
+      this.nextKitchen = KITCHEN_PAUSE * (0.5 + Math.random());
     }
   }
 
@@ -141,6 +136,18 @@ export class StreetSounds {
   #bell(near, pan) {
     const output = this.#output(0.03 + 0.04 * near, pan, 9000);
     for (let i = 0; i < 6; i++) for (const from of [2430, 3890]) this.#note(output, { type: 'sine', from, start: (i % 3) * 0.07 + Math.floor(i / 3) * 0.36, length: 0.16, volume: 0.35, attack: 0.002 });
+  }
+
+  /** The whistle of a pressure cooker behind some window. */
+  #cooker() {
+    const output = this.#output(0.016, Math.random() * 1.6 - 0.8, 3200);
+    for (const [from, volume] of [[1480, 0.6], [1517, 0.5], [2960, 0.2]]) this.#note(output, { type: 'triangle', from: from * 0.9, to: from, start: 0, length: 1.5, volume, attack: 0.25 });
+  }
+
+  /** Pots and ladles. */
+  #pots() {
+    const output = this.#output(0.02, Math.random() * 1.6 - 0.8, 4200), tone = 700 + Math.random() * 500;
+    for (let i = 0; i < 2 + Math.random() * 3; i++) for (const part of [1, 1.83, 2.71]) this.#note(output, { type: 'sine', from: tone * part, start: i * 0.19 + Math.random() * 0.04, length: 0.13, volume: 0.5 / part, attack: 0.002 });
   }
 
   /** Sparrows on the eaves: a few quick chirps, never quite the same. */

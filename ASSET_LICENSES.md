@@ -12,7 +12,7 @@ Record every asset here before adding it to the game: source, author, license, w
 | Views of Chitwan and Namche, with rhinos, deer, yaks, houses and mountains | Built by code in `src/scenes/cityViews.js` | Original to this project, written with AI assistance (Claude). No photographs, no copies of real buildings |
 | Look of the temples, palace, houses and shops in Basantapur | Built by code in `src/scenes/basantapur/` and `src/data/basantapur.js` | Original to this project, written with AI assistance (Claude). No photographs, no Google data, no scans. Shop names are invented |
 | Traditional dresses, their patterns (Dhaka cloth, flowers, stripes) and the things at the market | Built and drawn by code in `src/scenes/people/costume.js`, `patterns.js` and `src/scenes/keepsakes.js` | Original to this project, written with AI assistance (Claude). Patterns are our own, in the style of the real cloth. No photographs |
-| Spoken voices | The voices already in the player's browser or phone | None is included in the game |
+| Small pictures of the stalls on the start screen | Written by hand as SVG code in `src/ui/placePictures.js` | Original to this project, written with AI assistance (Claude) |
 | Icon, `public/favicon.svg` | Written by hand as SVG code | Original to this project, written with AI assistance (Claude) |
 | Home-screen icons, `public/icon-*.png` | Drawn from `favicon.svg` | Original to this project, written with AI assistance (Claude) |
 | Picture for shared links, `public/share.jpg` | A picture of the game itself | Original to this project |

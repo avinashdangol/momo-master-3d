@@ -80,14 +80,14 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 | Pause and resume | Pause button | `Esc` |
 | Basantapur: take a break, go back to work | "Take a break", "Back to the stall" | `B`. Near the stall also `E` |
 | Choose how to go | Tap a picture | `1` bicycle, `2` scooter, `3` electric scooter, `4` on foot |
-| Walk | On a touch screen: the arrow buttons, or the left thumb on the picture. Hold the up arrow to run | `W` `A` `S` `D` or arrow keys, `Shift` to run |
+| Walk | The round joystick on the left: move the ball to walk and turn. The Go button on the right walks straight on, hold it to run | `W` `A` `S` `D` or arrow keys, `Shift` to run |
 | Ride | Left and right arrows steer, up goes, down brakes and then reverses | `W` goes, `S` brakes, `A` and `D` steer |
 | Get on or off | "Get off", or "Ride" next to your vehicle | `R` |
 | Rest on a bench | "Sit down and relax", in the gold ring | `E` |
 | At a market stall | "Ask the shopkeeper", then the buttons | `E`, then `Tab` and `Enter`. `Esc` leaves |
 | Look around | Drag with the mouse or the right thumb | |
 
-**Settings**, in the main menu and the pause menu, has the volume, the voices, the meaning below Nepali sentences, vibration, full screen, and the switches for fog and reflections, which start switched off on phones. Turn those two off first if the game is slow.
+**Settings**, in the main menu and the pause menu, has the volume, the meaning below Nepali sentences, vibration, full screen, and the switches for fog and reflections, which start switched off on phones. Turn those two off first if the game is slow.
 
 **On a phone:** open the play link and choose "Add to home screen" in the browser menu. The game then opens in full screen, like an app. Hold the phone sideways: you see the whole counter, with the buttons under your right thumb. The game is always in landscape: when the phone is held upright, or its rotation is locked, the picture lies across the screen, also on iPhones. If you prefer to play upright, press "Landscape: on" on the start screen, or switch off "Always landscape" in the settings.
 
@@ -97,7 +97,7 @@ To see the frame rate, add `?debug` to the address, for example http://localhost
 
 **Talking:** customers speak when they order and once more when they get restless. Every answer gives back some patience. The answer their type enjoys gives back more and adds Rs. 10 to the tip.
 
-**Voices** come from your browser and cost nothing, so they differ from device to device. If there is no Nepali voice, a Hindi voice reads the Nepali. If there is neither, Nepali stays silent and the settings say so.
+**Sound:** the game has no spoken voices. What people say is shown as text, with a small sound. Every step of cooking, money, steps, vehicles and the street have sound effects, all made by code.
 
 **Rush hour** is 12:00 to 13:30 and 18:00 to 19:30. A line forms and tips are 50% higher. The first lunch is quiet, so that you can learn.
 
@@ -115,7 +115,7 @@ src/
   world/     Clock, rush hour, weather, festivals, walking and riding (no 3D code)
   progress/  Goals of the day, titles, perfect plates in a row, and rest
   save/      Saved progress and settings
-  audio/     Sound effects and street sounds, made by code, and the voices of the browser
+  audio/     Sound effects and street sounds, made by code
   street/    How traffic and passers-by move (no 3D code)
   physics/   Falling, bouncing and swinging things (no 3D code)
   scenes/    Street, stall, customers, camera, lights and animations

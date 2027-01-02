@@ -1,6 +1,6 @@
 /**
- * What is said in Nepali. Each line has the English letters for the screen, and the Nepali letters
- * for the voice, which reads them far better. The meaning in English is the line with the same key
+ * What is said in Nepali. Each line has the English letters for the screen, and the same in Nepali
+ * letters. The meaning in English is the line with the same key
  * in locales/en.json. Tourists have no lines here, so they speak English.
  */
 export const NEPALI = {

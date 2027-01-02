@@ -1,7 +1,7 @@
 import { NEPALI } from '../data/nepali.js';
 import { t } from './i18n.js';
 
-/** What somebody says: `text` for the screen, `spoken` for the voice, its `language`, and the `meaning` in English when it is Nepali. */
+/** What somebody says: `text` for the screen, `spoken` in Nepali letters, its `language`, and the `meaning` in English when it is Nepali. */
 export function line(key, language, fill = () => ({})) {
   const [text, spoken] = (language === 'ne' && NEPALI[key]) || [];
   if (!text) return { text: t(key, fill(t)), spoken: t(key, fill(t)), language: 'en', meaning: null };

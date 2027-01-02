@@ -132,7 +132,8 @@ test('an evening out after work at the street stall', async ({ page }) => {
 test.describe('on a phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('the arrows turn and walk, and so does the left thumb', async ({ page }) => {
+  test('the joystick walks and turns, and steers while the other thumb goes', async ({ page }) => {
+    test.slow();
     const problems = watchConsole(page);
     await page.goto('/?debug');
     await openBasantapur(page);
@@ -142,20 +143,36 @@ test.describe('on a phone held sideways', () => {
     await page.getByRole('button', { name: /^On foot/ }).tap();
     const touch = await page.context().newCDPSession(page), yaw = () => page.evaluate(() => game.explorer.yaw);
     const looked = await yaw();
-    await hold(page, touch, 'Turn right', () => expect.poll(async () => looked - await yaw(), { timeout: 20_000 }).toBeGreaterThan(0.3));
+    const stick = await page.locator('.walk-stick').boundingBox(), middle = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2, id: 1 };
+    const fingers = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await fingers('touchStart', middle);
+    await fingers('touchMove', { ...middle, x: middle.x + 60 });
+    await expect.poll(async () => looked - await yaw(), { timeout: 20_000 }).toBeGreaterThan(0.3);
+    await fingers('touchEnd');
     let start = await owner(page);
-    await hold(page, touch, 'Forward', () => expect.poll(async () => distance(start, await owner(page)), { timeout: 20_000 }).toBeGreaterThan(3));
-    await shot(page, 'basantapur-phone');
+    await hold(page, touch, 'Go forward', () => expect.poll(async () => distance(start, await owner(page)), { timeout: 20_000 }).toBeGreaterThan(3));
     await page.waitForTimeout(700);
     start = await owner(page);
     await page.waitForTimeout(300);
     expect(distance(start, await owner(page))).toBeLessThan(0.1);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 250, y: 220 }] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 250, y: 180 }] });
+    await fingers('touchStart', middle);
+    await fingers('touchMove', { ...middle, y: middle.y - 60 });
     await expect.poll(async () => distance(start, await owner(page)), { timeout: 20_000 }).toBeGreaterThan(1);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await shot(page, 'basantapur-phone');
+    await fingers('touchEnd');
+    expect(await page.evaluate(() => game.ui.walk.wish)).toMatchObject({ ahead: 0, turn: 0, run: false });
+
+    // Both thumbs on the scooter.
+    await page.evaluate(() => game.ride('scooter'));
+    const go = await page.getByRole('button', { name: 'Go forward' }).boundingBox(), gas = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 2 };
+    await fingers('touchStart', gas);
+    await fingers('touchStart', gas, middle);
+    await fingers('touchMove', gas, { ...middle, x: middle.x - 60 });
+    await expect.poll(() => page.evaluate(() => { const { ahead, turn } = game.ui.walk.wish, { mode, rider } = game.explorer; return { mode, ahead, left: turn < -0.5, steers: rider.steer < -0.1, goes: rider.speed > 1 }; }), { timeout: 20_000 }).toEqual({ mode: 'ride', ahead: 1, left: true, steers: true, goes: true });
+    await shot(page, 'ride-phone');
+    await fingers('touchEnd');
     // Everything is on the screen, and nothing covers anything else.
-    const boxes = await page.evaluate(() => [...document.querySelectorAll('.walk button')].filter((button) => button.checkVisibility()).map((button) => { const { left, top, right, bottom } = button.getBoundingClientRect(); return { left, top, right, bottom }; }));
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('.walk button, .walk-stick')].filter((button) => button.checkVisibility()).map((button) => { const { left, top, right, bottom } = button.getBoundingClientRect(); return { left, top, right, bottom }; }));
     for (const box of boxes) expect(box.left >= 0 && box.top >= 0 && box.right <= 844 && box.bottom <= 390).toBe(true);
     for (const a of boxes) for (const b of boxes) if (a !== b) expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
     expect(problems).toEqual([]);

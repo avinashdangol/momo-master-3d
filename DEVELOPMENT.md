@@ -385,3 +385,21 @@ The project owner asked for more cities. Chitwan (Rs. 12,000) and Namche (Rs. 20
 | `npm test` | 188 of 188 passed |
 | Browser tests | 33 of 33 passed, in two groups |
 | Real phone | Not tested. Both screens looked at in the size of a phone, 740 x 360 |
+
+## 2027-01-02: Bought stalls on the start screen, and an intro
+
+- **Start screen:** a tile with a small picture for every stall one owns (`ui/placePictures.js`). Choosing one changes the scene behind the card at once and is saved as the city to play in. On a phone held sideways all tiles stand in one row, and the card fits without scrolling down to 568 x 320.
+- **Intro:** about nine seconds in three shots, `scenes/introShots.js` (times and camera, no 3D state), `SceneManager.setShot` and `ui/Intro.js`. A press, Enter, Space or Escape skips it. It is left out for people who asked their device for less movement, with `?debug`, and in the tests. `?debug&intro` brings it back.
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The start card was taller than a phone held sideways | Five tiles in two rows, and every button in a row of its own | One row of tiles, the two main buttons side by side |
+| The intro took much longer on a busy computer | It counted at most a tenth of a second per picture | It follows the real clock |
+| A press on the left half of "Take a break" did nothing on large screens | The pressed look of buttons replaced the shift that centred it, so it jumped away from the pointer | Centred with margins |
+| The page crashed once during the intro in Basantapur | Not proven. A large installation was running beside it and memory was short. It passed when repeated | None |
+
+## 2027-01-02: Sound effects instead of voices, and a joystick
+
+- **Voices:** removed on the wish of the project owner, together with the murmur of the crowd, which also sounded like voices. `data/nepali.js` keeps the sentences in Nepali letters.
+- **Sound effects:** `audio/AudioManager.js` has a sound of its own for each ingredient, the lid, boiling water that gets livelier with the heat, pouring, eating, speech bubbles, a shop door, an engine, steps and money. `audio/StreetSounds.js` adds kitchens in the neighbourhood.
+- **Joystick:** `ui/WalkPanel.js`. Left: up and down to go, left and right to turn. Right: Go and Brake. The same while walking and riding, with fingers or the mouse.

@@ -4,8 +4,11 @@ import { COOKING } from '../data/config.js';
 import { CustomerState } from '../customers/CustomerSystem.js';
 import { Stage } from '../cooking/CookingSystem.js';
 import { REPLIES } from '../data/replies.js';
+import { CITIES } from '../data/shop.js';
 import { button, h, rupees } from './dom.js';
 import { t } from './i18n.js';
+import { createPicture } from './placePictures.js';
+import { Intro } from './Intro.js';
 import { MenuPanel } from './MenuPanel.js';
 import { ShopPanel } from './ShopPanel.js';
 import { SummaryPanel } from './SummaryPanel.js';
@@ -179,16 +182,22 @@ export class UIManager {
     howText.hidden = true;
   }
 
-  /** The two ways to play. */
+  /** Every stall one can open. Those in other cities appear when they have been bought. */
   #createPlaces() {
-    this.placeButtons = ['street', 'basantapur'].map((id) => ({ id, element: h('button', { type: 'button', class: `place place-${id}`, 'aria-pressed': 'false', on: { click: () => this.actions.place(id) } },
-      h('strong', { text: t(`place.${id}`) }), h('span', { text: t(`place.${id}.text`) })) }));
+    this.placeButtons = ['street', 'basantapur', ...Object.keys(CITIES).filter((city) => city !== 'kathmandu')].map((id) => ({ id, element: h('button', { type: 'button', class: `place place-${id}`, 'aria-pressed': 'false', on: { click: () => this.actions.place(id) } },
+      createPicture(id), h('strong', { text: t(`place.${id}`) })) }));
+    this.placeNote = h('p', { class: 'place-note', 'aria-live': 'polite' });
     this.mapCredit = h('a', { class: 'map-credit', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener', text: t('place.credit') });
-    return h('div', { class: 'places', role: 'group', 'aria-label': t('place.title') }, ...this.placeButtons.map(({ element }) => element), this.mapCredit);
+    return h('div', { class: 'places', role: 'group', 'aria-label': t('place.title') }, ...this.placeButtons.map(({ element }) => element), this.placeNote, this.mapCredit);
   }
 
-  showPlace(place) {
-    this.placeButtons.forEach(({ id, element }) => element.setAttribute('aria-pressed', String(id === place)));
+  /** `cities` are those with a stall of one's own. */
+  showPlace(place, cities) {
+    this.placeButtons.forEach(({ id, element }) => {
+      element.setAttribute('aria-pressed', String(id === place));
+      element.hidden = id in CITIES && !cities.includes(id);
+    });
+    this.placeNote.textContent = t(`place.${place}.text`);
     this.breakButton.hidden = this.mapCredit.hidden = place !== 'basantapur';
   }
 
@@ -224,7 +233,6 @@ export class UIManager {
     };
     const [street, streetRow] = slider('street');
     const [effects, effectsRow] = slider('effects');
-    const [voices, voicesRow] = slider('voices');
     const toggle = (name) => {
       const input = h('input', { type: 'checkbox', id: `setting-${name}` });
       input.addEventListener('change', () => this.actions.settings({ [name]: input.checked }));
@@ -232,17 +240,16 @@ export class UIManager {
     };
     const [muted, mutedRow] = toggle('muted');
     const [meaning, meaningRow] = toggle('meaning');
-    this.noVoice = h('p', { class: 'setting-note', text: t('settings.no_voice') });
     const [landscape, landscapeRow] = toggle('landscape');
     landscapeRow.hidden = !isFramed;
     const [vibration, vibrationRow] = toggle('vibration');
     vibrationRow.hidden = !navigator.vibrate || !window.matchMedia('(pointer: coarse)').matches;
     const [fog, fogRow] = toggle('fog');
     const [reflections, reflectionsRow] = toggle('reflections');
-    this.settingInputs = { street, effects, voices, muted, meaning, landscape, vibration, fog, reflections };
+    this.settingInputs = { street, effects, muted, meaning, landscape, vibration, fog, reflections };
     this.fullScreen = button(t('settings.fullscreen'), this.actions.fullScreen);
     this.fullScreen.hidden = !canFillScreen();
-    this.settings = this.#dialog(t('settings.title'), landscapeRow, streetRow, effectsRow, voicesRow, this.noVoice, meaningRow, mutedRow, vibrationRow, fogRow, reflectionsRow, h('p', { class: 'setting-note', text: t('settings.slow') }), this.fullScreen,
+    this.settings = this.#dialog(t('settings.title'), landscapeRow, streetRow, effectsRow, meaningRow, mutedRow, vibrationRow, fogRow, reflectionsRow, h('p', { class: 'setting-note', text: t('settings.slow') }), this.fullScreen,
       button(t('settings.done'), () => this.closeDialog(), 'button primary'));
   }
 
@@ -260,8 +267,6 @@ export class UIManager {
   }
 
   openSettings() {
-    // The list of voices can arrive late, so it is asked now.
-    this.noVoice.hidden = this.actions.canSpeak('ne');
     this.#openDialog(this.settings);
   }
 
@@ -397,6 +402,22 @@ export class UIManager {
   }
 
   /** A note while the 3D picture is not ready yet. */
+  /** The start screen waits behind the intro. */
+  openIntro(skip) {
+    this.intro = new Intro(skip);
+    this.menu.classList.add('waiting');
+    this.menu.inert = true;
+    this.menu.after(this.intro.element);
+  }
+
+  closeIntro() {
+    this.intro.close();
+    this.intro = null;
+    this.menu.inert = false;
+    this.menu.classList.replace('waiting', 'arriving');
+    this.menu.querySelector('.primary:not([hidden])').focus({ preventScroll: true });
+  }
+
   setLoading(loading) {
     this.loading.textContent = loading ? t('loading') : '';
   }
@@ -511,10 +532,9 @@ export class UIManager {
     this.speech.style.transform = `translate(${left}px, ${y}px)`;
   }
 
-  showSettings({ street, effects, voices, ...switches }) {
+  showSettings({ street, effects, ...switches }) {
     this.meaning = switches.meaning;
     this.landscapeButton.textContent = t(switches.landscape ? 'menu.landscape.on' : 'menu.landscape.off');
-    this.settingInputs.voices.value = voices * 100;
     this.settingInputs.street.value = street * 100;
     this.settingInputs.effects.value = effects * 100;
     Object.entries(switches).forEach(([name, on]) => { if (this.settingInputs[name]) this.settingInputs[name].checked = on; });

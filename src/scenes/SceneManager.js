@@ -187,8 +187,23 @@ export class SceneManager {
     sun.target.updateMatrixWorld();
   }
 
+  /** The camera on its way through the intro. `to` may be missing: then the shot ends where the camera stands for the start screen. Null gives the camera back. */
+  setShot(shot, share = 0) {
+    this.shot = shot;
+    if (!shot) return this.resize();
+    const { camera } = this, covered = sideColumn(), end = shot.to ? 0 : share, { width, height } = this.size;
+    const [eye, look] = shot.to ?? [this.direction.clone().multiplyScalar(this.distance).add(TARGET), TARGET];
+    camera.position.lerpVectors(shot.from[0], eye, share);
+    camera.lookAt(new THREE.Vector3().lerpVectors(shot.from[1], look, share));
+    camera.fov = shot.fov;
+    camera.near = 0.2;
+    if (covered) camera.setViewOffset(width, height, (covered / 2) * -1.35 * end, 0, width, height);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
   #placeCamera() {
-    if (this.free) return;
+    if (this.free || this.shot) return;
     this.camera.position.copy(this.direction).multiplyScalar(this.distance).add(TARGET);
     this.camera.position.x += this.focus * this.follow;
     this.camera.lookAt(TARGET.x + this.focus * this.follow, TARGET.y, TARGET.z);

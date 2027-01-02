@@ -2,13 +2,15 @@ import { RIDE_IDS } from '../data/rides.js';
 import { button, h } from './dom.js';
 import { t } from './i18n.js';
 
-const RADIUS = 52;
-/** Keys and arrow buttons: [right, ahead, turn]. */
+/** How far the ball of the joystick can be moved, as a share of half its width, and how much of that does nothing. */
+const REACH = 0.56;
+const STILL = 0.16;
+/** Keys and buttons: [right, ahead, turn]. */
 const KEYS = {
   KeyW: [0, 1, 0], ArrowUp: [0, 1, 0], KeyS: [0, -1, 0], ArrowDown: [0, -1, 0], KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0], KeyD: [1, 0, 0], ArrowRight: [1, 0, 0],
-  PadUp: [0, 1, 0], PadDown: [0, -1, 0], PadLeft: [0, 0, -1], PadRight: [0, 0, 1],
+  Go: [0, 1, 0], Brake: [0, -1, 0],
 };
-/** Who holds the arrow this long, in milliseconds, starts to run. */
+/** Who holds Go this long, in milliseconds, starts to run. */
 const RUN_AFTER = 900;
 const ARROW = 'M12 3l8 10h-5v8H9v-8H4z';
 
@@ -23,7 +25,7 @@ const picture = (path) => {
 /** Changes the page only when something is new, because every change costs time. */
 const write = (element, text) => { if (element.textContent !== text) element.textContent = text; };
 
-/** What is on screen during a break, and how the player moves: keys and mouse, arrow buttons, or two thumbs. */
+/** What is on screen during a break, and how the player moves: keys and mouse, or a joystick on the left and Go on the right. */
 export class WalkPanel {
   constructor({ back, pause, look, act, ride, guide }) {
     this.held = new Set();
@@ -37,15 +39,42 @@ export class WalkPanel {
     this.act = button('', act, 'button primary');
     this.rideButton = button('', () => (this.riding ? ride(null) : this.choose(true)), 'button small');
     this.back = button('', back, 'button small');
-    this.knob = h('i');
-    this.ring = h('div', { class: 'walk-stick', 'aria-hidden': 'true' }, this.knob);
+    this.#createStick();
     this.element = h('div', { class: 'walk' },
       h('div', { class: 'walk-top' }, h('div', { class: 'walk-where' }, this.guide, this.place), h('div', { class: 'button-row' }, this.rideButton, this.back, button(t('hud.pause'), pause, 'button small'))),
       this.hint, this.ring,
-      h('div', { class: 'pad pad-turn' }, this.#padButton('PadLeft', 'left'), this.#padButton('PadRight', 'right')),
-      h('div', { class: 'pad pad-go' }, this.#padButton('PadUp', 'up'), this.#padButton('PadDown', 'down')),
+      h('div', { class: 'pad' }, this.#padButton('Brake', 'back'), this.#padButton('Go', 'go')),
       h('div', { class: 'walk-enter' }, this.act), this.#createPicker(ride));
     this.element.hidden = true;
+  }
+
+  /** A grey disc with a ball: up and down to go, left and right to turn. Keys do the same, so screen readers skip it. */
+  #createStick() {
+    this.knob = h('i');
+    this.ring = h('div', { class: 'walk-stick', 'aria-hidden': 'true' }, ...['up', 'right', 'down', 'left'].map((side) => h('b', { class: side })), this.knob);
+    let finger = null;
+    const move = ({ clientX, clientY }) => {
+      const { left, top, width } = this.ring.getBoundingClientRect(), half = width / 2;
+      this.#move((clientX - left - half) / (half * REACH), (clientY - top - half) / (half * REACH));
+    };
+    this.ring.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (finger !== null) return;
+      finger = event.pointerId;
+      this.ring.setPointerCapture?.(finger);
+      this.ring.classList.add('held');
+      move(event);
+    });
+    this.ring.addEventListener('pointermove', (event) => { if (event.pointerId === finger && this.ring.classList.contains('held')) move(event); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      this.ring.addEventListener(type, (event) => {
+        if (event.pointerId !== finger) return;
+        finger = null;
+        this.ring.classList.remove('held');
+        this.#move(0, 0);
+      });
+    }
+    this.ring.addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
   /** How do you want to go? Also on the keyboard, with the numbers. */
@@ -80,7 +109,7 @@ export class WalkPanel {
   }
 
   #padButton(code, name) {
-    const element = h('button', { type: 'button', class: `pad-button pad-${name}`, 'aria-label': t(`pad.${name}`) }, picture(ARROW));
+    const element = h('button', { type: 'button', class: `pad-button pad-${name}`, 'aria-label': t(`pad.${name}`) }, picture(ARROW), h('span', { 'aria-hidden': 'true', text: t(`pad.${name}.short`) }));
     const hold = (down) => (event) => {
       event.preventDefault();
       if (down) element.setPointerCapture?.(event.pointerId);
@@ -96,20 +125,20 @@ export class WalkPanel {
   /** The wish of the player: right, ahead and turn from -1 to 1, and whether to run. */
   get wish() {
     if (this.choosing || this.busy) return { right: 0, ahead: 0, turn: 0, run: false };
-    let right = this.stick.x, ahead = -this.stick.y, turn = 0;
+    let right = 0, ahead = 0 - this.stick.y, turn = this.stick.x;
     for (const code of this.held) {
       const [x, y, z] = KEYS[code] ?? [0, 0, 0];
       right += x;
       ahead += y;
       turn += z;
     }
-    const run = this.held.has('ShiftLeft') || this.held.has('ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.92 || (this.held.has('PadUp') && performance.now() - this.goingSince > RUN_AFTER);
-    return { right, ahead: Math.max(-1, Math.min(1, ahead)), turn, run };
+    const run = this.held.has('ShiftLeft') || this.held.has('ShiftRight') || -this.stick.y > 0.92 || (this.held.has('Go') && performance.now() - this.goingSince > RUN_AFTER);
+    return { right, ahead: Math.max(-1, Math.min(1, ahead)), turn: Math.max(-1, Math.min(1, turn)), run };
   }
 
   key(code, down) {
     if (!(code in KEYS) && !code.startsWith('Shift')) return false;
-    if (down && code === 'PadUp' && !this.held.has(code)) this.goingSince = performance.now();
+    if (down && code === 'Go' && !this.held.has(code)) this.goingSince = performance.now();
     if (down) this.held.add(code);
     else this.held.delete(code);
     return true;
@@ -118,48 +147,35 @@ export class WalkPanel {
   release() {
     this.held.clear();
     this.fingers?.clear();
-    this.stick = { x: 0, y: 0 };
-    this.ring.classList.remove('visible');
+    this.#move(0, 0);
     this.element.querySelectorAll('.held').forEach((element) => element.classList.remove('held'));
   }
 
-  /** Listens on the 3D picture. The left half of a touch screen walks, everything else looks around. */
+  /** Listens on the 3D picture: dragging looks around. */
   listen(canvas, active) {
     this.fingers = new Map();
-    canvas.addEventListener('pointerdown', (event) => {
+    canvas.addEventListener('pointerdown', ({ pointerId, clientX, clientY }) => {
       if (!active()) return;
-      const walks = event.pointerType !== 'mouse' && event.clientX < window.innerWidth * 0.45 && ![...this.fingers.values()].some((finger) => finger.walks);
-      this.fingers.set(event.pointerId, { walks, x: event.clientX, y: event.clientY });
-      canvas.setPointerCapture?.(event.pointerId);
-      if (!walks) return;
-      this.ring.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
-      this.ring.classList.add('visible');
-      this.#move(0, 0);
+      this.fingers.set(pointerId, { x: clientX, y: clientY });
+      canvas.setPointerCapture?.(pointerId);
     });
-    canvas.addEventListener('pointermove', (event) => {
-      const finger = this.fingers.get(event.pointerId);
+    canvas.addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
+      const finger = this.fingers.get(pointerId);
       if (!finger || !active()) return;
-      const dx = event.clientX - finger.x, dy = event.clientY - finger.y;
-      if (finger.walks) return this.#move(dx / RADIUS, dy / RADIUS);
-      [finger.x, finger.y] = [event.clientX, event.clientY];
-      this.lookAround(dx, dy);
+      this.lookAround(clientX - finger.x, clientY - finger.y);
+      [finger.x, finger.y] = [clientX, clientY];
     });
-    const end = (event) => {
-      const finger = this.fingers.get(event.pointerId);
-      this.fingers.delete(event.pointerId);
-      if (!finger?.walks) return;
-      this.stick = { x: 0, y: 0 };
-      this.ring.classList.remove('visible');
-    };
+    const end = ({ pointerId }) => this.fingers.delete(pointerId);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
     window.addEventListener('blur', () => this.release());
   }
 
+  /** Where the ball is, from -1 to 1. Close to the middle or to a straight line counts as exactly there. */
   #move(x, y) {
-    const size = Math.max(1, Math.hypot(x, y));
-    this.stick = { x: x / size, y: y / size };
-    this.knob.style.transform = `translate(${this.stick.x * RADIUS}px, ${this.stick.y * RADIUS}px)`;
+    const size = Math.max(1, Math.hypot(x, y)), clear = (value) => (Math.abs(value) < STILL ? 0 : value);
+    this.knob.style.translate = `${(x / size) * REACH * 50}cqw ${(y / size) * REACH * 50}cqw`;
+    this.stick = { x: clear(x / size), y: clear(y / size) };
   }
 
   /**

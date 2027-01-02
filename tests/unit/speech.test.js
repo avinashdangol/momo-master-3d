@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { chooseVoice, Voices } from '../../src/audio/Voices.js';
 import { CHARACTERS, TOURISTS } from '../../src/data/characters.js';
 import { CUSTOMER_TYPES } from '../../src/data/customers.js';
 import en from '../../src/data/locales/en.json';
@@ -18,7 +17,7 @@ describe('what people say', () => {
     expect(Object.keys(NEPALI).sort()).toEqual(needed.sort());
   });
 
-  it('shows English letters, and gives Nepali letters to the voice', () => {
+  it('has every line in English and in Nepali letters', () => {
     for (const [key, [text, spoken]] of Object.entries(NEPALI)) {
       expect(text, key).toMatch(/^[\x20-\x7e]+$/);
       expect(spoken.replace(/\{\w+\}/g, ''), key).toMatch(/^[\u0900-\u097f\s,!?]+$/);
@@ -53,35 +52,5 @@ describe('what people say', () => {
       }
     }
     expect(seen.size).toBe(CUSTOMER_TYPES.length);
-  });
-});
-
-describe('voices', () => {
-  const list = [
-    { name: 'Microsoft Zira - English (United States)', lang: 'en-US' }, { name: 'Microsoft David - English (United States)', lang: 'en-US' },
-    { name: 'Google हिन्दी', lang: 'hi-IN' },
-    { name: 'Microsoft Hemkala Online (Natural) - Nepali (Nepal)', lang: 'ne-NP' }, { name: 'Microsoft Sagar Online (Natural) - Nepali (Nepal)', lang: 'ne-NP' },
-  ];
-  it('takes a Nepali voice that fits the person', () => {
-    expect(chooseVoice(list, 'ne', true).name).toContain('Hemkala');
-    expect(chooseVoice(list, 'ne', false).name).toContain('Sagar');
-    expect(chooseVoice(list, 'en', true).name).toContain('Zira');
-    expect(chooseVoice(list, 'en', false).name).toContain('David');
-  });
-  it('lets a Hindi voice read Nepali when there is no other, and stays silent without both', () => {
-    expect(chooseVoice(list.slice(0, 3), 'ne', true).lang).toBe('hi-IN');
-    expect(chooseVoice(list.slice(0, 2), 'ne', true)).toBeNull();
-    expect(chooseVoice([{ name: 'Android', lang: 'ne_NP' }], 'ne', false).name).toBe('Android');
-  });
-  it('says nothing when sound is off, and works in a browser that cannot speak', () => {
-    const calls = [], speech = { getVoices: () => list, cancel: () => calls.push('stop'), speak: () => calls.push('speak') };
-    const voices = new Voices({ muted: true, voices: 1 }, speech);
-    expect(voices.say('नमस्ते', 'ne')).toBe(false);
-    expect(calls).toEqual([]);
-    const silent = new Voices({ muted: false, voices: 1 }, undefined);
-    silent.unlock();
-    silent.stop();
-    expect(silent.say('Hello', 'en')).toBe(false);
-    expect(silent.can('ne')).toBe(false);
   });
 });
